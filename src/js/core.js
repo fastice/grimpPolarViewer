@@ -61,6 +61,19 @@ for (const code of Object.keys(projDefs)) ol.proj.get(code).setExtent(gibsExtent
 const $ = id => document.getElementById(id);
 const num = v => typeof v === 'bigint' ? Number(v) : v;
 const fmtDate = d => d.toISOString().slice(0, 10);
+// A library script from the CDN, loaded the first time it is needed (once; a failed load is tried again next time).
+const scriptLoads = new Map();
+function loadScript(src) {
+  if (!scriptLoads.has(src)) scriptLoads.set(src, new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok;
+    s.onerror = () => { scriptLoads.delete(src); s.remove(); fail(new Error(`could not load ${src.split('/npm/').pop().split('/')[0]}`)); };
+    document.head.append(s);
+  }));
+  return scriptLoads.get(src);
+}
+const mp4MuxerUrl = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js';
+const qrcodeUrl = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
 
 let items = [], dates = [], selected = null, viewCode = null;
 

@@ -377,6 +377,7 @@ async function exportMovie() {
   const bitrate = Math.round(Math.min(20e6, Math.max(2e6, W * H * fps * 0.2)));
   const codec = await pickH264(W, H, bitrate, fps);
   if (!codec) { $('animNote').textContent = `This browser cannot encode H.264 at ${W} x ${H}; choose a coarser resolution.`; return; }
+  try { await loadScript(mp4MuxerUrl); } catch (e) { $('animNote').textContent = `Could not save the movie: ${e.message}.`; return; }
   $('animExport').disabled = true; pauseAnim();
   const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
   let failure = null;

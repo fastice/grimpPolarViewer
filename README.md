@@ -82,13 +82,16 @@ To send someone what you are looking at, click **Share this view** under the cat
 a link (and puts it in the address bar) that reopens the same collection, product, asset, map position
 and zoom, time range, color map and range, opacity, layers (glacier names, fronts and their years, basins,
 dated grounding lines and their years, flow arrows, particles, speed and elevation contours and their levels), background
-image, time-series points and their trend, and the profile or flow line with its travel-time marks, date
-series and reference date.
+image, time-series points and their trend, the profile or flow line with its travel-time marks, date
+series and reference date, the swipe's date and handle, and the place found with the search box.
 **Share this animation**, in the Animate section, does the same and adds the animation's area box and
 settings; whoever opens the link clicks **Load frames** to build it.
 The **QR code** link next to either button shows the same link as a QR code, to scan with a phone or
 save as an image for a slide or poster. **Embed** copies HTML for an iframe of the view to put in a web
 page or slide: it shows the map alone (no panel), with an **Open in the full viewer** link.
+**Cite** gives the data-set citation (with its DOI) for the collection on the map and names the file
+shown, with a **Copy** button. Where the viewer shows a version newer than the one NSIDC has archived,
+it cites the archived version and says so; collections not at NSIDC get a credit line with no DOI.
 
 Nothing to install: it runs in any current desktop browser (Chrome, Edge, Firefox, Safari). Only
 downloading many files at once uses a small command-line tool (see [Download data](#8-download-data)).

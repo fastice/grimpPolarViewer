@@ -116,6 +116,8 @@ button:disabled { opacity: .45; cursor: default; }
   cursor: grab; touch-action: none; }
 .allbox { display: flex; align-items: center; gap: 4px; font-weight: 700; }
 .maint { margin: 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.cite { font-size: 12px; line-height: 1.4; user-select: text; }
+.cite p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .maint.now { font-size: 12px; font-weight: 700; color: var(--fg); background: var(--accent-soft);
              border-left: 3px solid var(--sel); padding: 6px 8px; border-radius: 3px; }
 details.block { padding: 10px 16px; border-bottom: 1px solid var(--line); }

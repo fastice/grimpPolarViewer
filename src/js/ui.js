@@ -346,8 +346,9 @@ map.on('pointermove', e => {
 });
 // Share this view: the link reopens the same collection, item, asset, map view, time range, colors,
 // layers (with the contour levels, fronts and grounding-line years and coastline entries), background,
-// time-series points, plot x axis and trend, and the profile or flow line (with its travel-time marks and
-// date series and reference curve). It goes in the address bar and, where allowed, the clipboard.
+// time-series points, plot x axis and trend, the profile or flow line (with its travel-time marks and
+// date series and reference curve), the swipe date and handle and the searched place's marker. It goes in
+// the address bar and, where allowed, the clipboard.
 // Share this animation adds the area box and animation settings; the frames are loaded on request.
 const shareToggles = ['names', 'fronts', 'bounds', 'gl', 'arrows', 'particles', 'contour', 'demContour', 'pfElev'];  // optional layers: <key>On
 async function shareView(anim, note, qr = false, embed = false) {
@@ -401,6 +402,9 @@ function shareUrl(anim) {
   if (pfSer && pfLine) q.set('pser', [pfSer.dt, pfSer.cands[pfSer.i0].k, pfSer.cands[pfSer.i1].k].join(','));
   if ($('tsTrend').checked && tsPoints.length) q.set('trend', $('tsTrendFit').value);
   if ($('tsXMode').value !== 'date') q.set('tsx', $('tsXMode').value);
+  if (compareItem) { q.set('sw', compareItem.id); if (swipeAt !== 0.5) q.set('swx', +swipeAt.toFixed(3)); }
+  const mk = searchSource.getFeatures()[0];
+  if (mk) { q.set('mk', mk.getGeometry().getCoordinates().map(Math.round).join(',')); q.set('mkl', mk.get('label')); }
   if (anim) {
     q.set('anim', 1);
     if (!siteMode && areaBox) q.set('area', areaBox.map(Math.round).join(','));
@@ -421,7 +425,8 @@ $('shareEmbed').onclick = () => shareView(false, 'shareNote', false, true);
 $('animShareQr').onclick = () => shareView(true, 'animNote', true);
 // The same link as a QR code (white margin of 4 modules, as the standard asks), to scan with a phone or
 // put on a slide or poster. Very long links (many points) do not fit in a QR code.
-function showQr(url, anim) {
+async function showQr(url, anim) {
+  try { await loadScript(qrcodeUrl); } catch (e) { $(anim ? 'animNote' : 'shareNote').textContent = `Could not make the QR code: ${e.message}.`; return; }
   const cv = $('qrCanvas'), ctx = cv.getContext('2d');
   let q = null;
   try { q = qrcode(0, 'M'); q.addData(url); q.make(); } catch (e) { q = null; }

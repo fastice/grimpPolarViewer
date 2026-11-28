@@ -176,11 +176,7 @@ function gpkgGeom(type, cs, srs, ext) {
 const dgSqlBase = 'https://cdn.jsdelivr.net/npm/sql.js@1.15.2/dist/';
 let dgSql = null;
 function loadSqlJs() {
-  return dgSql ||= new Promise((ok, fail) => {
-    const s = document.createElement('script');
-    s.src = `${dgSqlBase}sql-wasm.js`; s.onload = ok; s.onerror = () => fail(new Error('could not load sql.js'));
-    document.head.append(s);
-  }).then(() => initSqlJs({ locateFile: f => dgSqlBase + f })).catch(e => { dgSql = null; throw e; });
+  return dgSql ||= loadScript(`${dgSqlBase}sql-wasm.js`).then(() => initSqlJs({ locateFile: f => dgSqlBase + f })).catch(e => { dgSql = null; throw e; });
 }
 // The EPSG code a GeoPackage is saved in: the map's own, or lon, lat (EPSG:4326) when asked for or when the
 // map's projection has no definition here.

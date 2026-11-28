@@ -131,6 +131,15 @@ async function loadCatalog(href, push = true, file = null) {
   else if (sv?.flow) newFlowProfile(sv.flow, sv.flen || undefined, true);
   if (sv?.area && !siteMode) { areaBox = sv.area; areaSource.addFeature(new ol.Feature(ol.geom.Polygon.fromExtent(areaBox))); areaChanged(); }
   if (sv?.fig) { setFigBox(sv.fig, true); $('figSec').open = true; }
+  if (sv?.sw) {  // the shared date is set before the swipe is drawn, so the oldest date never shows first
+    $('swOn').checked = true; $('swRef').replaceChildren(new Option('', sv.sw)); $('swRef').value = sv.sw;
+    if (sv.swx) swipeAt = Math.min(0.98, Math.max(0.02, sv.swx));
+    $('saBlock').open = true; refreshCompare();
+  }
+  if (sv?.mk) {
+    searchSource.addFeature(new ol.Feature({ geometry: new ol.geom.Point(sv.mk), label: sv.mkl }));
+    $('searchBox').value = sv.mkl; $('searchClear').hidden = !sv.mkl;
+  }
   if (sv?.anim) {
     $('animSec').open = true; $('animNote').textContent = 'Shared animation: click Load frames to build it.';
     $('animSec').scrollIntoView({ block: 'start' }); animScrollPending = true;

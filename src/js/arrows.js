@@ -171,6 +171,7 @@ async function saveParticleMovie() {
     const W = still.width + (still.width % 2), H = still.height + (still.height % 2);
     const bitrate = Math.round(Math.min(20e6, Math.max(4e6, W * H * fps * 0.4))), codec = await pickH264(W, H, bitrate, fps);
     if (!codec) throw new Error(`this browser cannot encode H.264 at ${W} x ${H}; make the window smaller`);
+    await loadScript(mp4MuxerUrl);
     // The encoder first takes the loop's last warm frames, so its rate control has settled when the
     // movie's first frame (a key frame) follows them; their chunks are dropped. Without this the first frames
     // differ from the last more than one step does, and the loop jumps.

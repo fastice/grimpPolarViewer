@@ -32,7 +32,9 @@
       <div class="note"><button id="openDisk" type="button" class="link">Open a folder</button> with a catalog and its GeoTIFFs from this computer (read here, nothing is uploaded)
         <input id="diskFiles" type="file" webkitdirectory multiple hidden></div>
     </div>
-    <div class="row"><button id="share" type="button">Share this view</button><button id="shareQr" type="button" class="link">QR code</button><button id="shareEmbed" type="button" class="link">Embed</button><span id="shareNote" class="note"></span></div>
+    <div class="row"><button id="share" type="button">Share this view</button><button id="shareQr" type="button" class="link">QR code</button><button id="shareEmbed" type="button" class="link">Embed</button><button id="cite" type="button" class="link" title="Citation for the data set on the map">Cite</button><span id="shareNote" class="note"></span></div>
+    <div id="citeBox" class="cite" hidden><div id="citeText"></div>
+      <div class="row"><button id="citeCopy" type="button">Copy</button><button id="citeClose" type="button">Close</button><span id="citeNote" class="note"></span></div></div>
     <div id="status" role="status"></div>
     <div id="maintNow" class="maint now" role="alert" hidden></div>
     <p class="maint">Data are served from UW Kopah storage, which is offline for scheduled maintenance on the
@@ -396,9 +398,7 @@
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.22.0/dist/proj4.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.1.0-beta.0/dist-browser/geotiff.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/ol@10.11.0/dist/ol.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script type="module">
 <!-- @include js/core.js -->
 <!-- @include js/catalog.js -->
@@ -424,6 +424,7 @@
 <!-- @include js/frontPositions.js -->
 <!-- @include js/strain.js -->
 <!-- @include js/figure.js -->
+<!-- @include js/cite.js -->
 <!-- @include js/ui.js -->
 </script>
 </body>
