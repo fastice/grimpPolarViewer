@@ -43,6 +43,7 @@ function showAsset(key) {
   rgbMode = (a['raster:bands']?.length ?? 1) >= 3;
   classMode = !rgbMode && !!a['classification:classes'];
   pfOnShown(plotAsset());
+  if (dgStatsOf) dgStatsRefresh();
   refreshArrows(); refreshContours(); refreshParticles();
   $('stretchCtl').hidden = rgbMode || classMode; $('rgbNote').hidden = !rgbMode && !classMode;
   // a class map (e.g. the land ice / ocean mask) lists its classes' colors; RGB images are shown as stored

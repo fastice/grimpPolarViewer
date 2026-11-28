@@ -264,7 +264,14 @@ body.embed #panelToggle { display: none; }
 #dgList input { flex: 1; min-width: 0; font-size: 12px; }
 #dgList .note { white-space: nowrap; }
 #dgList button.link { font-size: 15px; text-decoration: none; }
-#dgList button.dgPlot { font-size: 12px; text-decoration: underline; }
+#dgList button.dgPlot, #dgList button.dgStatsBtn { font-size: 12px; text-decoration: underline; }
+.dgStats { font-size: 12px; line-height: 1.4; margin: 6px 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; user-select: text; overflow-wrap: anywhere; }
+.dgStatsTable { border-collapse: collapse; margin: 4px 0; }
+.dgStatsTable td { padding: 0 12px 0 0; font-variant-numeric: tabular-nums; }
+.dgStatsTable td:first-child { color: var(--muted); }
+.dgHist { display: block; width: 100%; max-width: 320px; margin-top: 4px; }
+.dgHist rect { fill: var(--accent); }
+.dgHist text { fill: var(--muted); font-size: 10px; }
 #dgName { width: 100%; box-sizing: border-box; font-size: 12px; }
 #rgbNote .classKey { display: inline-flex; align-items: center; gap: 0.35em; margin-right: 1em; }
 #rgbNote .classKey i { width: 0.9em; height: 0.9em; border: 1px solid var(--line, #888); border-radius: 2px; }

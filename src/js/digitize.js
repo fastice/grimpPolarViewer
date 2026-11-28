@@ -65,7 +65,11 @@ function dgList(toEnd = false) {
       plot.type = 'button'; plot.className = 'link dgPlot'; plot.textContent = 'plot';
       plot.title = 'Plot the mean of the product shown inside this shape on every date (in Time series at points)';
       plot.onclick = () => dgPlot(f);
-      li.append(plot);
+      const stats = document.createElement('button');
+      stats.type = 'button'; stats.className = 'link dgStatsBtn'; stats.textContent = 'stats';
+      stats.title = 'Statistics of the image on the map inside this shape';
+      stats.onclick = () => dgShowStats(f);
+      li.append(plot, stats);
     }
     li.append(del);
     return li;
@@ -74,6 +78,7 @@ function dgList(toEnd = false) {
   $('dgSave').hidden = $('dgClear').hidden = !fs.length;
   $('dgName').placeholder = dgFileName(dgOutSrs(viewCode, $('dgCrs').value === '4326'), true);
   $('dgCount').textContent = fs.length ? `(${fs.length})` : '';
+  if (dgStatsOf && !fs.includes(dgStatsOf)) dgShowStats(null);
 }
 // A polygon's series over time: the mean of the product shown inside it, added to Time series at points
 // (a copy: later edits to the shape do not change the series).
@@ -86,6 +91,58 @@ function dgPlot(f) {
   $('tsSec').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   $('dgNote').textContent = `${f.get('name')} is series ${tsPoints[tsPoints.length - 1].n} in Time series at points: the mean inside it on every date. Later edits to the shape do not change it.`;
 }
+// A polygon's statistics on the image shown: read like a plotted shape (areaPixels, at the finest overview
+// that keeps it under tsAreaMax pixels), with a histogram. They are redone when the date or product shown
+// changes (showAsset) and when the shape is edited, until closed.
+let dgStatsOf = null, dgStatsKey = null, dgStatsToken = 0, dgStatsTimer = 0;
+const dgFmt = v => Math.abs(v) >= 1e3 && Math.abs(v) < 1e7 ? (+v.toPrecision(5)).toLocaleString('en-US') : fmtVal(v);
+function dgShowStats(f) {
+  if (dgStatsKey) ol.Observable.unByKey(dgStatsKey);
+  dgStatsOf = f; dgStatsKey = null; dgStatsToken++;
+  $('dgStats').hidden = !f;
+  if (!f) return;
+  dgStatsKey = f.on('change', () => { clearTimeout(dgStatsTimer); dgStatsTimer = setTimeout(dgStatsRefresh, 300); });
+  dgStatsRefresh();
+}
+async function dgStatsRefresh() {
+  const f = dgStatsOf, token = ++dgStatsToken;
+  if (!f) return;
+  const key = plotAsset(), a = selected?.assets[key], out = $('dgStatsText');
+  $('dgStatsHist').replaceChildren();
+  if (!a || classMode || (a['raster:bands']?.length ?? 1) > 1) { out.textContent = `${f.get('name')}: statistics need a single-band product on the map.`; return; }
+  out.textContent = `Reading ${f.get('name')}…`;
+  const area = tsArea(dgGeom(f.getGeometry()));
+  let vals, res;
+  try { ({ vals, res } = await areaPixels(a, area)); }
+  catch (e) { if (token === dgStatsToken) out.textContent = `Could not read the image: ${e.message}`; return; }
+  if (token !== dgStatsToken) return;
+  const unit = a['raster:bands']?.[0]?.unit ? ` ${a['raster:bands'][0].unit}` : '';
+  const ok = vals.filter(Number.isFinite).sort(), n = ok.length;
+  const head = `${f.get('name')} on ${a.href.split('/').pop()} (${itemDates(selected)})`;
+  if (!n) { out.replaceChildren(head, document.createElement('br'), 'No data inside the shape.'); return; }
+  const q = p => { const k = p * (n - 1), i = Math.floor(k); return ok[i] + (ok[Math.min(n - 1, i + 1)] - ok[i]) * (k - i); };
+  const mean = ok.reduce((s, x) => s + x, 0) / n, sd = Math.sqrt(ok.reduce((s, x) => s + (x - mean) ** 2, 0) / Math.max(1, n - 1));
+  const cov = Math.min(1, n * res * res / 1e6 / area.km2);
+  const table = document.createElement('table');
+  table.className = 'dgStatsTable';
+  for (const [k, v] of [['mean', mean], ['std dev', sd], ['median', q(0.5)], ['min', ok[0]], ['5%', q(0.05)], ['95%', q(0.95)], ['max', ok[n - 1]]]) {
+    const tr = table.insertRow(); tr.insertCell().textContent = k; tr.insertCell().textContent = dgFmt(v) + unit;
+  }
+  const px = res >= 1000 ? `${+(res / 1000).toPrecision(3)} km` : `${Math.round(res)} m`;
+  out.replaceChildren(head, table, `${n.toLocaleString('en-US')} pixels of ${px}, covering ${Math.round(cov * 100)}% of ${msKm2(dgSize(f.getGeometry())[1])}.`);
+  // histogram over 5-95% widened by a fifth each way, so a few outliers do not squash it; the end bins collect the rest
+  const lo0 = q(0.05), hi0 = q(0.95), pad = (hi0 - lo0) * 0.2 || Math.abs(lo0) * 0.1 || 1, lo = Math.max(ok[0], lo0 - pad);
+  let hi = Math.min(ok[n - 1], hi0 + pad);
+  if (hi <= lo) hi = lo + pad;
+  const nb = 30, counts = new Array(nb).fill(0);
+  for (const v of ok) counts[Math.min(nb - 1, Math.max(0, Math.floor((v - lo) / (hi - lo) * nb)))]++;
+  const top = Math.max(...counts), W = 240, H = 60, svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H + 14}`); svg.setAttribute('class', 'dgHist');
+  svg.innerHTML = counts.map((c, i) => `<rect x="${i * W / nb + 0.5}" y="${H - c / top * H}" width="${W / nb - 1}" height="${c / top * H}"/>`).join('')
+    + `<text x="0" y="${H + 12}">${esc(dgFmt(lo))}</text><text x="${W}" y="${H + 12}" text-anchor="end">${esc(dgFmt(hi) + unit)}</text>`;
+  $('dgStatsHist').replaceChildren(svg);
+}
+$('dgStatsClose').onclick = () => dgShowStats(null);
 const dgDrawing = () => drawKind in dgTools;
 function dgStart(btn) {
   const was = drawKind;

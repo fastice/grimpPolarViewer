@@ -477,6 +477,12 @@ Switch to **Southern** for Antarctic products, drawn with the South Pole at the 
   Curved shapes and rows with no shape are left out, heights (Z) and measures (M) are dropped, and
   only feature layers are read (not styles, rasters or plain tables). The file name box takes the
   opened file's name. The shapes are kept separately for each hemisphere until the page is closed.
+  **stats** beside a polygon, rectangle or circle gives the statistics of the image on the map
+  inside it: mean, standard deviation, median, minimum, 5th and 95th percentiles and maximum, the
+  pixel count and size, the share of the shape with data, and a histogram (over the 5–95% range
+  widened by a fifth each way; the end bars collect the rest). They are read like a plotted shape
+  (pixel centers inside it, at the finest overview that keeps it under 100,000 pixels) and redone
+  when you pick another date or product or edit the shape, until you click **Close**.
 - **Phones and tablets:** the controls sit below the map; hide them for a full-screen map. Tap the
   map to read a value.
 - **Pixel size:** the label beside the scale bar gives the size of the pixels on the map: a coarser
