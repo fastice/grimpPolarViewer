@@ -85,7 +85,7 @@ async function pickFrom(sel, value, hoverOthers = []) {
   const [x, y] = await at(sel); await glide(x, y); await pause(150); await p.mouse.down(); await p.mouse.up();
   await p.$eval(sel, e => { e.dataset.size = e.size; e.size = Math.min(e.options.length, 10); e.style.position = 'relative'; e.style.zIndex = 50; e.style.boxShadow = '0 6px 18px rgba(0,0,0,.35)'; });
   await pause(300);
-  const opt = v => p.$eval(sel, (e, v) => { const o = [...e.options].find(o => o.value === v), r = o.getBoundingClientRect(); return [r.x + Math.min(160, r.width / 2), r.y + r.height / 2]; }, v);
+  const opt = v => p.$eval(sel, (e, v) => { const o = [...e.options].find(o => o.value === v); o.scrollIntoView({ block: 'nearest' }); const r = o.getBoundingClientRect(); return [r.x + Math.min(160, r.width / 2), r.y + r.height / 2]; }, v);
   for (const v of hoverOthers) { const [ox, oy] = await opt(v); await glide(ox, oy, 450); await pause(350); }
   if (value !== null) { const [ox, oy] = await opt(value); await glide(ox, oy, 450); await pause(250); await p.mouse.down(); await p.mouse.up(); }
   await p.$eval(sel, (e, v) => { e.size = 0; e.style.boxShadow = ''; e.style.zIndex = ''; if (v !== null && e.value !== v) { e.value = v; e.dispatchEvent(new Event('change')); } }, value);
@@ -294,11 +294,16 @@ console.log('bks frames', await p.$eval('#animNote', e => e.textContent), await 
 await click('#animPlay'); await pause(9000); if (warm) { await sleep(2500); await p.screenshot({ path: here + 'w_bksanim.jpg', quality: 70 }); }
 await quiet(1);
 await click('#animPlay'); await click('#animClose'); await closeSec('animSec');
-await say(33); await openSec('saBlock'); await click('#swOn');
+await say(33); await openSec('saBlock');
+// swipe starts on the oldest date (an overexposed 2019 image): preset the winter date so it never draws
+await p.$eval('#swRef', (e, v) => { e.add(new Option('', v)); e.value = v; }, 'GL_S1bks_mosaic_27Jan26_01Feb26_v04.0');
+await click('#swOn');
 { const o = await p.$$eval('#swRef option', o => o.map(x => [x.value, x.textContent]).filter(x => x[0]));
   console.log('bks swRef', o.length, o.slice(-3));
   const w = o.find(x => /Feb[^a-z]*26|2026-02/.test(x[0] + ' ' + x[1])) || o[Math.floor(o.length * 0.9)];
   console.log('winter', w); await pickFrom('#swRef', w[0]); }
+if (await p.$eval('#saWhole', e => !e.hidden)) await click('#saWhole');  // drop the animation box so it doesn't frame the swipe
+console.log('bks swipe', await p.$eval('#swLeft', e => e.textContent), '|', await p.$eval('#swRight', e => e.textContent));
 await rendered(); await pause(800);
 { const h = await at('#swHandle', { scroll: false }); await glide(...h, 700); await p.mouse.down(); await glide(h[0] - 250, h[1], 1800); await glide(h[0] + 250, h[1], 2600); await glide(h[0], h[1], 1200); await p.mouse.up(); }
 if (warm) await p.screenshot({ path: here + 'w_bkssw.jpg', quality: 70 });
@@ -401,11 +406,16 @@ await openSec('tsSec'); await click('#tsAdd'); await clickXY(await pix(-100.4, -
 await p.waitForFunction(() => document.getElementById('tsProg').hidden && !document.getElementById('tsPlot').hidden, { timeout: 180000 }).catch(e => console.log('ts wait', e.message));
 await pause(4500); await quiet(1); if (warm) await p.screenshot({ path: here + 'w_pigts.jpg', quality: 70 });
 await click('#tsClear'); await closeSec('tsSec');
-await say(49); await pickFrom('#asset', 'vv'); await rendered(); await openSec('saBlock'); await click('#swOn');
+await say(49); await pickFrom('#asset', 'vv'); await rendered();
+// the trunk runs 4000-5000 m/yr, so the log scale to 3000 saturates both dates: linear 0-6000 shows the speed-up
+if (await p.$eval('#logScale', e => e.checked)) { const [x, y] = await logBox(); await glide(x, y, 900); await pause(300); await p.mouse.click(x, y); }
+await setStretch(0, 6000); await rendered();
+await openSec('saBlock'); await click('#swOn');
 { const v = await p.$$eval('#swRef option', o => o.map(x => x.value).filter(Boolean)); console.log('swRef', v[0], v.length);
   await pickFrom('#swRef', v[0]); }
+console.log('pig swipe', await p.$eval('#swLeft', e => e.textContent), '|', await p.$eval('#swRight', e => e.textContent));
 await rendered(); await pause(800);
-{ const h = await at('#swHandle', { scroll: false }); await glide(...h, 700); await p.mouse.down(); await glide(h[0] - 300, h[1], 1800); await glide(h[0] + 250, h[1], 2600); await p.mouse.up(); }
+{ const h = await at('#swHandle', { scroll: false }); await glide(...h, 700); await p.mouse.down(); await glide(h[0] - 300, h[1], 1800); await glide(h[0] + 250, h[1], 2600); await glide(h[0], h[1], 1200); await p.mouse.up(); }
 await quiet(1); if (warm) await p.screenshot({ path: here + 'w_pigsw.jpg', quality: 70 });
 await click('#swOn'); await closeSec('saBlock');
 await p.$eval('#panel', e => e.scrollTo({ top: 0, behavior: 'smooth' })); await pause(500);
