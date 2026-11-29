@@ -5,7 +5,7 @@
  ],
  [
   "open",
-  "It lets you explore the Greenland Ice Sheet Mapping Project's velocity and radar products right in your web browser, on maps centered on the pole, the way polar scientists draw them."
+  "It lets you explore the Greenland Ice Sheet Mapping Project's velocity and radar products right in your web browser, on maps in the polar stereographic projection commonly used at high latitudes."
  ],
  [
   "open",
@@ -89,7 +89,7 @@
  ],
  [
   "layers",
-  "You can add glacier names, calving fronts, basins and speed contours."
+  "With the tick boxes in the panel, you can add glacier names, calving fronts, basins and speed contours."
  ],
  [
   "layers",
@@ -105,7 +105,11 @@
  ],
  [
   "strain",
-  "Pick effective, along flow, shear or divergence, and how far apart to take the differences, then click Compute. Move the mouse over the map to read the value."
+  "Pick effective, along flow, shear or divergence, and how far apart to take the differences, then click Compute."
+ ],
+ [
+  "strain",
+  "Move the mouse over the map to read the strain rate at any point."
  ],
  [
   "figure",
@@ -142,6 +146,10 @@
  [
   "share",
   "Embed copies code that puts this map, live, in your own web page."
+ ],
+ [
+  "share",
+  "The Search button, at the top right of the map, finds a glacier or place by any of its names, so Jakobshavn finds Sermeq Kujalleq, and marks it on the map."
  ],
  [
   "share",
