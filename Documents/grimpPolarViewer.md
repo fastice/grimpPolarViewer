@@ -505,7 +505,7 @@ on every host.
   `public/nsidc-0481/v05/` (TSX glacier sites, full v5 release, 4996 products 2008-2026, 19 GB),
   `public/nsidc-0715/v02/` (GrIMP DEM, one 30 m COG, 7.6 GB), `public/nsidc-0714/v01/` (land ice / ocean mask,
   2000, 2015, 2020: one class COG each at 15 m, ~66 MB),
-  `public/display/` (one-off display products). Scott's presets point at his `gaia` bucket.
+  `public/display/` (one-off display products).
 - **Deploy** the viewer with `tools/deployViewer.sh`. It uploads as `text/html` with
   `Cache-Control: no-cache` and replaces `build dev` under the title with the UTC time and git
   commit, so the live version is visible on the page.
