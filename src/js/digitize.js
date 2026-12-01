@@ -78,18 +78,92 @@ function dgList(toEnd = false) {
   $('dgSave').hidden = $('dgClear').hidden = !fs.length;
   $('dgName').placeholder = dgFileName(dgOutSrs(viewCode, $('dgCrs').value === '4326'), true);
   $('dgCount').textContent = fs.length ? `(${fs.length})` : '';
+  $('shareDgRow').hidden = !fs.length;
   if (dgStatsOf && !fs.includes(dgStatsOf)) dgShowStats(null);
 }
 // A polygon's series over time: the mean of the product shown inside it, added to Time series at points
 // (a copy: later edits to the shape do not change the series).
 function dgPlot(f) {
   if ($('tsSec').hidden) { $('dgNote').textContent = 'Plotting over time needs a product with more than one date.'; return; }
-  const g = dgGeom(f.getGeometry()), polys = g.getType() === 'MultiPolygon' ? g.getPolygons() : [g];
-  const inside = polys.reduce((a, b) => b.getArea() > a.getArea() ? b : a).getInteriorPoint().getCoordinates().slice(0, 2);
   $('tsSec').open = true;
-  addTsPoint(inside, f.get('name'), true, tsArea(g, dgSize(f.getGeometry())[1]));
+  dgAddSeries(f, true);
   $('tsSec').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   $('dgNote').textContent = `${f.get('name')} is series ${tsPoints[tsPoints.length - 1].tag} in Time series at points: the mean inside it on every date. Later edits to the shape do not change it.`;
+}
+// the series of shape f (dgf: the shape it came from, for share links)
+function dgAddSeries(f, refresh) {
+  const g = dgGeom(f.getGeometry()), polys = g.getType() === 'MultiPolygon' ? g.getPolygons() : [g];
+  const inside = polys.reduce((a, b) => b.getArea() > a.getArea() ? b : a).getInteriorPoint().getCoordinates().slice(0, 2);
+  addTsPoint(inside, f.get('name'), false, tsArea(g, dgSize(f.getGeometry())[1]));
+  tsPoints[tsPoints.length - 1].dgf = f;
+  if (refresh) { selectSiteAt([inside]); refreshTs(); }
+}
+// Share links carry the shapes in the map's projection (unless Share links include the Digitize shapes is
+// off): dg, one entry per shape (';' between them): a letter for the geometry (P point, M points, L line,
+// N lines, G polygon, H multi-part polygon, C circle) and its coordinates in whole metres, '_' between
+// rings or lines and '.' between the parts of a multi-part polygon (rings are not closed; a circle is
+// x,y,radius); dgn, their names (';' between them), each with '~' and its kind when that is not the
+// geometry's own (a rectangle, a freehand shape, an opened file's); and tsa, the shapes plotted over time
+// (shape index.position among the series). Outlines are simplified until dg fits in dgShareMax characters.
+const dgShareMax = 6000;
+const dgKindOf = { Point: 'point', MultiPoint: 'multi-part point', LineString: 'line', MultiLineString: 'multi-part line', Polygon: 'polygon', MultiPolygon: 'multi-part polygon', Circle: 'circle' };
+const dgLetter = { Point: 'P', MultiPoint: 'M', LineString: 'L', MultiLineString: 'N', Polygon: 'G', MultiPolygon: 'H', Circle: 'C' };
+function dgEncode(g) {
+  const xy = cs => cs.map(c => `${Math.round(c[0])},${Math.round(c[1])}`).join(','), ring = r => xy(r.slice(0, -1));
+  const t = g.getType(), cs = t === 'Circle' ? null : g.getCoordinates();
+  return dgLetter[t] + (t === 'Circle' ? [...g.getCenter(), g.getRadius()].map(Math.round).join(',') : t === 'Point' ? xy([cs])
+    : t === 'MultiPoint' || t === 'LineString' ? xy(cs) : t === 'MultiLineString' ? cs.map(xy).join('_')
+    : t === 'Polygon' ? cs.map(ring).join('_') : cs.map(p => p.map(ring).join('_')).join('.'));
+}
+function dgDecode(s) {
+  const pairs = t => { const v = t.split(',').map(Number), out = []; for (let k = 0; k + 1 < v.length; k += 2) out.push([v[k], v[k + 1]]); return out; };
+  const ring = t => { const c = pairs(t); return [...c, c[0]]; }, b = s.slice(1);
+  const g = { P: () => new ol.geom.Point(pairs(b)[0]), M: () => new ol.geom.MultiPoint(pairs(b)), L: () => new ol.geom.LineString(pairs(b)),
+    N: () => new ol.geom.MultiLineString(b.split('_').map(pairs)), G: () => new ol.geom.Polygon(b.split('_').map(ring)),
+    H: () => new ol.geom.MultiPolygon(b.split('.').map(p => p.split('_').map(ring))),
+    C: () => { const v = b.split(',').map(Number); return new ol.geom.Circle([v[0], v[1]], v[2]); } }[s[0]]?.();
+  const v = g && (g.getType() === 'Circle' ? [...g.getCenter(), g.getRadius()] : g.getFlatCoordinates());
+  return v?.length && v.every(Number.isFinite) ? g : null;
+}
+// a line or polygon simplified (Douglas-Peucker, tol m), unless that would leave a line or outer ring too few points
+function dgSimplify(g, tol) {
+  const t = g.getType();
+  if (!tol || /Point|Circle/.test(t)) return g;
+  const s = g.simplify(tol), polys = t === 'Polygon' ? [s] : t === 'MultiPolygon' ? s.getPolygons() : null;
+  const ok = polys ? polys.length && polys.every(p => p.getLinearRingCount() && p.getLinearRing(0).getCoordinates().length >= 4)
+    : (t === 'LineString' ? [s] : s.getLineStrings()).every(l => l.getCoordinates().length >= 2);
+  return ok ? s : g;
+}
+// the dg, dgn and tsa values for a share link, or null (no shapes, or too big even simplified)
+function dgShareParams() {
+  const fs = dgFeatures();
+  if (!fs.length) return null;
+  let dg = null;
+  for (const tol of [0, 1, 2, 5, 10, 20, 50, 100, 200, 500]) {
+    dg = fs.map(f => dgEncode(dgSimplify(f.getGeometry(), tol))).join(';');
+    if (dg.length <= dgShareMax) break;
+  }
+  if (dg.length > dgShareMax) return null;
+  const clean = t => String(t).replace(/[;~]/g, ' ');
+  const dgn = fs.map(f => clean(f.get('name')) + (f.get('shape') === dgKindOf[f.getGeometry().getType()] ? '' : '~' + clean(f.get('shape')))).join(';');
+  const tsa = tsPoints.map((p, k) => p.area && fs.includes(p.dgf) ? `${fs.indexOf(p.dgf)}.${k}` : null).filter(Boolean).join(',');
+  return { dg, dgn, ...(tsa ? { tsa } : {}) };
+}
+// the shapes of a share link, added to the list (and the numbering of new shapes carried on past them)
+function dgFromShare(dg, dgn) {
+  const names = (dgn || '').split(';'), out = [];
+  dg.split(';').forEach((s, k) => {
+    const g = dgDecode(s);
+    if (!g) return;
+    const [name, kind] = (names[k] || '').split('~'), shape = kind || dgKindOf[g.getType()];
+    const f = new ol.Feature({ geometry: g, n: ++dgCount, shape, name: name || `${shape} ${k + 1}` });
+    const m = /^(Point|Line|Polygon|Rectangle|Circle) (\d+)$/.exec(f.get('name')), key = m && `${viewCode} ${m[1].toLowerCase()}`;
+    if (m) dgNums[key] = Math.max(dgNums[key] || 0, +m[2]);
+    out.push(f);
+  });
+  dgSource.addFeatures(out);
+  dgList();
+  return out;
 }
 // A polygon's statistics on the image shown: read like a plotted shape (areaPixels, at the finest overview
 // that keeps it under tsAreaMax pixels), with a histogram. They are redone when the date or product shown

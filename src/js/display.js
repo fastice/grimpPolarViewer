@@ -4,11 +4,13 @@ let startAsset = new URL(location.href).searchParams.get('asset');
 // to the first catalog loaded.
 const startParams = new URL(location.href).searchParams;
 const numList = (s, n = 2) => { const v = s.split(',').map(Number); return v.length === n && v.every(Number.isFinite) ? v : null; };
-let startView = ['item', 'x', 't0', 'pts', 'area', 'anim', 'pf', 'flow', 'fig', 'sw', 'mk'].some(k => startParams.has(k)) ? {
+let startView = ['item', 'x', 't0', 'pts', 'dg', 'area', 'anim', 'pf', 'flow', 'fig', 'sw', 'mk'].some(k => startParams.has(k)) ? {
   item: startParams.get('item'),
   center: numList(`${startParams.get('x')},${startParams.get('y')}`), zoom: +startParams.get('z') || null,
   t0: startParams.get('t0'), t1: startParams.get('t1'),
   pts: (startParams.get('pts') || '').split(';').map(c => numList(c)).filter(Boolean),
+  dg: startParams.get('dg'), dgn: startParams.get('dgn'),  // Digitize shapes and names (dgShareParams)
+  tsa: (startParams.get('tsa') || '').split(',').map(c => c.split('.').map(Number)).filter(c => c.length === 2 && c.every(Number.isInteger)),  // plotted shapes
   area: numList(startParams.get('area') || '', 4), anim: startParams.get('anim') === '1',
   pf: (startParams.get('pf') || '').split(';').map(c => numList(c)).filter(Boolean),  // drawn profile line A;B
   flow: numList(startParams.get('flow') || ''), flen: numList(startParams.get('flen') || ''),  // flow-line point; m up, down

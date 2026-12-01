@@ -125,7 +125,15 @@ async function loadCatalog(href, push = true, file = null) {
   if (items.length) select(want || items[items.length - 1]);
   if (siteMode && items.length && !want) setStatus($('status').textContent + siteHint);
   if (carry) restoreTsPoints(carry);
-  if (sv?.pts.length) { for (const c of sv.pts) addTsPoint(c, '', false); refreshTs(); }
+  // shared points and plotted shapes, back in their order (so they keep their colors)
+  const shapes = sv?.dg ? dgFromShare(sv.dg, sv.dgn) : [];
+  const areas = (sv?.tsa || []).filter(([k]) => shapes[k]).sort((a, b) => a[1] - b[1]), pts = [...(sv?.pts || [])];
+  if (pts.length || areas.length) {
+    for (let k = 0; pts.length || areas.length; k++) {
+      if (areas.length && (areas[0][1] <= k || !pts.length)) dgAddSeries(shapes[areas.shift()[0]], false); else addTsPoint(pts.shift(), '', false);
+    }
+    refreshTs();
+  }
   if (sv?.pf.length === 2 || sv?.flow) $('pfSec').open = true;
   if (sv?.pf.length === 2) newProfile(sv.pf);
   else if (sv?.flow) newFlowProfile(sv.flow, sv.flen || undefined, true);

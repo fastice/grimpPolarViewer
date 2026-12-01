@@ -82,8 +82,10 @@ To send someone what you are looking at, click **Share this view** under the cat
 a link (and puts it in the address bar) that reopens the same collection, product, asset, map position
 and zoom, time range, color map and range, opacity, layers (glacier names, fronts and their years, basins,
 dated grounding lines and their years, flow arrows, particles, speed and elevation contours and their levels), background
-image, time-series points and their trend, the profile or flow line with its travel-time marks, date
+image, time-series points and their trend, the Digitize shapes (and which are plotted over time), the profile or flow line with its travel-time marks, date
 series and reference date, the swipe's date and handle, and the place found with the search box.
+Untick **Share links include the Digitize shapes**, under the button, to leave the shapes out; big
+outlines are simplified so the link stays short (at most 6,000 characters for the shapes).
 **Share this animation**, in the Animate section, does the same and adds the animation's area box and
 settings; whoever opens the link clicks **Load frames** to build it.
 The **QR code** link next to either button shows the same link as a QR code, to scan with a phone or
@@ -225,10 +227,13 @@ speed (vv), so the browse image can serve as the map to pick on. Tick **Error ba
 more files per date.
 
 To follow an area instead of a point, draw a polygon, rectangle or circle in **Digitize** (or open one
-from a GeoPackage) and click **plot** beside it in the list: it joins the plot as a numbered series,
-outlined on the map in its color, whose value on each date is the mean over the pixels inside it (read
-at the finest overview that keeps the shape under 100,000 pixels). Dates whose data cover less than
-half the shape are left off the plot, since their mean would be biased to the part covered; with
+from a GeoPackage) and click **plot** beside it in the list: it joins the plot as series A1, A2, ...
+(numbered apart from the clicked points 1, 2, ...), outlined on the map in its color, whose value on each
+date is the mean over the pixels inside it (read at the finest overview that keeps the shape under 100,000
+pixels). Dates whose valid pixels cover less than half the shape are left off the plot, since their mean
+would be biased to the part covered; pixels with no data (open water beyond a calving front, gaps in a
+mosaic) count against the coverage. **Shapes: plot dates covering at least ... %** changes the 50%
+(0% plots every date with any data inside the shape); with
 **Error bars** on, the error is the mean of the pixels' errors (not divided down by the pixel count,
 since neighboring errors are correlated). The CSV adds each shape's area and, per date, the median,
 pixel count, share of the shape covered and pixel size. Shapes are copied when added, so later edits

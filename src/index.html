@@ -33,6 +33,7 @@
         <input id="diskFiles" type="file" webkitdirectory multiple hidden></div>
     </div>
     <div class="row"><button id="share" type="button">Share this view</button><button id="shareQr" type="button" class="link">QR code</button><button id="shareEmbed" type="button" class="link">Embed</button><button id="cite" type="button" class="link" title="Citation for the data set on the map">Cite</button><span id="shareNote" class="note"></span></div>
+    <label class="optrow" id="shareDgRow" hidden><input id="shareDg" type="checkbox" checked> Share links include the Digitize shapes</label>
     <div id="citeBox" class="cite" hidden><div id="citeText"></div>
       <div class="row"><button id="citeCopy" type="button">Copy</button><button id="citeClose" type="button">Close</button><span id="citeNote" class="note"></span></div></div>
     <div id="status" role="status"></div>
@@ -207,6 +208,7 @@
         <label class="optrow">pairs up to <select id="tsItsDt"><option value="100000">any</option><option value="120">120 d</option>
         <option value="30">30 d</option><option value="12" selected>12 d</option></select></label></div>
       <div id="tsItsNote" class="note"></div>
+      <label class="optrow" id="tsAreaRow" hidden>Shapes: plot dates covering at least <input id="tsAreaMin" type="number" min="0" max="100" step="5" value="50" style="width:4.5em"> % of the shape</label>
       <div id="tsYRow" class="block-inner" hidden>
         <label class="optrow"><span style="white-space:nowrap">Plot x axis</span> <select id="tsXMode"><option value="date" selected>date</option>
           <option value="season">month of year (a line per year)</option></select></label>

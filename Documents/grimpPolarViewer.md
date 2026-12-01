@@ -65,6 +65,14 @@ both viewers.
   below 1), `off` (`base`, `coast`, `foot`: layers turned off), `bg`, `bgi` (background catalog file name
   and item id, or `bg=none`; it replaces the session's saved background for that hemisphere) and `pts`
   (time-series points as `x,y;x,y` in m, without labels; the series are computed again on opening),
+  `dg`, `dgn`, `tsa` (the Digitize shapes, unless **Share links include the Digitize shapes** is unticked:
+  `dg` is one entry per shape, `;` between them, a geometry letter (`P` point, `M` points, `L` line,
+  `N` lines, `G` polygon, `H` multi-part polygon, `C` circle) then the coordinates in whole m, `_` between
+  rings or lines, `.` between polygon parts, rings not closed, a circle as `x,y,radius`; outlines are
+  simplified (Douglas-Peucker, 1 m up to 500 m) until `dg` fits in 6,000 characters; `dgn` the names, `;`
+  between them, with `~kind` when the kind is not the geometry's own (rectangle, freehand, an opened
+  file's); `tsa` the plotted shapes as `shape index.series position`, so points and shapes come back in
+  their order and colors), `amin` (the shapes' coverage threshold in %, when not 50),
   `on` (optional layers ticked: `names`, `fronts`, `bounds`, `gl`, `arrows`, `particles`, `contour`, `demContour`; set
   before the catalog loads, so each layer's own refresh draws it), `mask` (Show only classes, e.g. `1` ice), `clev`, `delev` (speed and elevation contour levels as typed, e.g. `every 100`, when not the
   default), `fy`, `gy` (fronts and grounding-line year ranges, when narrowed; applied by `yearSlider` from
@@ -632,7 +640,8 @@ on a Mac (default `/usr/bin/google-chrome`); `mapOverlays.test.mjs` also needs `
 | `shareLink.test.mjs` | A shared link reopens the ticked layers, the fronts year range, typed contour levels, a trimmed flow line (accepted) with 5-year marks, and a drawn line |
 | `seasonal.test.mjs` | Monthly series at a Jakobshavn point folded onto the months of the year; monthly means; a click on a value shows that product; time-bar option disabled and restored |
 | `digitize.test.mjs` | Digitize: every tool, freehand, rename/delete, vertex drag, circle resize, moving shapes, GeoPackage read back by GDAL (layers, EPSG, names, true areas vs GDAL geodesic within 0.01%, validator), EPSG:4326 choice, hemisphere stash, list scrolling. |
-| `areaSeries.test.mjs` | Shapes as series: a Digitize rectangle and an opened multi-part polygon with a hole, plotted from their list rows; means and pixel counts equal GDAL's rasterization of the same shapes on the same overview grid; error bars; CSV shape columns; outline in the series color. |
+| `shareShapes.test.mjs` | Share links with Digitize shapes: a point, a plotted rectangle, a point, a polygon and a circle reopen with the same shapes (to the metre), names, kinds, series order (1, A1, 2) and values; the coverage threshold (100% drops dates, 0% keeps all) is shared; new shapes number on; the opt-out box leaves shapes out; a multi-part polygon with a hole round-trips; a 20,000-point outline is simplified to fit (area within 1%). |
+| `areaSeries.test.mjs` | Shapes as series (A1, A2): a Digitize rectangle and an opened multi-part polygon with a hole, plotted from their list rows; means and pixel counts equal GDAL's rasterization of the same shapes on the same overview grid; error bars; CSV shape columns; outline in the series color. |
 | `localCatalog.test.mjs` | Open a folder (`makeLocalCatalog.py`): parquet and GeoTIFFs read from the disk (a bare-name href and a made-up URL), readout and a point's series from the files, no share link. |
 | `strain.test.mjs` | Strain rates on synthetic stretching and simple-shear fields (`makeStrainCatalog.py`, a folder catalog): all four kinds exact under the pointer, recomputed on a date change, Clear. |
 | `figure.test.mjs` | Save figure: box drawn; sizes (4x the box on screen, the data's pixels, 6.5 in at 300 dpi; too large refused); the PNG has exactly that size, its dpi and link, and is sharper than the screen; JPEG and TIFF (Deflate) keep the size, dpi and link and match the PNG, and the TIFF is a GeoTIFF (EPSG:3413, upper-left corner, pixel size) on the box; sidecar fields; map restored; the sidecar's link reopens the box and size and saving there makes the same image. |

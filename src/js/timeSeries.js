@@ -61,6 +61,7 @@ function refreshTs() {
   const per = tsPoints.map(p => pointSeries(p, series));
   $('tsErrRow').hidden = !tsHasErrors(plotAsset(), siteMode ? [...series, ...per.flat()] : series);
   $('tsItsRow').hidden = !(plotAsset() in itsVars);
+  $('tsAreaRow').hidden = !tsPoints.some(p => p.area);
   if (!tsPoints.length) return;
   const key = tsKeyOf(plotAsset(), per);
   if (key !== tsKey) computeTs(); else if (tsPlotInfo && !$('tsPlot').hidden) drawTsPlot();
@@ -101,9 +102,17 @@ async function pointError(it, key, coord) {
 // Shapes (tsArea): every date is read at the finest overview that keeps the shape's box under tsAreaMax
 // pixels, over the pixels whose centers are inside it (holes and parts by the even-odd rule). Its value is
 // the mean (and median) of the valid ones; a date that covers less than tsAreaMin of the shape is left off
-// the plot (its mean would be biased to the part covered). The error is the mean of the pixels' 1-sigma
-// errors: they are correlated, so it is not divided down by the pixel count.
-const tsAreaMax = 100000, tsAreaMin = 0.5;
+// the plot (its mean would be biased to the part covered); tsAreaMin is set in the section (0-100%, default
+// 50%) and shared as amin. The error is the mean of the pixels' 1-sigma errors: they are correlated, so it is
+// not divided down by the pixel count.
+const tsAreaMax = 100000;
+let tsAreaMin = 0.5;
+{ const m = Number(startParams.get('amin')); if (startParams.has('amin') && m >= 0 && m <= 100) { tsAreaMin = m / 100; $('tsAreaMin').value = m; } }
+$('tsAreaMin').onchange = () => {
+  const m = Number($('tsAreaMin').value);
+  if (!(m >= 0 && m <= 100)) { $('tsAreaMin').value = tsAreaMin * 100; return; }
+  tsAreaMin = m / 100; tsKey = ''; refreshTs();  // the plot is redone from the cached reads
+};
 let tsAreaId = 0;
 // A polygon or multi-polygon (map coordinates) as a series shape; km2 is its map area (the pixels are map
 // cells), trueKm2 its true area if known (saved in the CSV).
@@ -149,7 +158,9 @@ async function areaPixels(a, area) {
 async function areaValue(it, key, p, withErr) {
   const a = it.assets[key], ck = `area${p.area.id}|${a?.href}|${withErr}`;
   if (!a) return { v: NaN, e: NaN, s: null };
-  if (tsCache.has(ck)) return tsCache.get(ck);
+  // the cached read is kept whatever the threshold, which is applied on the way out
+  const covered = o => ({ ...o, v: o.s.n && o.s.cov >= tsAreaMin ? o.s.mean : NaN });
+  if (tsCache.has(ck)) return covered(tsCache.get(ck));
   const { vals, res } = await areaPixels(a, p.area), ok = [...vals].filter(Number.isFinite).sort((x, y) => x - y);
   const cov = Math.min(1, ok.length * res * res / 1e6 / p.area.km2), mean = ok.reduce((s, x) => s + x, 0) / ok.length;
   const median = ok.length ? (ok[(ok.length - 1) >> 1] + ok[ok.length >> 1]) / 2 : NaN;
@@ -168,9 +179,9 @@ async function areaValue(it, key, p, withErr) {
       if (n) e = sum / n;
     }
   }
-  const out = { v: cov >= tsAreaMin ? mean : NaN, e, s: { mean: ok.length ? mean : NaN, median, n: ok.length, cov, res } };
+  const out = { e, s: { mean: ok.length ? mean : NaN, median, n: ok.length, cov, res } };
   tsCache.set(ck, out);
-  return out;
+  return covered(out);
 }
 async function runPool(tasks, n, onDone = null) {
   // Run async tasks with at most n in flight; results keep the task order. onDone(k, result, count) after each.
@@ -289,7 +300,7 @@ async function computeTs() {
     $('tsNote').textContent = `${tsPoints.length} point${tsPoints.length > 1 ? 's' : ''} x ${series.length} dates in `
       + `${((performance.now() - t0) / 1000).toFixed(1)} s.` + (empty.length ? ` No data at point ${empty.join(', ')}.` : '')
       + (outside.length ? ` Point${outside.length > 1 ? 's' : ''} ${outside.join(', ')} ${outside.length > 1 ? 'are' : 'is'} not inside any site box in the time range.` : '')
-      + (tsPoints.some(p => p.area) ? ` Shapes: the mean over the pixels inside (dates covering less than ${tsAreaMin * 100}% of a shape are left off the plot).` : '');
+      + (tsPoints.some(p => p.area) ? ` Shapes: the mean over the pixels inside (dates covering less than ${+(tsAreaMin * 100).toFixed(1)}% of a shape are left off the plot).` : '');
     $('tsCsv').disabled = false; $('tsPng').disabled = false;
   } catch (e) {
     if (token === tsToken) { $('tsProg').hidden = true; $('tsNote').textContent = `Could not read the values: ${e.message}`; }

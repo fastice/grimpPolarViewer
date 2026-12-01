@@ -452,13 +452,13 @@ function snapshotTsPoints(name) {
     const layers = (p.layers || []).filter(l => !(tsPlotInfo && l.name === name && l.key === tsPlotInfo.key));
     if (tsPlotInfo && p.values.some(x => Number.isFinite(x.v))) layers.push({ name, key: tsPlotInfo.key, unit: tsPlotInfo.unit,
       values: p.values.map(x => ({ t: (+x.it.start + +x.it.end) / 2, start: x.it.start, end: x.it.end, id: x.it.id, v: x.v, e: x.e })) });
-    return { n: p.n, tag: p.tag, coord: p.coord, label: p.label, its: p.its, itsKey: p.itsKey, layers, off: p.off, area: p.area };
+    return { n: p.n, tag: p.tag, dgf: p.dgf, coord: p.coord, label: p.label, its: p.its, itsKey: p.itsKey, layers, off: p.off, area: p.area };
   });
 }
 function restoreTsPoints(carry) {
   for (const q of carry) {
     tsNext = q.n; addTsPoint(q.coord, q.label, false, q.area, q.tag);
-    Object.assign(tsPoints[tsPoints.length - 1], { layers: q.layers, its: q.its, itsKey: q.itsKey, off: q.off });
+    Object.assign(tsPoints[tsPoints.length - 1], { dgf: q.dgf, layers: q.layers, its: q.its, itsKey: q.itsKey, off: q.off });
     tsPoints[tsPoints.length - 1].feature.set('off', !!q.off);
   }
   tsNext = Math.max(...carry.map(q => q.n)) + 1;
@@ -566,7 +566,7 @@ async function loadTsPoints(file) {
   }
 }
 function clearTsPoints() {
-  ++tsToken; tsPoints = []; tsNext = 1; tsLayerOff.clear(); tsKey = ''; tsPlotInfo = null; tsYTyped = null; $('tsYRow').hidden = true; $('tsLoadNote').textContent = ''; $('tsProg').hidden = true; $('tsItsNote').textContent = '';
+  ++tsToken; tsPoints = []; tsNext = 1; $('tsAreaRow').hidden = true; tsLayerOff.clear(); tsKey = ''; tsPlotInfo = null; tsYTyped = null; $('tsYRow').hidden = true; $('tsLoadNote').textContent = ''; $('tsProg').hidden = true; $('tsItsNote').textContent = '';
   tsSource.clear(); tsCache.clear();
   $('tsPlot').hidden = true; $('tsClear').hidden = true; $('tsShow').hidden = true;
   $('tsCsv').disabled = true; $('tsPng').disabled = true; $('tsNote').textContent = ''; $('tsCount').textContent = '';

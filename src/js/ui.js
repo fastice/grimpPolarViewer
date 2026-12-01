@@ -52,6 +52,8 @@ const tips = {
   share: 'Copy a link that reopens this view: collection, product, asset, map position, time range, colors, layers, background and points',
   animShare: 'Copy a link that reopens this view with the same animation area and settings, ready to load the frames',
   shareQr: 'Show the Share this view link as a QR code',
+  shareDg: 'Put the Digitize shapes (and which are plotted over time) in Share this view links; untick to leave them out',
+  tsAreaMin: 'A shape\'s mean is plotted only on dates whose valid pixels cover at least this share of it (0: every date with any data inside)',
   shareEmbed: 'Copy HTML for an iframe that shows this view, map only, in a web page or slide',
   animShareQr: 'Show the Share this animation link as a QR code',
   asset: 'Which file of the item to show (e.g. vv speed, vx/vy components, browse image)',
@@ -346,7 +348,7 @@ map.on('pointermove', e => {
 });
 // Share this view: the link reopens the same collection, item, asset, map view, time range, colors,
 // layers (with the contour levels, fronts and grounding-line years and coastline entries), background,
-// time-series points, plot x axis and trend, the profile or flow line (with its travel-time marks and
+// time-series points, Digitize shapes (unless opted out) and plotted shapes, plot x axis and trend, the profile or flow line (with its travel-time marks and
 // date series and reference curve), the swipe date and handle and the searched place's marker. It goes in
 // the address bar and, where allowed, the clipboard.
 // Share this animation adds the area box and animation settings; the frames are loaded on request.
@@ -385,7 +387,10 @@ function shareUrl(anim) {
   const bgIt = $('bgColl').value && bgItems[+$('bgItem').value];
   q.set('bg', bgIt ? $('bgColl').value.split('/').pop() : 'none');
   if (bgIt) q.set('bgi', bgIt.id);
-  if (tsPoints.some(p => !p.area)) q.set('pts', tsPoints.filter(p => !p.area).map(p => p.coord.map(Math.round).join(',')).join(';'));  // shapes are not shared
+  if (tsPoints.some(p => !p.area)) q.set('pts', tsPoints.filter(p => !p.area).map(p => p.coord.map(Math.round).join(',')).join(';'));
+  const dg = $('shareDg').checked ? dgShareParams() : null;  // the Digitize shapes, and which are plotted
+  if (dg) for (const k in dg) q.set(k, dg[k]);
+  if (tsAreaMin !== 0.5 && tsPoints.some(p => p.area)) q.set('amin', +(tsAreaMin * 100).toFixed(1));
   const on = shareToggles.filter(k => $(`${k}On`).checked && !$(`${k}On`).disabled);
   if (on.length) q.set('on', on.join(','));
   if (maskOn(selected)) q.set('mask', maskShown());
