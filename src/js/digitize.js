@@ -89,7 +89,7 @@ function dgPlot(f) {
   $('tsSec').open = true;
   addTsPoint(inside, f.get('name'), true, tsArea(g, dgSize(f.getGeometry())[1]));
   $('tsSec').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  $('dgNote').textContent = `${f.get('name')} is series ${tsPoints[tsPoints.length - 1].n} in Time series at points: the mean inside it on every date. Later edits to the shape do not change it.`;
+  $('dgNote').textContent = `${f.get('name')} is series ${tsPoints[tsPoints.length - 1].tag} in Time series at points: the mean inside it on every date. Later edits to the shape do not change it.`;
 }
 // A polygon's statistics on the image shown: read like a plotted shape (areaPixels, at the finest overview
 // that keeps it under tsAreaMax pixels), with a histogram. They are redone when the date or product shown

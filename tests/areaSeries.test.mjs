@@ -21,7 +21,7 @@ const series = () => p.evaluate(() => window.grimpViewer.ts().tsPoints.map(q => 
 const done = () => p.waitForFunction(() => document.getElementById('tsProg').hidden && /dates in/.test(document.getElementById('tsNote').textContent), { timeout: 180000 });
 await p.click('#dgList li:first-child .dgPlot'); await done();
 let s = await series();
-check('the rectangle is series 1, a shape, named after it', s.length === 1 && s[0].area && s[0].label === 'Rectangle 1' && /series 1/.test(await text(p, 'dgNote')), s.map(q => [q.n, q.label]));
+check('the rectangle is series 1, a shape, named after it', s.length === 1 && s[0].area && s[0].label === 'Rectangle 1' && /series A1/.test(await text(p, 'dgNote')), s.map(q => [q.n, q.label]));
 check('a mean and pixel count on every date, nearly all the shape covered', s[0].values.length === 11 && s[0].values.every(x => Number.isFinite(x.v) && x.s.n > 1000 && x.s.cov > 0.9),
   s[0].values.map(x => [x.v, x.s?.n, x.s?.cov]));
 await p.$eval('#tsErr', e => e.click()); await sleep(300); await done();
@@ -34,6 +34,7 @@ await p.waitForFunction(() => /^Opened/.test(document.getElementById('dgNote').t
 await p.$$eval('#dgList li', lis => lis.find(li => li.querySelector('input').value === 'Glacier A').querySelector('.dgPlot').click()); await done();
 s = await series();
 check('the multi-part shape is series 2', s.length === 2 && s[1].label === 'Glacier A' && s[1].values.every(x => x.s.n > 100), s[1].values.map(x => x.s?.n));
+check('shapes are tagged A1, A2 on the map and legend, apart from point numbers', (await p.evaluate(() => window.grimpViewer.ts().tsPoints.map(q => q.tag + '/' + q.feature.get('tag')))).join() === 'A1/A1,A2/A2');
 
 // GDAL: the same shapes rasterized (pixel centers inside) on the overview grid the viewer read, first and last dates
 const shapes = await p.evaluate(() => window.grimpViewer.ts().tsPoints.map(q => q.area.geom.getType() === 'Polygon' ? [q.area.geom.getCoordinates()] : q.area.geom.getCoordinates()));
@@ -76,6 +77,7 @@ const rows = readFileSync(csv, 'utf8').trim().split('\n').map(r => r.split(','))
 const h = rows[0], col = n => h.indexOf(n);
 check('CSV: area, median, pixels, coverage and pixel size per date', ['area_km2', 'median', 'pixels', 'coverage', 'pixel_m'].every(n => col(n) > 0) && rows.length === 23
   && rows.slice(1).every(r => +r[col('pixels')] > 100 && +r[col('area_km2')] > 1), h);
+check('CSV point column holds the shape tags', [...new Set(rows.slice(1).map(r => r[col('point')]))].join() === 'A1,A2', rows.slice(1).map(r => r[0]));
 check('outline drawn in the series color', await p.evaluate(() => window.grimpViewer.map.getLayers().getArray().some(l => l.getSource?.()?.getFeatures?.().some(f => f.getGeometry().getType() === 'MultiPolygon' && f.get('n') === 2))));
 await shot(p, 'areaSeries');
 await finish(browser);

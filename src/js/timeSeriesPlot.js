@@ -272,7 +272,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
   if ($('tsTrend').checked && !seasonal) for (const p of curOff ? [] : vis) {
     const q = p.values.map(x => ({ t: (+x.it.start + +x.it.end) / 2, v: x.v, e: x.e })).filter(x => Number.isFinite(x.v) && x.t >= t0 && x.t <= t1);
     const f = fitTrend(q, cycle, tsPlotInfo.withErr);
-    if (f?.unresolved) { trends.push({ p, text: `${p.n}: no annual cycle (the dates all fall at one time of year)` }); continue; }
+    if (f?.unresolved) { trends.push({ p, text: `${p.tag}: no annual cycle (the dates all fall at one time of year)` }); continue; }
     if (!f) continue;
     const nStep = cycle ? Math.max(2, Math.ceil((f.tb - f.ta) / (yearMs / 48))) : 1;
     for (const [w, c] of [[4, halo], [2, p.color]]) {
@@ -281,7 +281,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
       ctx.stroke();
     }
     ctx.setLineDash([]);
-    trends.push({ p, f, text: `${p.n}: ${trendText(f, tsPlotInfo.unit)}` });
+    trends.push({ p, f, text: `${p.tag}: ${trendText(f, tsPlotInfo.unit)}` });
   }
   if (onScreen) tsPlotInfo.trends = trends;
   if (onScreen) tsTrendBox = null;
@@ -409,7 +409,7 @@ function betaInc(a, b, x) {
 }
 // Points shown on the plot: all but those hidden in the legend (all of them when every one is hidden).
 function tsVisible() { const v = tsPoints.filter(p => !p.off); return v.length ? v : tsPoints; }
-// Legend: point numbers in their colors, each with an x (screen only). A click on a number hides or shows
+// Legend: point numbers in their colors (shapes A1, A2, ... in squares), each with an x (screen only). A click on a number hides or shows
 // that point's series (faded number and map marker), on its x removes the point from the map and plot.
 let tsLegendHits = [];
 function drawTsLegend(ctx, canvas, W, R, itsOn) {
@@ -418,15 +418,18 @@ function drawTsLegend(ctx, canvas, W, R, itsOn) {
   let lx = W - R - (onScreen ? 42 : 26);  // on screen, clear of the plot's own close x
   for (const p of [...tsPoints].reverse()) {
     ctx.globalAlpha = p.off ? 0.35 : 1;
-    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(lx, 14, 6, 0, 2 * Math.PI); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = '700 12px sans-serif'; ctx.fillText(String(p.n), lx, 14.5);
+    const w = p.area ? 10 : 6;  // half width: shapes get a wider square for their A
+    ctx.fillStyle = p.color; ctx.beginPath();
+    if (p.area) ctx.rect(lx - w, 6, 2 * w, 16); else ctx.arc(lx, 14, 6, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = `700 ${p.area ? 11 : 12}px sans-serif`; ctx.fillText(p.tag, lx, 14.5);
     if (itsOn && p.its) { ctx.fillStyle = itsGrey(p); ctx.fillRect(lx - 4, 22, 8, 5); }  // this point's ITS_LIVE grey
     ctx.globalAlpha = 1;
     if (onScreen) {
-      ctx.fillStyle = muted; ctx.font = '700 11px sans-serif'; ctx.fillText('\u00d7', lx + 12, 14);
-      tsLegendHits.push({ x: lx + 7, y: 6, w: 11, h: 16, p, remove: true }, { x: lx - 8, y: 5, w: 15, h: 20, p });
+      ctx.fillStyle = muted; ctx.font = '700 11px sans-serif'; ctx.fillText('\u00d7', lx + w + 6, 14);
+      tsLegendHits.push({ x: lx + w + 1, y: 6, w: 11, h: 16, p, remove: true }, { x: lx - w - 2, y: 5, w: 2 * w + 3, h: 20, p });
     }
-    lx -= onScreen ? 30 : 18;
+    lx -= (onScreen ? 30 : 18) + (p.area ? 8 : 0);
   }
 }
 function removeTsLayer(name) {  // drop an earlier catalog's series (for the asset plotted) from every point
@@ -449,12 +452,12 @@ function snapshotTsPoints(name) {
     const layers = (p.layers || []).filter(l => !(tsPlotInfo && l.name === name && l.key === tsPlotInfo.key));
     if (tsPlotInfo && p.values.some(x => Number.isFinite(x.v))) layers.push({ name, key: tsPlotInfo.key, unit: tsPlotInfo.unit,
       values: p.values.map(x => ({ t: (+x.it.start + +x.it.end) / 2, start: x.it.start, end: x.it.end, id: x.it.id, v: x.v, e: x.e })) });
-    return { n: p.n, coord: p.coord, label: p.label, its: p.its, itsKey: p.itsKey, layers, off: p.off, area: p.area };
+    return { n: p.n, tag: p.tag, coord: p.coord, label: p.label, its: p.its, itsKey: p.itsKey, layers, off: p.off, area: p.area };
   });
 }
 function restoreTsPoints(carry) {
   for (const q of carry) {
-    tsNext = q.n; addTsPoint(q.coord, q.label, false, q.area);
+    tsNext = q.n; addTsPoint(q.coord, q.label, false, q.area, q.tag);
     Object.assign(tsPoints[tsPoints.length - 1], { layers: q.layers, its: q.its, itsKey: q.itsKey, off: q.off });
     tsPoints[tsPoints.length - 1].feature.set('off', !!q.off);
   }
@@ -482,12 +485,15 @@ function tsMarker(ctx, shape, x, y, r, fill) {
 }
 
 // area: a shape from tsArea (its series is the mean inside; coord is a point inside it)
-function addTsPoint(coord, label = '', refresh = true, area = null) {
-  const n = tsNext++, color = tsColors[(n - 1) % tsColors.length];
+// tag: the series' name on the map, legend, trends and CSV: points 1, 2, ... and shapes A1, A2, ...
+// counted apart, so a Digitize shape is never mistaken for a clicked point (n stays the internal id).
+function addTsPoint(coord, label = '', refresh = true, area = null, tag = null) {
+  const n = tsNext++, color = tsColors[(n - 1) % tsColors.length], pre = area ? 'A' : '';
+  tag ??= pre + (Math.max(0, ...tsPoints.filter(p => !p.area === !area).map(p => +p.tag.slice(pre.length))) + 1);
   const f = new ol.Feature({ geometry: area ? area.geom : new ol.geom.Point(coord) });
-  f.setProperties({ n, color });
+  f.setProperties({ n, color, tag });
   tsSource.addFeature(f);
-  tsPoints.push({ n, coord, color, label, feature: f, values: [], area });
+  tsPoints.push({ n, tag, coord, color, label, feature: f, values: [], area });
   $('tsClear').hidden = false;
   if (refresh) { selectSiteAt([coord]); refreshTs(); }
 }
@@ -696,7 +702,7 @@ $('tsCsv').onclick = () => {
     return f ? [f.rate, f.se, f.r2, f.p, f.amp ?? '', f.amp === undefined ? '' : Math.round(f.peak * 365) + 1, f.weighted ? 1 : 0] : ['', '', '', '', '', '', '']; };
   for (const p of tsVisible()) {
     const [lon, lat] = ol.proj.toLonLat(p.coord, viewCode);
-    const pos = [p.n, csvText(p.label || ''), (p.coord[0] / 1000).toFixed(3), (p.coord[1] / 1000).toFixed(3), lat.toFixed(5), lon.toFixed(5)];
+    const pos = [p.tag, csvText(p.label || ''), (p.coord[0] / 1000).toFixed(3), (p.coord[1] / 1000).toFixed(3), lat.toFixed(5), lon.toFixed(5)];
     if (!tsLayerOff.has(info.name)) for (const x of p.values) {
       rows.push([...pos, x.it.id, fmtDate(x.it.start), fmtDate(x.it.end), info.key, Number.isNaN(x.v) ? '' : x.v, info.unit,
                  Number.isFinite(x.e) ? x.e : '', csvText(info.name), ...areaCols(p, x), ...trCols(p)]);

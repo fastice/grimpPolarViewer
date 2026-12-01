@@ -7,11 +7,11 @@ const tsSource = new ol.source.Vector();
 map.addLayer(new ol.layer.Vector({ source: tsSource, zIndex: 6, style: f => f.getGeometry().getType() !== 'Point' ? tsAreaStyle(f) : new ol.style.Style({
   image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: f.get('color') + (f.get('off') ? '59' : '') }),  // faded while hidden
     stroke: new ol.style.Stroke({ color: f.get('off') ? '#ffffff88' : '#ffffff', width: 2 }) }),
-  text: new ol.style.Text({ text: String(f.get('n')), offsetY: -15, font: '700 12px sans-serif',
+  text: new ol.style.Text({ text: f.get('tag'), offsetY: -15, font: '700 12px sans-serif',
     fill: new ol.style.Fill({ color: '#ffffff' }), stroke: new ol.style.Stroke({ color: '#000000', width: 3 }) }) }) }));
 // a shape's outline in its series color (dashed), with its number inside
 const tsAreaStyle = f => new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color') + (f.get('off') ? '59' : ''), width: 2.5, lineDash: [7, 5] }),
-  geometry: f.getGeometry(), text: new ol.style.Text({ text: String(f.get('n')), font: '700 13px sans-serif', overflow: true,
+  geometry: f.getGeometry(), text: new ol.style.Text({ text: f.get('tag'), font: '700 13px sans-serif', overflow: true,
     fill: new ol.style.Fill({ color: '#ffffff' }), stroke: new ol.style.Stroke({ color: f.get('color'), width: 4 }) }) });
 let tsPoints = [], tsMode = false, tsToken = 0, tsKey = '', tsNext = 1;
 const tsLayerOff = new Set();  // catalogs whose series are hidden on the plot (by name)
@@ -232,7 +232,7 @@ function refreshIts() {
     if (!$('tsIts').checked || plotAsset() !== key) return;
     const failed = rs.find(r => r.status === 'rejected'), maxDt = +$('tsItsDt').value;
     const n = tsPoints.reduce((a, p) => a + (p.itsKey === key && p.its ? p.its.filter(q => q.dt <= maxDt).length : 0), 0);
-    const none = tsPoints.filter(p => !p.its && !p.area).map(p => p.n);
+    const none = tsPoints.filter(p => !p.its && !p.area).map(p => p.tag);
     $('tsItsNote').textContent = failed ? `ITS_LIVE: could not read (${failed.reason.message})`
       : `ITS_LIVE: ${n} image pairs` + (none.length ? `; no cube at point ${none.join(', ')}` : '') + '.';
   });
@@ -284,8 +284,8 @@ async function computeTs() {
     $('tsProg').hidden = true;
     for (const p of tsPoints) p.values = res.filter(r => r.p === p).map(({ it, v, e, s }) => ({ it, v, e, s }));
     drawTsPlot();
-    const outside = tsPoints.filter((p, k) => !per[k].length).map(p => p.n);
-    const empty = tsPoints.filter((p, k) => per[k].length && p.values.every(x => Number.isNaN(x.v))).map(p => p.n);
+    const outside = tsPoints.filter((p, k) => !per[k].length).map(p => p.tag);
+    const empty = tsPoints.filter((p, k) => per[k].length && p.values.every(x => Number.isNaN(x.v))).map(p => p.tag);
     $('tsNote').textContent = `${tsPoints.length} point${tsPoints.length > 1 ? 's' : ''} x ${series.length} dates in `
       + `${((performance.now() - t0) / 1000).toFixed(1)} s.` + (empty.length ? ` No data at point ${empty.join(', ')}.` : '')
       + (outside.length ? ` Point${outside.length > 1 ? 's' : ''} ${outside.join(', ')} ${outside.length > 1 ? 'are' : 'is'} not inside any site box in the time range.` : '')
