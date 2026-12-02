@@ -399,6 +399,19 @@ show only while it is open.
   dates in the time range, or dates picked from one site with the list checkboxes or
   Shift/Ctrl/Cmd-click on a box). The old **Select all sites** box is hidden.
 
+### Plot style
+
+`plotStyle.js` holds the settings (`plotSt`, kept in localStorage as `grimpPlotStyle`) that the time-series
+and profile plots draw with: `plotFont(px, weight)` scales the 12 px design sizes by `plotK()` (9 pt = 12 px)
+and the layout's text room with it, `plotLw` scales line widths and marker sizes, `plotColors` gives the
+screen tokens or black on white, and `plotLabel` returns a typed title or axis label in place of the
+automatic one. `savePlot` draws the plot again off screen at the set size (whole CSS px at 96 per inch,
+scaled to the dpi; the PNG gets a pHYs chunk) or, for SVG, into `svgContext`, a 2D-context stand-in that
+writes paths, text (with its transform, baseline and squeeze to maxWidth), dashes, alpha and rectangular
+clips as SVG in the same CSS px, sized in mm or inches when a size is set. Screen-only parts (legend
+headers and x's, the shown date's dashed line) are left out as before; the legend can be left out of
+saved plots. x tick labels thin out to fit the plot width.
+
 ### Save figure
 
 The **Save figure** section draws a box (pink) and saves that part of the map drawn again at a size
@@ -625,6 +638,7 @@ on a Mac (default `/usr/bin/google-chrome`); `mapOverlays.test.mjs` also needs `
 |---|---|
 | `profileLine.test.mjs` | Drawn profile: curves, a second date, dragging A re-reads both curves along the moved line, legend hide/show/remove, x/y ranges and Auto, ITS_LIVE annual mode |
 | `profileLines.test.mjs` | Several profile lines: two drawn and a flow line, each in its color and panel, every date read along every line, at 3 lines Draw line/Flow line/Trace off with a note and the heading `(2 dates on 3 lines)`, a panel click makes its line active, shared or separate y ranges, a share link restores the lines in order (`pfo`), removing one keeps the others, Clear lines. |
+| `plotStyle.test.mjs` | Plot style: default PNG at twice the screen size (192 dpi pHYs); 89 x 60 mm at 300 dpi gives 1050 x 709 px with 300 dpi recorded; white and transparent backgrounds; typed title/labels, Helvetica and no legend in a parseable SVG sized in mm; settings kept for the next visit; Reset. |
 | `flowLine.test.mjs` | Flow line: trace, panel layout, nudge and re-trace, accept, trim; Pine Island on the Amundsen Sea annual |
 | `boundaries.test.mjs` | Antarctic Coastlines (grounding line + 191-ring 2026 mask front, no GIBS, shelf names zoomed in, legend toggles each line); Basins (19 IMBIE with labels); Dated grounding lines (466, 1992-2025, readout at Pine Island, year handle); each box hides only its own layer; Greenland: GIBS coastline, 251 unlabeled Mouginot basins, dated lines disabled |
 | `compare.test.mjs` | Two-date difference (equals displayed minus chosen date) and swipe: hidden under the anomaly, drag, keys, labels |

@@ -64,7 +64,7 @@ function clearProfile() {
   pfAx.y.typed = null; $('pfAxRow').hidden = true;
   pfSource.clear(); itsPixCache.clear();
   $('pfPlot').hidden = true; $('pfShow').hidden = true; $('pfClear').hidden = true; $('pfProg').hidden = true;
-  $('pfCsv').disabled = true; $('pfPng').disabled = true;
+  $('pfCsv').disabled = true; $('pfPng').disabled = $('pfSvg').disabled = true;
   $('pfNote').textContent = ''; $('pfCount').textContent = ''; $('pfItsNote').textContent = ''; $('pfYrNote').textContent = '';
   pfSer = null; ++pfSerToken; $('pfSerOn').checked = false; $('pfSerRow').hidden = true; serUi();
   flowUi(); pfLinesUi(); refreshFrontPositions();
@@ -464,7 +464,7 @@ async function readCurve(pl, c) {
     pl.vals.set(c.href, r);
     $('pfNote').textContent = `${pfLines.length > 1 ? `Line ${pl.n}` : 'Line'} ${(pfLen(pl) / 1000).toFixed(1)} km; ${fmtDate(c.it.start)} read every ${Math.round(r.res)} m`
       + (r.v.some(Number.isFinite) ? '.' : ', but it has no data along the line.') + (pl.ends ? ' Drag A or B to move the line.' : '');
-    $('pfCsv').disabled = false; $('pfPng').disabled = false;
+    $('pfCsv').disabled = false; $('pfPng').disabled = $('pfSvg').disabled = false;
   } catch (e) {
     if (token !== pl.token) return;
     pl.vals.delete(c.href);
@@ -510,7 +510,7 @@ async function serApply() {
   const token = ++pfSerToken, want = pfSer ? pfSer.cands.slice(pfSer.i0, pfSer.i1 + 1).map(c => c.it) : [];
   const hrefs = new Set(want.map(it => it.assets[pfKey].href));
   pfCurves = pfCurves.filter(c => !c.ser || hrefs.has(c.href));
-  $('pfCsv').disabled = $('pfPng').disabled = !pfCurves.length;
+  $('pfCsv').disabled = $('pfPng').disabled = $('pfSvg').disabled = !pfCurves.length;
   drawProfile();
   for (const it of want) {
     await addProfileCurve(it, pfKey, true);

@@ -72,7 +72,7 @@ function yAxisLeft(ctx, y0, y1) {
   const ys = niceStep(y1 - y0, 5);
   let w = 0;
   for (let v = Math.ceil(y0 / ys) * ys; v <= y1; v += ys) w = Math.max(w, ctx.measureText(fmtVal(+v.toPrecision(6))).width);
-  return Math.ceil(w) + 30;
+  return Math.ceil(w) + 30 * plotK();  // and the rotated axis title
 }
 function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1) {
   if (!tsPlotInfo) return;
@@ -80,9 +80,8 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
   canvas.width = W * scale; canvas.height = H * scale;
   const ctx = canvas.getContext('2d');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  const css = getComputedStyle(document.documentElement), tok = n => css.getPropertyValue(n).trim();
-  const fg = tok('--fg'), muted = tok('--muted'), line = tok('--line');
-  ctx.fillStyle = tok('--panel'); ctx.fillRect(0, 0, W, H);
+  const { fg, muted, line, panel } = plotColors(), k = plotK();  // Plot style: colors, and text and its room scaled by k
+  plotBackground(ctx, W, H, canvas === $('tsCanvas'));
   const ovAll = tsOverlays(), ovNames = [...new Set(ovAll.map(o => o.l.name))], vis = tsVisible();
   const ovs = ovAll.filter(o => vis.includes(o.p) && !tsLayerOff.has(o.l.name)), curOff = tsLayerOff.has(tsPlotInfo.name), scr = canvas === $('tsCanvas');
   if (scr) tsLegendHits = [];
@@ -96,32 +95,34 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
   const midYear = it => new Date((+it.start + +it.end) / 2).getUTCFullYear();
   const yearsShown = (curOff ? [] : vis).flatMap(p => p.values.filter(x => Number.isFinite(x.v)).map(x => new Date((+x.it.start + +x.it.end) / 2).getUTCFullYear()));
   const yrs = yearsShown.length ? [Math.min(...yearsShown), Math.max(...yearsShown)] : [0, 1];
-  const head1 = `GrIMP (color): ${tsPlotInfo.key}${tsPlotInfo.unit ? ` (${tsPlotInfo.unit})` : ''}${tsPlotInfo.withErr ? ', error bars 1 sigma' : ''}`
+  const title = plotSt.tsTitle.trim();  // a title typed under Plot style replaces both lines
+  const head1 = title || `GrIMP (color): ${tsPlotInfo.key}${tsPlotInfo.unit ? ` (${tsPlotInfo.unit})` : ''}${tsPlotInfo.withErr ? ', error bars 1 sigma' : ''}`
     + (seasonal && yearsShown.length ? `; lines by year, ${yrs[0]} blue to ${yrs[1]} red; thick: monthly mean`
       + (selected && yearsShown.includes(midYear(selected)) ? `; ${midYear(selected)} on top (${fmtDate(selected.start)} shown)` : '') : '');
-  const head2 = itsOn ? `ITS_LIVE (grey): pairs${+$('tsItsDt').value < 1e5 ? ` up to ${$('tsItsDt').value} d` : ''}` : '';
-  const R = 14, L0 = 44, titleMax = Math.max(60, W - R - L0 - (scr ? 30 * tsPoints.length + 22 : 18 * tsPoints.length + 16));
-  ctx.font = '12px "Atkinson Hyperlegible", sans-serif'; ctx.fillStyle = fg; ctx.textBaseline = 'middle';
-  const split = head2 && ctx.measureText(`${head1}; ${head2}`).width > titleMax, hy = split ? 16 : 0;  // hy: height of the extra line
-  const T = (ovAll.length ? 46 : 30) + hy, B = 42, ph = H - T - B;
+  const head2 = itsOn && !title ? `ITS_LIVE (grey): pairs${+$('tsItsDt').value < 1e5 ? ` up to ${$('tsItsDt').value} d` : ''}` : '';
+  const R = 14, L0 = 44, titleMax = Math.max(60, W - R - L0 - (!scr && !plotSt.legend ? 0 : (scr ? 30 * tsPoints.length + 22 : 18 * tsPoints.length + 16) * plotK()));
+  ctx.font = plotFont(12); ctx.fillStyle = fg; ctx.textBaseline = 'middle';
+  const split = head2 && ctx.measureText(`${head1}; ${head2}`).width > titleMax, hy = split ? 16 * k : 0;  // hy: height of the extra line
+  const catLegend = ovAll.length && (scr || plotSt.legend);
+  const T = (catLegend ? 46 : 30) * k + hy, B = 42 * k, ph = H - T - B;
   let L = 82, pw = W - L - R;  // L narrows to fit the y labels once the y range is known
   const pts = (curOff ? [] : vis).flatMap(p => p.values.map(x => ({ t: (+x.it.start + +x.it.end) / 2, v: x.v, e: x.e })))
     .concat(ovs.flatMap(o => o.l.values));
   const finite = pts.filter(q => Number.isFinite(q.v));
-  ctx.fillText(split || !head2 ? head1 : `${head1}; ${head2}`, L0, 14, titleMax);  // maxWidth squeezes what still does not fit
-  if (split) ctx.fillText(head2, L0, 30, titleMax);
-  if (ovAll.length) {
+  ctx.fillText(split || !head2 ? head1 : `${head1}; ${head2}`, L0, 14 * k, titleMax);  // maxWidth squeezes what still does not fit
+  if (split) ctx.fillText(head2, L0, 30 * k, titleMax);
+  if (catLegend) {
     // Which line style is which catalog: filled circles = the catalog shown now.
-    ctx.save(); ctx.font = '11px "Atkinson Hyperlegible", sans-serif'; ctx.fillStyle = muted; ctx.strokeStyle = muted;
+    ctx.save(); ctx.font = plotFont(11); ctx.fillStyle = muted; ctx.strokeStyle = muted;
     // A click on an entry hides or shows that catalog's series at every point; the x of an earlier
     // catalog (screen only) drops its series from all points.
     let lx = L0;
     const entry = (shape, fill, dash, text, name, removable) => {
       const x0 = lx;
       ctx.globalAlpha = tsLayerOff.has(name) ? 0.35 : 1;
-      const ry = 32 + hy;
+      const ry = 32 * k + hy;
       if ($('tsStyle').value !== 'points') { ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(lx, ry); ctx.lineTo(lx + 18, ry); ctx.stroke(); ctx.setLineDash([]); }
-      if ($('tsStyle').value !== 'lines') tsMarker(ctx, shape, lx + 9, ry, 3.2, fill); ctx.fillText(text, lx + 23, ry); lx += 23 + ctx.measureText(text).width;
+      if ($('tsStyle').value !== 'lines') tsMarker(ctx, shape, lx + 9, ry, plotLw(3.2), fill); ctx.fillText(text, lx + 23, ry); lx += 23 + ctx.measureText(text).width;
       ctx.globalAlpha = 1;
       if (scr) {
         tsLegendHits.push({ x: x0, y: ry - 8, w: lx - x0, h: 16, name });
@@ -153,14 +154,14 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
   const ys = niceStep(y1 - y0, 5);
   ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right';
   for (let v = Math.ceil(y0 / ys) * ys; v <= y1; v += ys) {
-    ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
+    if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke(); }
     ctx.fillText(fmtVal(+v.toPrecision(6)), L - 6, Y(v));
   }
-  // axis titles: the asset and unit up the left side, Date along the bottom
+  // axis titles: the asset and unit up the left side, Date along the bottom (or as typed under Plot style)
   ctx.save(); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.translate(12, T + ph / 2); ctx.rotate(-Math.PI / 2);
-  ctx.fillText(`${tsPlotInfo.key}${tsPlotInfo.unit ? ` (${tsPlotInfo.unit})` : ''}`, 0, 0); ctx.restore();
-  ctx.save(); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(seasonal ? 'Month' : 'Date', L + pw / 2, H - 3); ctx.restore();
+  ctx.translate(12 * k, T + ph / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillText(plotLabel('tsY', `${tsPlotInfo.key}${tsPlotInfo.unit ? ` (${tsPlotInfo.unit})` : ''}`), 0, 0); ctx.restore();
+  ctx.save(); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(plotLabel('tsX', seasonal ? 'Month' : 'Date'), L + pw / 2, H - 3); ctx.restore();
   // x labels: years for long spans, months otherwise
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   const d0 = new Date(t0), d1 = new Date(t1), years = (t1 - t0) / (365.25 * 86400e3);
@@ -168,21 +169,23 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
     const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
     for (let m = 0; m < 12; m++) {
       const x = L + yearFrac(Date.UTC(2001, m, 1)) * pw;
-      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+      if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); }
       ctx.fillText(months[m], L + yearFrac(Date.UTC(2001, m, 15)) * pw, T + ph + 6);
     }
-  } else if (years > 2) {
-    const step = Math.max(1, Math.round(years / 8));
+  } else if (years > 2) {  // about 8 labels, fewer when they would not fit (a small saved figure, large text)
+    const fit = Math.max(1, Math.floor(pw / (ctx.measureText('2026').width + 10)));
+    const step = Math.max(1, Math.round(years / 8), Math.ceil(years / fit));
     for (let y = d0.getUTCFullYear() + 1; y <= d1.getUTCFullYear(); y += step) {
       const x = X(Date.UTC(y, 0, 1));
-      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+      if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); }
       ctx.fillText(String(y), x, T + ph + 6);
     }
   } else {
-    const step = Math.max(1, Math.round(years * 12 / 8));
+    const fit = Math.max(1, Math.floor(pw / (ctx.measureText('2026-01').width + 10)));
+    const step = Math.max(1, Math.round(years * 12 / 8), Math.ceil(years * 12 / fit));
     for (let m = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); m <= d1; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + step, 1))) {
       const x = X(+m);
-      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke();
+      if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); }
       ctx.fillText(m.toISOString().slice(0, 7), x, T + ph + 6);
     }
   }
@@ -194,7 +197,8 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
     for (const p of vis) {
       if (p.itsKey !== tsPlotInfo.key || !p.its) continue;
       ctx.fillStyle = itsGrey(p, 0.55);
-      for (const q of p.its) if (q.dt <= maxDt) ctx.fillRect(X(q.t) - 1.25, Y(q.v) - 1.25, 2.5, 2.5);
+      const r = plotLw(1.25);
+      for (const q of p.its) if (q.dt <= maxDt) ctx.fillRect(X(q.t) - r, Y(q.v) - r, 2 * r, 2 * r);
     }
     ctx.restore();
   }
@@ -209,28 +213,28 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
 
   // Earlier catalogs, under the catalog shown (which is drawn on top): dashed lines and large hollow
   // markers in the point's color, haloed in the panel color so they stay visible through the newer series.
-  const halo = tok('--panel'), style = $('tsStyle').value, lines = style !== 'points', marks = style !== 'lines';
+  const halo = panel, style = $('tsStyle').value, lines = style !== 'points', marks = style !== 'lines';
   for (const { p, l, k } of ovs) {
     const st = ovStyles[k % ovStyles.length], q = l.values.filter(x => Number.isFinite(x.v));
     const path = () => { ctx.beginPath(); q.forEach((x, i) => (i ? ctx.lineTo(X(x.t), Y(x.v)) : ctx.moveTo(X(x.t), Y(x.v)))); ctx.stroke(); };
     if (lines && !seasonal) {
       ctx.setLineDash(st.dash);
-      ctx.strokeStyle = halo; ctx.lineWidth = 3.5; path();
-      ctx.strokeStyle = p.color; ctx.lineWidth = 1.5; path();
+      ctx.strokeStyle = halo; ctx.lineWidth = plotLw(3.5); path();
+      ctx.strokeStyle = p.color; ctx.lineWidth = plotLw(1.5); path();
       ctx.setLineDash([]);
     }
     if (marks) for (const x of q) {
       if (tsPlotInfo.withErr && Number.isFinite(x.e) && x.e > 0) {
-        ctx.strokeStyle = p.color; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(x.t), Y(x.v - x.e)); ctx.lineTo(X(x.t), Y(x.v + x.e)); ctx.stroke();
+        ctx.strokeStyle = p.color; ctx.lineWidth = plotLw(1); ctx.beginPath(); ctx.moveTo(X(x.t), Y(x.v - x.e)); ctx.lineTo(X(x.t), Y(x.v + x.e)); ctx.stroke();
       }
-      ctx.strokeStyle = halo; ctx.lineWidth = 3.5; tsMarker(ctx, st.shape, X(x.t), Y(x.v), 5, false);
-      ctx.strokeStyle = p.color; ctx.lineWidth = 1.6; tsMarker(ctx, st.shape, X(x.t), Y(x.v), 5, false);
+      ctx.strokeStyle = halo; ctx.lineWidth = plotLw(3.5); tsMarker(ctx, st.shape, X(x.t), Y(x.v), plotLw(5), false);
+      ctx.strokeStyle = p.color; ctx.lineWidth = plotLw(1.6); tsMarker(ctx, st.shape, X(x.t), Y(x.v), plotLw(5), false);
     }
   }
   // series: line, error bars, markers
   for (const p of curOff ? [] : vis) {
     const q = p.values.map(x => ({ t: (+x.it.start + +x.it.end) / 2, v: x.v, e: x.e })).filter(x => Number.isFinite(x.v));
-    ctx.strokeStyle = p.color; ctx.fillStyle = p.color; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = p.color; ctx.fillStyle = p.color; ctx.lineWidth = plotLw(1.6);
     const yOf = x => new Date(x.t).getUTCFullYear(), selY = seasonal && selected && q.some(x => yOf(x) === midYear(selected)) ? midYear(selected) : null;
     const fade = x => (selY !== null && yOf(x) !== selY ? 0.45 : 1);
     // Seasonal lines are wide and cased in grey, so the pale middle of the year ramp shows on a light panel.
@@ -238,20 +242,20 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
       for (const y of [...new Set(q.map(yOf))].sort((a, b) => (a === selY) - (b === selY))) {  // the selected year last
         const qy = q.filter(x => yOf(x) === y), top = y === selY;
         ctx.globalAlpha = fade(qy[0]);
-        for (const [w, c] of [[top ? 6.5 : 4.5, 'rgba(90, 90, 90, 0.55)'], [top ? 4.5 : 2.8, rampColor(y, yrs)]]) {
+        for (const [w, c] of [[plotLw(top ? 6.5 : 4.5), 'rgba(90, 90, 90, 0.55)'], [plotLw(top ? 4.5 : 2.8), rampColor(y, yrs)]]) {
           ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); qy.forEach((x, i) => (i ? ctx.lineTo(X(x.t), Y(x.v)) : ctx.moveTo(X(x.t), Y(x.v)))); ctx.stroke();
         }
         if (top) {
           const e = qy[qy.length - 1];
-          ctx.font = '700 12px "Atkinson Hyperlegible", sans-serif'; ctx.textBaseline = 'middle';
+          ctx.font = plotFont(12, 700); ctx.textBaseline = 'middle';
           const right = X(e.t) + 7 + ctx.measureText(String(y)).width <= L + pw, lx = right ? X(e.t) + 7 : X(e.t) - 9, ly = Y(e.v) - (right ? 0 : 12);  // left of a point near the right edge
           ctx.textAlign = right ? 'left' : 'right';
           ctx.lineWidth = 3; ctx.strokeStyle = halo; ctx.strokeText(String(y), lx, ly); ctx.fillStyle = rampColor(y, yrs); ctx.fillText(String(y), lx, ly);
         }
       }
-      ctx.globalAlpha = 1; ctx.lineWidth = 1.6; ctx.strokeStyle = p.color; ctx.fillStyle = p.color;
+      ctx.globalAlpha = 1; ctx.lineWidth = plotLw(1.6); ctx.strokeStyle = p.color; ctx.fillStyle = p.color;
     } else if (lines) { ctx.beginPath(); q.forEach((x, i) => (i ? ctx.lineTo(X(x.t), Y(x.v)) : ctx.moveTo(X(x.t), Y(x.v)))); ctx.stroke(); }
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = plotLw(1.2);
     if (marks) for (const x of q) {
       if (Number.isFinite(x.e) && x.e > 0) {
         ctx.beginPath(); ctx.moveTo(X(x.t), Y(x.v - x.e)); ctx.lineTo(X(x.t), Y(x.v + x.e));
@@ -259,9 +263,9 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
         ctx.moveTo(X(x.t) - 3, Y(x.v + x.e)); ctx.lineTo(X(x.t) + 3, Y(x.v + x.e)); ctx.stroke();
       }
       // seasonal with one point: markers in their year's color, ringed in the point's
-      if (seasonal && vis.length === 1) { ctx.fillStyle = rampColor(yOf(x), yrs); ctx.strokeStyle = p.color; ctx.lineWidth = 1.5; }
-      ctx.globalAlpha = fade(x); ctx.beginPath(); ctx.arc(X(x.t), Y(x.v), seasonal ? 4 : 3.2, 0, 2 * Math.PI); ctx.fill();
-      if (seasonal && vis.length === 1) { ctx.stroke(); ctx.fillStyle = ctx.strokeStyle = p.color; ctx.lineWidth = 1.2; }
+      if (seasonal && vis.length === 1) { ctx.fillStyle = rampColor(yOf(x), yrs); ctx.strokeStyle = p.color; ctx.lineWidth = plotLw(1.5); }
+      ctx.globalAlpha = fade(x); ctx.beginPath(); ctx.arc(X(x.t), Y(x.v), plotLw(seasonal ? 4 : 3.2), 0, 2 * Math.PI); ctx.fill();
+      if (seasonal && vis.length === 1) { ctx.stroke(); ctx.fillStyle = ctx.strokeStyle = p.color; ctx.lineWidth = plotLw(1.2); }
       ctx.globalAlpha = 1;
     }
   }
@@ -275,7 +279,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
     if (f?.unresolved) { trends.push({ p, text: `${p.tag}: no annual cycle (the dates all fall at one time of year)` }); continue; }
     if (!f) continue;
     const nStep = cycle ? Math.max(2, Math.ceil((f.tb - f.ta) / (yearMs / 48))) : 1;
-    for (const [w, c] of [[4, halo], [2, p.color]]) {
+    for (const [w, c] of [[plotLw(4), halo], [plotLw(2), p.color]]) {
       ctx.strokeStyle = c; ctx.lineWidth = w; ctx.setLineDash([8, 4]); ctx.beginPath();
       for (let k = 0; k <= nStep; k++) { const t = f.ta + (f.tb - f.ta) * k / nStep; if (k) ctx.lineTo(X(t), Y(f.model(t))); else ctx.moveTo(X(t), Y(f.model(t))); }
       ctx.stroke();
@@ -288,9 +292,9 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
   if (trends.length && !(tsTrendMin && !onScreen)) {
     // On screen a header row minimizes the box to a small 'Trend +' box (left out of the saved PNG), and the
     // box can be dragged anywhere on the plot; until it is, it sits in the left corner that hides fewer values.
-    ctx.font = '12px "Atkinson Hyperlegible", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const head = onScreen ? 16 : 0, bw = tsTrendMin ? ctx.measureText('Trend +').width + 16 : Math.max(...trends.map(r => ctx.measureText(r.text).width)) + 12;
-    const bh = tsTrendMin ? 22 : head + 16 * trends.length + 6, roomX = Math.max(0, pw - bw - 12), roomY = Math.max(0, ph - bh - 12);
+    ctx.font = plotFont(12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const head = onScreen ? 16 * k : 0, bw = tsTrendMin ? ctx.measureText('Trend +').width + 16 : Math.max(...trends.map(r => ctx.measureText(r.text).width)) + 12;
+    const bh = tsTrendMin ? 22 * k : head + 16 * k * trends.length + 6, roomX = Math.max(0, pw - bw - 12), roomY = Math.max(0, ph - bh - 12);
     const under = fy => { const y = T + 6 + fy * roomY; return finite.filter(q => X(q.t) <= L + 6 + bw && Y(q.v) >= y && Y(q.v) <= y + bh).length; };
     const pos = tsTrendPos || [0, under(1) < under(0) ? 1 : 0];
     const bx = L + 6 + pos[0] * roomX, by = T + 6 + pos[1] * roomY;
@@ -302,20 +306,20 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
       tsLegendHits.push({ x: bx, y: by, w: bw, h: bh, trendToggle: true });
     } else {
       if (onScreen) {  // the header: click to minimize
-        ctx.fillStyle = muted; ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
-        ctx.fillText(`Trend${cycle ? ' + annual cycle' : ''}${trends.some(r => r.f?.weighted) ? ', error-weighted' : ''}`, bx + 6, by + 11);
-        ctx.textAlign = 'center'; ctx.font = '700 13px sans-serif'; ctx.fillText('\u2212', bx + bw - 9, by + 11); ctx.textAlign = 'left';
-        ctx.font = '12px "Atkinson Hyperlegible", sans-serif';
+        ctx.fillStyle = muted; ctx.font = plotFont(11);
+        ctx.fillText(`Trend${cycle ? ' + annual cycle' : ''}${trends.some(r => r.f?.weighted) ? ', error-weighted' : ''}`, bx + 6, by + 11 * k);
+        ctx.textAlign = 'center'; ctx.font = '700 13px sans-serif'; ctx.fillText('\u2212', bx + bw - 9, by + 11 * k); ctx.textAlign = 'left';
+        ctx.font = plotFont(12);
         tsLegendHits.push({ x: bx, y: by, w: bw, h: head + 3, trendToggle: true });
       }
-      trends.forEach((r, k) => { ctx.fillStyle = r.p.color; ctx.fillText(r.text, bx + 6, by + head + 11 + 16 * k); });
+      trends.forEach((r, j) => { ctx.fillStyle = r.p.color; ctx.fillText(r.text, bx + 6, by + head + (11 + 16 * j) * k); });
     }
   }
   if (seasonal) for (const p of curOff ? [] : vis) {  // monthly means, broken where a month has no data
     const sum = new Array(12).fill(0), n = new Array(12).fill(0);
     for (const x of p.values) if (Number.isFinite(x.v)) { const m = new Date((+x.it.start + +x.it.end) / 2).getUTCMonth(); sum[m] += x.v; n[m]++; }
     const at = m => [L + yearFrac(Date.UTC(2001, m, 15)) * pw, Y(sum[m] / n[m])];
-    for (const [w, c] of [[7, halo], [3.8, fg]]) {
+    for (const [w, c] of [[plotLw(7), halo], [plotLw(3.8), fg]]) {
       ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
       for (let m = 0; m < 12; m++) if (n[m]) { const [x, y] = at(m); if (m && n[m - 1]) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
       ctx.stroke();
@@ -413,23 +417,24 @@ function tsVisible() { const v = tsPoints.filter(p => !p.off); return v.length ?
 // that point's series (faded number and map marker), on its x removes the point from the map and plot.
 let tsLegendHits = [];
 function drawTsLegend(ctx, canvas, W, R, itsOn) {
-  const onScreen = canvas === $('tsCanvas'), muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+  const onScreen = canvas === $('tsCanvas'), { muted } = plotColors(), k = plotK();
+  if (!onScreen && !plotSt.legend) return;  // Plot style: no legend in saved plots
   ctx.textBaseline = 'middle';
-  let lx = W - R - (onScreen ? 42 : 26);  // on screen, clear of the plot's own close x
+  let lx = W - R - (onScreen ? 42 : 26) * k;  // on screen, clear of the plot's own close x
   for (const p of [...tsPoints].reverse()) {
     ctx.globalAlpha = p.off ? 0.35 : 1;
-    const w = p.area ? 10 : 6;  // half width: shapes get a wider square for their A
+    const w = (p.area ? 10 : 6) * k;  // half width: shapes get a wider square for their A
     ctx.fillStyle = p.color; ctx.beginPath();
-    if (p.area) ctx.rect(lx - w, 6, 2 * w, 16); else ctx.arc(lx, 14, 6, 0, 2 * Math.PI);
+    if (p.area) ctx.rect(lx - w, 6 * k, 2 * w, 16 * k); else ctx.arc(lx, 14 * k, 6 * k, 0, 2 * Math.PI);
     ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = `700 ${p.area ? 11 : 12}px sans-serif`; ctx.fillText(p.tag, lx, 14.5);
-    if (itsOn && p.its) { ctx.fillStyle = itsGrey(p); ctx.fillRect(lx - 4, 22, 8, 5); }  // this point's ITS_LIVE grey
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.font = plotFont(p.area ? 11 : 12, 700); ctx.fillText(p.tag, lx, 14.5 * k);
+    if (itsOn && p.its) { ctx.fillStyle = itsGrey(p); ctx.fillRect(lx - 4 * k, 22 * k, 8 * k, 5 * k); }  // this point's ITS_LIVE grey
     ctx.globalAlpha = 1;
     if (onScreen) {
-      ctx.fillStyle = muted; ctx.font = '700 11px sans-serif'; ctx.fillText('\u00d7', lx + w + 6, 14);
-      tsLegendHits.push({ x: lx + w + 1, y: 6, w: 11, h: 16, p, remove: true }, { x: lx - w - 2, y: 5, w: 2 * w + 3, h: 20, p });
+      ctx.fillStyle = muted; ctx.font = '700 11px sans-serif'; ctx.fillText('\u00d7', lx + w + 6, 14 * k);
+      tsLegendHits.push({ x: lx + w + 1, y: 6 * k, w: 11, h: 16 * k, p, remove: true }, { x: lx - w - 2, y: 5 * k, w: 2 * w + 3, h: 20 * k, p });
     }
-    lx -= (onScreen ? 30 : 18) + (p.area ? 8 : 0);
+    lx -= (onScreen ? 30 : 18) * k + (p.area ? 8 * k : 0);
   }
 }
 function removeTsLayer(name) {  // drop an earlier catalog's series (for the asset plotted) from every point
@@ -571,7 +576,7 @@ function clearTsPoints() {
   ++tsToken; tsPoints = []; tsNext = 1; $('tsAreaRow').hidden = true; tsLayerOff.clear(); tsKey = ''; tsPlotInfo = null; tsYTyped = null; $('tsYRow').hidden = true; $('tsLoadNote').textContent = ''; $('tsProg').hidden = true; $('tsItsNote').textContent = '';
   tsSource.clear(); tsCache.clear();
   $('tsPlot').hidden = true; $('tsClear').hidden = true; $('tsShow').hidden = true;
-  $('tsCsv').disabled = true; $('tsPng').disabled = true; $('tsNote').textContent = ''; $('tsCount').textContent = '';
+  $('tsCsv').disabled = true; $('tsPng').disabled = $('tsSvg').disabled = true; $('tsNote').textContent = ''; $('tsCount').textContent = '';
 }
 function setTsMode(on) {
   tsMode = on;
@@ -718,10 +723,7 @@ $('tsCsv').onclick = () => {
   const coll = items[0]?.raw?.collection || 'grimp';
   saveBlob(new Blob([rows.map(r => r.join(',')).join('\n') + '\n'], { type: 'text/csv' }), `${coll}_${info.key}_points.csv`);
 };
-$('tsPng').onclick = () => {
-  const c = document.createElement('canvas'); c.style.width = `${$('tsCanvas').clientWidth}px`; c.style.height = `${$('tsCanvas').clientHeight}px`;
-  document.body.append(c); drawTsPlot(c, 2); c.remove();
-  const coll = items[0]?.raw?.collection || 'grimp';
-  saveUrl(c.toDataURL('image/png'), `${coll}_${tsPlotInfo.key}_points.png`);
-};
+// Save plot: PNG or SVG, at the size and resolution set under Plot style (else the plot's size on screen).
+for (const [id, svg] of [['tsPng', false], ['tsSvg', true]])
+  $(id).onclick = () => savePlot(drawTsPlot, $('tsCanvas'), `${items[0]?.raw?.collection || 'grimp'}_${tsPlotInfo.key}_points`, svg);
 

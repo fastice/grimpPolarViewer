@@ -269,7 +269,7 @@ async function computeTs() {
   tsKey = tsKeyOf(key, per);
   const total = per.reduce((n, s) => n + s.length, 0);
   $('tsNote').textContent = `Reading ${total} values...`;
-  $('tsCsv').disabled = true; $('tsPng').disabled = true;
+  $('tsCsv').disabled = true; $('tsPng').disabled = $('tsSvg').disabled = true;
   $('tsProg').hidden = false; $('tsProg').value = 0;
   const band0 = selected.assets[key]?.['raster:bands']?.[0] || {};
   if (tsPlotInfo?.key !== key) tsYTyped = null;
@@ -314,7 +314,7 @@ async function computeTs() {
       + `${((performance.now() - t0) / 1000).toFixed(1)} s.` + (empty.length ? ` No data at point ${empty.join(', ')}.` : '')
       + (outside.length ? ` Point${outside.length > 1 ? 's' : ''} ${outside.join(', ')} ${outside.length > 1 ? 'are' : 'is'} not inside any site box in the time range.` : '')
       + (tsPoints.some(p => p.area) ? ` Shapes: the mean over the pixels inside (dates covering less than ${+(tsAreaMin * 100).toFixed(1)}% of a shape are left off the plot).` : '');
-    $('tsCsv').disabled = false; $('tsPng').disabled = false;
+    $('tsCsv').disabled = false; $('tsPng').disabled = $('tsSvg').disabled = false;
   } catch (e) {
     if (token === tsToken) { $('tsProg').hidden = true; $('tsNote').textContent = `Could not read the values: ${e.message}`; }
   }

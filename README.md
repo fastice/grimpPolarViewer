@@ -399,6 +399,14 @@ viewer with the same view and box: click **Save figure** there to make it again 
 in the image). Up to 8192 pixels a side and
 16.7 million in all; flow particles are not drawn.
 
+**Plot style** sets how the time-series and profile plots look, on screen and when saved with **Save
+plot** (PNG) or **SVG** (vector, for Illustrator or Inkscape): the saved **Size** in mm or inches at 150, 300
+or 600 dpi (left empty, the plot's size on screen), the **Font** (Atkinson Hyperlegible, Helvetica/Arial or
+Times) and its size in pt, a multiplier for **Lines and markers**, the background (the screen's colors,
+white, or transparent when saved), **Grid**, **Legend in saved plots**, and each plot's title and x and y
+labels (left empty, the automatic ones). The PNG stores its dpi, so it comes in at its print size. The
+settings are kept in your browser for the next visit; **Reset** brings back the defaults.
+
 ### 7. Make an animation
 
 Open **Animate time series**, draw a box around the area you want (the same box as the anomaly and

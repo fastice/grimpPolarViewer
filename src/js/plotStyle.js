@@ -1,0 +1,161 @@
+// Plot style: how the time-series and profile plots look, on screen and when saved, for figures in papers
+// and talks: the saved size (mm or inches, or else the plot's size on screen) and resolution, the font and
+// its size, line and marker size, background (the screen's colors, white, or transparent when saved),
+// grid, legend in saved plots, and each plot's title and axis labels (empty: the automatic ones). Plots
+// save as PNG (with its DPI recorded) or SVG (svgContext: a vector copy of what the canvas drawing does).
+// Kept in this browser between visits.
+const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme', grid: true, legend: true,
+  tsTitle: '', tsX: '', tsY: '', pfTitle: '', pfX: '', pfY: '' };
+const plotFonts = { atkinson: '"Atkinson Hyperlegible", sans-serif', helvetica: 'Helvetica, Arial, sans-serif', times: '"Times New Roman", Times, serif' };
+const plotSt = { ...plotStyleDefaults };
+try { Object.assign(plotSt, JSON.parse(localStorage.getItem('grimpPlotStyle') || '{}')); } catch (e) { /* storage blocked: defaults */ }
+const plotK = () => plotSt.pt * 4 / 3 / 12;  // text size and the room for it, relative to the default (9 pt = 12 px)
+const plotFont = (px, weight = 400) => `${weight} ${+(px * plotK()).toFixed(2)}px ${plotFonts[plotSt.font] || plotFonts.atkinson}`;
+const plotLw = w => w * plotSt.lw;  // line widths and marker sizes
+const plotLabel = (key, auto) => plotSt[key]?.trim() || auto;
+// fg, muted (ticks), line (grid), panel (background and halos); clear: leave a saved plot's background transparent
+function plotColors() {
+  if (plotSt.bg === 'theme') {
+    const css = getComputedStyle(document.documentElement), tok = n => css.getPropertyValue(n).trim();
+    return { fg: tok('--fg'), muted: tok('--muted'), line: tok('--line'), panel: tok('--panel'), clear: false };
+  }
+  return { fg: '#000000', muted: '#444444', line: '#d9d9d9', panel: '#ffffff', clear: plotSt.bg === 'clear' };
+}
+function plotBackground(ctx, W, H, scr) {  // the panel color under the plot (transparent only in a saved one)
+  const { panel, clear } = plotColors();
+  if (clear && !scr) return;
+  ctx.fillStyle = panel; ctx.fillRect(0, 0, W, H);
+}
+
+// The size of a saved plot in whole CSS px (96 per inch; a canvas lays out in whole px) and the pixel scale:
+// the size set here at its DPI (within a pixel of the size asked for), or the plot's size on screen at twice its pixels.
+function plotSize(screen) {
+  const f = plotSt.unit === 'mm' ? 96 / 25.4 : 96, w = +plotSt.w, h = +plotSt.h;
+  return w > 0 && h > 0 ? [Math.round(w * f), Math.round(h * f), plotSt.dpi / 96, `${w}${plotSt.unit}`, `${h}${plotSt.unit}`] : [screen.clientWidth || 600, screen.clientHeight || 285, 2, null, null];
+}
+function savePlot(draw, screen, name, svg) {
+  const [W, H, scale, pw, ph] = plotSize(screen);
+  if (svg) {
+    const g = svgContext(W, H);
+    draw({ clientWidth: W, clientHeight: H, width: 0, height: 0, getContext: () => g }, 1);
+    saveBlob(new Blob([g.svg(pw, ph)], { type: 'image/svg+xml' }), `${name}.svg`);
+    return;
+  }
+  const c = document.createElement('canvas');
+  Object.assign(c.style, { width: `${W}px`, height: `${H}px`, position: 'fixed', left: '-100000px', top: '0' });
+  document.body.append(c); draw(c, scale); c.remove();
+  saveUrl(pngWithDpi(c.toDataURL('image/png'), scale * 96), `${name}.png`);
+}
+// A PNG data URL with a pHYs chunk, so its size in inches is right where it is placed.
+function pngWithDpi(url, dpi) {
+  const b = Uint8Array.from(atob(url.split(',')[1]), ch => ch.charCodeAt(0)), ppm = Math.round(dpi / 0.0254);
+  const chunk = new Uint8Array(21), dv = new DataView(chunk.buffer);
+  dv.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
+  let c = ~0;
+  for (let i = 4; i < 17; i++) { c ^= chunk[i]; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
+  dv.setUint32(17, ~c >>> 0);
+  const out = new Uint8Array(b.length + 21), at = 33;  // after the signature and IHDR
+  out.set(b.subarray(0, at)); out.set(chunk, at); out.set(b.subarray(at), at + 21);
+  let s = ''; for (let i = 0; i < out.length; i += 0x8000) s += String.fromCharCode(...out.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(s)}`;
+}
+
+// A 2D context that writes SVG: the canvas calls the plots make (paths, rects, arcs, text, transforms,
+// clipping to a rectangle, dashes, alpha), in a W x H CSS px drawing.
+function svgContext(W, H) {
+  const meas = document.createElement('canvas').getContext('2d'), out = [], defs = [], stack = [];
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const n = v => +v.toFixed(2);
+  let m = [1, 0, 0, 1, 0, 0], clip = null, d = [], nClip = 0;
+  const pt = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
+    a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  const sc = () => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+  const paint = c => {  // [color, opacity] from a canvas color
+    const s = String(c).trim(), rgba = /^rgba?\(([^)]+)\)$/.exec(s);
+    if (rgba) { const p = rgba[1].split(/[,\s/]+/).filter(Boolean).map(Number); return [`rgb(${p[0]},${p[1]},${p[2]})`, p.length > 3 ? p[3] : 1]; }
+    const h = /^#([0-9a-f]{4}|[0-9a-f]{8})$/i.exec(s);
+    if (h) { const x = h[1], l = x.length / 4; return [`#${x.slice(0, 3 * l)}`, parseInt(x.slice(3 * l), 16) / (l === 1 ? 15 : 255)]; }
+    return [s, 1];
+  };
+  const clipAttr = () => (clip ? ` clip-path="url(#${clip})"` : '');
+  const g = {
+    fillStyle: '#000000', strokeStyle: '#000000', lineWidth: 1, font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', globalAlpha: 1, dash: [],
+    save() { stack.push([m, clip, { fillStyle: g.fillStyle, strokeStyle: g.strokeStyle, lineWidth: g.lineWidth, font: g.font, textAlign: g.textAlign, textBaseline: g.textBaseline, globalAlpha: g.globalAlpha, dash: g.dash }]); },
+    restore() { const s = stack.pop(); if (s) { [m, clip] = s; Object.assign(g, s[2]); } },
+    setTransform(a, b, c, e, f, h) { m = [a, b, c, e, f, h]; },
+    transform(a, b, c, e, f, h) { m = mul(m, [a, b, c, e, f, h]); },
+    translate(x, y) { m = mul(m, [1, 0, 0, 1, x, y]); },
+    rotate(r) { m = mul(m, [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]); },
+    scale(x, y) { m = mul(m, [x, 0, 0, y, 0, 0]); },
+    setLineDash(a) { g.dash = a || []; },
+    getLineDash() { return g.dash; },
+    beginPath() { d = []; },
+    moveTo(x, y) { const [u, v] = pt(x, y); d.push(`M${n(u)} ${n(v)}`); },
+    lineTo(x, y) { const [u, v] = pt(x, y); d.push(`${d.length ? 'L' : 'M'}${n(u)} ${n(v)}`); },
+    closePath() { d.push('Z'); },
+    rect(x, y, w, h) { g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h); g.lineTo(x, y + h); g.closePath(); },
+    arc(cx, cy, r, a0, a1, ccw = false) {
+      let span = a1 - a0;
+      if (ccw) span = span > 0 ? span - 2 * Math.PI * Math.ceil(span / (2 * Math.PI)) : span; else if (span < 0) span += 2 * Math.PI * Math.ceil(-span / (2 * Math.PI));
+      const k = Math.max(8, Math.ceil(Math.abs(span) / (2 * Math.PI) * 48));
+      for (let i = 0; i <= k; i++) { const a = a0 + span * i / k; g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+    },
+    stroke() {
+      if (!d.length) return;
+      const [c, o] = paint(g.strokeStyle), dash = g.dash.length ? ` stroke-dasharray="${g.dash.map(v => n(v * sc())).join(' ')}"` : '';
+      out.push(`<path d="${d.join('')}" fill="none" stroke="${c}" stroke-width="${n(g.lineWidth * sc())}"${dash} stroke-linejoin="round" opacity="${n(o * g.globalAlpha)}"${clipAttr()}/>`);
+    },
+    fill() {
+      if (!d.length) return;
+      const [c, o] = paint(g.fillStyle);
+      out.push(`<path d="${d.join('')}" fill="${c}" opacity="${n(o * g.globalAlpha)}"${clipAttr()}/>`);
+    },
+    fillRect(x, y, w, h) { const s = d; d = []; g.rect(x, y, w, h); g.fill(); d = s; },
+    strokeRect(x, y, w, h) { const s = d; d = []; g.rect(x, y, w, h); g.stroke(); d = s; },
+    clearRect() {},
+    clip() { const id = `c${++nClip}`; defs.push(`<clipPath id="${id}"><path d="${d.join('')}"/></clipPath>`); clip = id; },
+    measureText(t) { meas.font = g.font; return meas.measureText(t); },
+    text(t, x, y, maxWidth, stroke) {
+      const f = /^(?:(\w+)\s+)?([\d.]+)px\s+(.+)$/.exec(g.font.trim()) || [null, '400', '10', 'sans-serif'], fs = +f[2];
+      const dy = { middle: 0.35, top: 0.8, hanging: 0.8, bottom: -0.22, ideographic: -0.22 }[g.textBaseline] || 0;
+      const anchor = { center: 'middle', right: 'end', end: 'end' }[g.textAlign] || 'start';
+      const w = g.measureText(t).width, squeeze = maxWidth && w > maxWidth ? ` textLength="${n(maxWidth)}" lengthAdjust="spacingAndGlyphs"` : '';
+      const [c, o] = paint(stroke ? g.strokeStyle : g.fillStyle);
+      const look = stroke ? `fill="none" stroke="${c}" stroke-width="${n(g.lineWidth)}" stroke-linejoin="round"` : `fill="${c}"`;
+      out.push(`<text transform="matrix(${m.map(n).join(' ')})" x="${n(x)}" y="${n(y + dy * fs)}" font-family="${esc(f[3])}" font-size="${fs}" font-weight="${esc(f[1] || 400)}" `
+        + `text-anchor="${anchor}" ${look} opacity="${n(o * g.globalAlpha)}"${squeeze}${clipAttr()}>${esc(t)}</text>`);
+    },
+    fillText(t, x, y, maxWidth) { g.text(t, x, y, maxWidth, false); },
+    strokeText(t, x, y, maxWidth) { g.text(t, x, y, maxWidth, true); },
+    svg(pw, ph) {
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${pw || `${n(W)}px`}" height="${ph || `${n(H)}px`}" viewBox="0 0 ${n(W)} ${n(H)}">\n`
+        + `<defs>${defs.join('')}</defs>\n${out.join('\n')}\n</svg>\n`;
+    },
+  };
+  return g;
+}
+
+// The Plot style section: every field is kept as typed and redraws the plots.
+const plotStyleFields = { psW: 'w', psH: 'h', psUnit: 'unit', psDpi: 'dpi', psFont: 'font', psPt: 'pt', psLw: 'lw', psBg: 'bg', psGrid: 'grid', psLegend: 'legend',
+  psTsTitle: 'tsTitle', psTsX: 'tsX', psTsY: 'tsY', psPfTitle: 'pfTitle', psPfX: 'pfX', psPfY: 'pfY' };
+function plotStyleUi() {
+  for (const [id, k] of Object.entries(plotStyleFields)) { const e = $(id); if (e.type === 'checkbox') e.checked = !!plotSt[k]; else e.value = String(plotSt[k]); }
+  const [W, H, s] = plotSize({ clientWidth: 0 }), set = +plotSt.w > 0 && +plotSt.h > 0;
+  $('psNote').textContent = set ? `Saved plots: ${Math.floor(W * s)} x ${Math.floor(H * s)} pixels at ${plotSt.dpi} dpi.` : 'Saved plots: the plot\'s size on screen (set a width and height for a fixed size).';
+}
+function plotStyleChanged() {
+  try { localStorage.setItem('grimpPlotStyle', JSON.stringify(plotSt)); } catch (e) { /* storage blocked */ }
+  plotStyleUi();
+  if (tsPlotInfo && !$('tsPlot').hidden) drawTsPlot();
+  drawProfile();
+}
+for (const [id, k] of Object.entries(plotStyleFields)) {
+  $(id).addEventListener(['checkbox', 'select-one'].includes($(id).type) ? 'change' : 'input', () => {
+    const e = $(id), num = typeof plotStyleDefaults[k] === 'number';
+    plotSt[k] = e.type === 'checkbox' ? e.checked : num ? (+e.value > 0 ? +e.value : plotStyleDefaults[k]) : e.value;
+    plotStyleChanged();
+  });
+}
+$('psReset').onclick = () => { Object.assign(plotSt, plotStyleDefaults); plotStyleChanged(); };
+plotStyleUi();

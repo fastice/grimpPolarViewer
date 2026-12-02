@@ -1,0 +1,66 @@
+// Plot style (Jakobshavn, Greenland annual, a time-series point and a profile line): saved plots at the
+// screen size by default; a size in mm at 300 dpi gives the right pixel size and a pHYs chunk; white and
+// transparent backgrounds; typed titles and axis labels, the font and no legend reach the SVG, which parses;
+// the settings are kept for the next visit, and Reset brings back the defaults.
+import { openViewer, catalogs, check, toMap, toPixel, zoomTo, sleep, finish } from './lib.mjs';
+import fs from 'fs';
+
+const { browser, page: p } = await openViewer(catalogs.glAnnual);
+const out = new URL('./out/', import.meta.url).pathname;
+const cdp = await p.createCDPSession(); await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: out });
+const saved = async (id, end) => {  // click a save button, return the file it saves
+  for (const f of fs.readdirSync(out)) if (f.endsWith(end)) fs.unlinkSync(out + f);
+  await p.$eval('#' + id, e => e.click());
+  for (let i = 0; i < 40; i++) { await sleep(250); const f = fs.readdirSync(out).find(f => f.endsWith(end)); if (f && fs.statSync(out + f).size) { await sleep(200); return fs.readFileSync(out + f); } }
+  return null;
+};
+const png = b => ({ w: b.readUInt32BE(16), h: b.readUInt32BE(20), phys: b.indexOf('pHYs') > 0 ? b.readUInt32BE(b.indexOf('pHYs') + 4) : null });
+const pixel = (b, x, y) => p.evaluate(async (s, x, y) => {
+  const im = new Image(); im.src = `data:image/png;base64,${s}`; await im.decode();
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  return [...g.getImageData(x, y, 1, 1).data];
+}, b.toString('base64'), x, y);
+const setStyle = v => p.evaluate(v => { for (const [id, x] of Object.entries(v)) { const e = document.getElementById(id);
+  if (e.type === 'checkbox') e.checked = x; else e.value = x; e.dispatchEvent(new Event(['checkbox', 'select-one'].includes(e.type) ? 'change' : 'input')); } }, v);
+
+await zoomTo(p, await toMap(p, -49.4, 69.15), 50e3);
+await p.evaluate(() => { document.getElementById('tsSec').open = true; document.getElementById('pfSec').open = true; });
+await p.$eval('#tsAdd', e => e.click());
+let px = await toPixel(p, await toMap(p, -49.3, 69.17)); await p.mouse.click(px[0], px[1]); await sleep(300);
+await p.$eval('#tsAdd', e => e.click());
+await p.waitForFunction(() => /dates in/.test(document.getElementById('tsNote').textContent), { timeout: 240000 });
+await p.click('#pfDraw');
+for (const ll of [[-49.95, 69.10], [-49.0, 69.08]]) { px = await toPixel(p, await toMap(p, ...ll)); await p.mouse.click(px[0], px[1]); await sleep(400); }
+await p.waitForFunction(() => { const q = window.grimpViewer.pf(); return q.pfCurves.length && q.pfCurves.every(c => c.v); }, { timeout: 120000 });
+
+// default: the plot's size on screen, at twice its pixels
+const scr = await p.$eval('#tsCanvas', e => [e.clientWidth, e.clientHeight]);
+let b = await saved('tsPng', '_points.png'), g = png(b);
+check('default PNG: twice the plot\'s size on screen, 192 dpi recorded', g.w === 2 * scr[0] && g.h === 2 * scr[1] && g.phys === Math.round(192 / 0.0254), { g, scr });
+
+// 89 x 60 mm at 300 dpi, Helvetica 8 pt, thicker lines, white, no grid, no legend, typed labels
+await setStyle({ psW: '89', psH: '60', psUnit: 'mm', psDpi: '300', psFont: 'helvetica', psPt: '8', psLw: '1.5', psBg: 'white', psGrid: false, psLegend: false,
+  psTsTitle: 'Jakobshavn speed', psTsY: 'Speed (m/yr)', psPfX: 'Distance along the fjord (km)' });
+check('the note gives the pixel size', /1050 x 709 pixels at 300 dpi/.test(await p.$eval('#psNote', e => e.textContent)), await p.$eval('#psNote', e => e.textContent));
+b = await saved('tsPng', '_points.png'); g = png(b);
+check('89 x 60 mm at 300 dpi: 1050 x 709 pixels (within a pixel), 300 dpi recorded', g.w === 1050 && g.h === 709 && g.phys === Math.round(300 / 0.0254), g);
+check('white background', (await pixel(b, 3, 3)).join() === '255,255,255,255', await pixel(b, 3, 3));
+const svg = (await saved('tsSvg', '_points.svg')).toString();
+const parsed = await p.evaluate(t => !new DOMParser().parseFromString(t, 'image/svg+xml').querySelector('parsererror'), svg);
+check('SVG parses, 89 x 60 mm', parsed && /width="89mm" height="60mm"/.test(svg), svg.slice(0, 200));
+check('SVG has the typed title and y label in Helvetica', svg.includes('>Jakobshavn speed<') && svg.includes('>Speed (m/yr)<') && svg.includes('font-family="Helvetica, Arial, sans-serif"'));
+check('SVG has the plotted values (paths) and no point legend', (svg.match(/<path /g) || []).length > 10 && !svg.includes('>1</text>'));
+const pfSvg = (await saved('pfSvg', '_profile.svg')).toString();
+check('profile SVG has the typed x label', pfSvg.includes('>Distance along the fjord (km)<'));
+await setStyle({ psBg: 'clear' });
+b = await saved('pfPng', '_profile.png');
+check('transparent background when saved', (await pixel(b, 3, 3))[3] === 0, await pixel(b, 3, 3));
+
+// kept for the next visit; Reset brings back the defaults
+const p2 = await browser.newPage();
+await p2.goto(p.url(), { waitUntil: 'domcontentloaded' }); await p2.waitForSelector('#psW');
+check('settings kept for the next visit', (await p2.$eval('#psW', e => e.value)) === '89' && (await p2.$eval('#psFont', e => e.value)) === 'helvetica');
+await p2.close();
+await p.click('#psSec summary'); await p.click('#psReset'); await sleep(200);
+check('Reset: defaults', (await p.$eval('#psPt', e => e.value)) === '9' && (await p.$eval('#psW', e => e.value)) === '' && await p.$eval('#psGrid', e => e.checked));
+await finish(browser);

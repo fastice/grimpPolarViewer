@@ -57,9 +57,8 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   canvas.width = W * scale; canvas.height = H * scale;
   const ctx = canvas.getContext('2d');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  const css = getComputedStyle(document.documentElement), tok = n => css.getPropertyValue(n).trim();
-  const fg = tok('--fg'), muted = tok('--muted'), gridc = tok('--line'), halo = tok('--panel'), brown = '#a0683a';
-  ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+  const { fg, muted, line: gridc, panel: halo } = plotColors(), brown = '#a0683a', k = plotK();  // Plot style: colors; text and its room scaled by k
+  plotBackground(ctx, W, H, scr);
   const multi = lines.length > 1, same = pfYShared();
   // Change from a reference curve (picked under Plot): every curve minus it, ITS_LIVE left out.
   if (scr) pfRefOptions();
@@ -70,9 +69,9 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   const itsOf = pl => !ref && $('pfIts').checked && pl.its?.key === pfKey ? pl.its : null;
   const elevOf = pl => pl.elev?.line === pl.line && $('pfElevOn').checked ? pl.elev : null;
   const its0 = lines.map(itsOf).find(Boolean), anyElev = lines.some(elevOf);
-  ctx.font = '12px "Atkinson Hyperlegible", sans-serif'; ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-  ctx.fillText(`${multi ? 'Profiles' : lines[0].flow ? 'Flow line' : 'Profile A to B'}: ${label}` + (anyElev ? '; elevation (brown, right axis)' : '') + (!its0 ? '' : its0.annual ? `; ITS_LIVE (dashed grey): ${its0.year} annual mosaic`
-    : `; ITS_LIVE (grey): pairs spanning ${fmtDate(new Date((+its0.it.start + +its0.it.end) / 2))}`), 44, 14, Math.max(60, W - 74));  // right of the move grip, clear of the close x
+  ctx.font = plotFont(12); ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.fillText(plotLabel('pfTitle', `${multi ? 'Profiles' : lines[0].flow ? 'Flow line' : 'Profile A to B'}: ${label}` + (anyElev ? '; elevation (brown, right axis)' : '') + (!its0 ? '' : its0.annual ? `; ITS_LIVE (dashed grey): ${its0.year} annual mosaic`
+    : `; ITS_LIVE (grey): pairs spanning ${fmtDate(new Date((+its0.it.start + +its0.it.end) / 2))}`)), 44, 14 * k, Math.max(60, W - 74));  // right of the move grip, clear of the close x
   // each panel's x range (the whole line, or as set on the x slider; plotted km: from a flow line's point,
   // or from A) and y range (from the GrIMP curves in that x range, ITS_LIVE clipped to it, or ITS_LIVE alone)
   const P = lines.map(pl => {
@@ -113,7 +112,7 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   // margins that fit every panel's labels, so the panels line up
   const L = Math.max(...P.map(q => q.y0 <= q.y1 ? yAxisLeft(ctx, q.y0, q.y1) : 82));
   const R = Math.max(14, ...P.filter(q => q.zOn).map(q => yAxisLeft(ctx, q.z0, q.z1) - 8)), pw = W - L - R;
-  const top0 = 22, foot = 22, hdr = multi ? 16 : 0, below = 20, mk = q => q.pl.marks.length ? 26 : 8;
+  const top0 = 22 * k, foot = 22 * k, hdr = multi ? 16 * k : 0, below = 20 * k, mk = q => (q.pl.marks.length ? 26 : 8) * k;
   const ph = Math.max(30, (H - top0 - foot - P.reduce((s, q) => s + hdr + mk(q) + below, 0)) / P.length);
   if (scr) pfPanelHits = [];
   let y = top0, first = null;
@@ -122,26 +121,26 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
     if (scr) pfPanelHits.push({ pl, x: 0, y, w: W, h: hdr + mk(q) + ph + below });
     if (multi) {  // the panel's name, in the line's color (bold for the active line)
       ctx.save(); ctx.fillStyle = pl.color; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.font = `${pl === pfA ? 700 : 400} 12px "Atkinson Hyperlegible", sans-serif`;
-      ctx.fillText(`Line ${pl.n}: ${pl.flow ? 'flow line, km downstream of its point' : `A${pl.n} to B${pl.n}, km from A${pl.n}`}`, L, y + 8, pw);
+      ctx.font = plotFont(12, pl === pfA && scr ? 700 : 400);
+      ctx.fillText(`Line ${pl.n}: ${pl.flow ? 'flow line, km downstream of its point' : `A${pl.n} to B${pl.n}, km from A${pl.n}`}`, L, y + 8 * k, pw);
       ctx.restore();
     }
-    pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, dv, label, multi });
+    pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, dv, label, multi, scr, k });
     if (!first) first = { T, ok: q.y0 <= q.y1 };
     y = T + ph + below;
   }
   // x title under the plot center, kept inside the canvas (squeezed when the plot is narrower than it)
-  const xTitle = multi ? 'Distance (km)' : lines[0].flow ? 'Distance downstream of the point (km)' : 'Distance from A (km)', xw = Math.min(ctx.measureText(xTitle).width, W - 44) / 2;
+  const xTitle = plotLabel('pfX', multi ? 'Distance (km)' : lines[0].flow ? 'Distance downstream of the point (km)' : 'Distance from A (km)'), xw = Math.min(ctx.measureText(xTitle).width, W - 44) / 2;
   ctx.save(); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   ctx.fillText(xTitle, Math.min(Math.max(L + pw / 2, xw + 4), W - xw - 24), H - 3, W - 44);  // clear of the resize corner
   ctx.restore();
   // the y title, down the left across all the panels
   ctx.save(); ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  ctx.translate(12, (top0 + y - below) / 2 + (multi ? 0 : 4)); ctx.rotate(-Math.PI / 2); ctx.fillText(label, 0, 0); ctx.restore();
-  if (first.ok) pfLegend(ctx, canvas, { L, T: first.T, pw, ph, fg, muted, halo });
+  ctx.translate(12 * k, (top0 + y - below) / 2 + (multi ? 0 : 4 * k)); ctx.rotate(-Math.PI / 2); ctx.fillText(plotLabel('pfY', label), 0, 0); ctx.restore();
+  if (first.ok && (scr || plotSt.legend)) pfLegend(ctx, canvas, { L, T: first.T, pw, ph, fg, muted, halo, k });
 }
 // One line's panel: grid, curves, ITS_LIVE, elevation (right axis), front crossings, travel-time marks.
-function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, dv, multi }) {
+function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, dv, multi, scr, k }) {
   const { pl, xa, xb, y0, y1, z0, z1, zOn, its, elev } = q;
   if (y0 > y1) {
     ctx.fillStyle = muted; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -153,20 +152,20 @@ function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, 
   ctx.strokeStyle = gridc; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   const ys = niceStep(y1 - y0, multi ? 4 : 5);
   for (let v = Math.ceil(y0 / ys) * ys; v <= y1; v += ys) {
-    ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
+    if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke(); }
     ctx.fillText(fmtVal(+v.toPrecision(6)), L - 6, Y(v));
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  const xs = niceStep(xb - xa, 6);  // ticks in plotted km
-  for (let k = Math.ceil(xa / xs - 1e-9); k * xs <= xb + 1e-9; k++) {
-    const x = k * xs, px = L + (x - xa) / (xb - xa) * pw;
-    ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke();
+  const xs = niceStep(xb - xa, Math.max(2, Math.min(6, Math.floor(pw / (ctx.measureText(fmtVal(+xb.toPrecision(3))).width + 16)))));  // ticks in plotted km, as many as fit
+  for (let j = Math.ceil(xa / xs - 1e-9); j * xs <= xb + 1e-9; j++) {
+    const x = j * xs, px = L + (x - xa) / (xb - xa) * pw;
+    if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke(); }
     ctx.fillText(fmtVal(+x.toPrecision(6) || 0), px, T + ph + 6);
   }
-  ctx.strokeStyle = multi ? pl.color : muted; ctx.lineWidth = multi && pl === pfA ? 2 : 1; ctx.strokeRect(L, T, pw, ph); ctx.lineWidth = 1;
+  ctx.strokeStyle = multi ? pl.color : muted; ctx.lineWidth = multi && pl === pfA && scr ? 2 : 1; ctx.strokeRect(L, T, pw, ph); ctx.lineWidth = 1;
   ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
   if (pl.flow) {  // the picked point
-    ctx.strokeStyle = pl.color; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = pl.color; ctx.lineWidth = plotLw(1.2); ctx.setLineDash([4, 3]);
     ctx.beginPath(); ctx.moveTo(X(-pl.off), T); ctx.lineTo(X(-pl.off), T + ph); ctx.stroke(); ctx.setLineDash([]);
   }
   const path = (d, v, F = Y) => {  // a polyline broken at missing values
@@ -179,17 +178,17 @@ function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, 
     }
     ctx.stroke();
   };
-  if (its?.annual) { ctx.strokeStyle = muted; ctx.lineWidth = 1.8; ctx.setLineDash([6, 4]); for (const p of its.pairs) path(its.d, p.v); ctx.setLineDash([]); }
-  else if (its) { ctx.strokeStyle = 'rgba(140, 140, 140, 0.45)'; ctx.lineWidth = 1; for (const p of its.pairs) path(its.d, p.v); }
+  if (its?.annual) { ctx.strokeStyle = muted; ctx.lineWidth = plotLw(1.8); ctx.setLineDash([6, 4]); for (const p of its.pairs) path(its.d, p.v); ctx.setLineDash([]); }
+  else if (its) { ctx.strokeStyle = 'rgba(140, 140, 140, 0.45)'; ctx.lineWidth = plotLw(1); for (const p of its.pairs) path(its.d, p.v); }
   if (ref) { ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(L + pw, Y(0)); ctx.stroke(); ctx.setLineDash([]); }
   const shown = c => selected && c.href === selected.assets[pfKey]?.href;
-  if (zOn) { ctx.strokeStyle = halo; ctx.lineWidth = 4; path(elev.d, elev.v, Z); ctx.strokeStyle = brown; ctx.lineWidth = 2; path(elev.d, elev.v, Z); }
+  if (zOn) { ctx.strokeStyle = halo; ctx.lineWidth = plotLw(4); path(elev.d, elev.v, Z); ctx.strokeStyle = brown; ctx.lineWidth = plotLw(2); path(elev.d, elev.v, Z); }
   for (const c of [...pfCurves.filter(c => !shown(c)), ...pfCurves.filter(shown)]) {  // the shown product on top
     const v = dv(pl, c);
     if (!v || c.off) continue;
     const d = pl.vals.get(c.href).d;
-    ctx.strokeStyle = halo; ctx.lineWidth = shown(c) ? 4.5 : 3.5; path(d, v);
-    ctx.strokeStyle = c.color; ctx.lineWidth = shown(c) ? 2.4 : 1.4; path(d, v);
+    ctx.strokeStyle = halo; ctx.lineWidth = plotLw(shown(c) ? 4.5 : 3.5); path(d, v);
+    ctx.strokeStyle = c.color; ctx.lineWidth = plotLw(shown(c) ? 2.4 : 1.4); path(d, v);
   }
   // where the fronts or grounding lines shown cross the line (ticks down from the top, in their year colors)
   ctx.lineWidth = 2.5;
@@ -202,7 +201,7 @@ function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, 
       ctx.beginPath(); ctx.moveTo(L + pw, Z(v)); ctx.lineTo(L + pw + 4, Z(v)); ctx.stroke();
       ctx.fillText(fmtVal(+v.toPrecision(6)), L + pw + 6, Z(v));
     }
-    ctx.translate(W - 10, T + ph / 2); ctx.rotate(Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText(multi ? 'Elevation (m)' : 'Elevation (m, ellipsoid)', 0, 0);
+    ctx.translate(W - 10 * k, T + ph / 2); ctx.rotate(Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText(multi ? 'Elevation (m)' : 'Elevation (m, ellipsoid)', 0, 0);
     ctx.restore();
   }
   // the travel-time marks as a time axis along the top: ticks up from the plot, every fifth one longer
@@ -210,7 +209,7 @@ function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, 
   if (pl.marks.length) {
     const step = +$('pfYrStep').value, few = pl.marks.length <= 12;
     ctx.save(); ctx.strokeStyle = fg; ctx.fillStyle = fg; ctx.lineWidth = 1.5; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
+    ctx.font = plotFont(11);
     let right = L;  // clear of the 'years' title left of the axis
     for (const m of [...pl.marks].sort((a, b) => a.km - b.km)) {
       if (m.km < xa - 1e-9 || m.km > xb + 1e-9) continue;
@@ -227,15 +226,15 @@ function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, 
 // an entry hides or shows its curve (hidden entries are faded), a click on its x removes it. On screen
 // a header row minimizes it to a small 'Legend +' box, and a click on that box brings it back (a
 // minimized legend is left out of the saved PNG).
-function pfLegend(ctx, canvas, { L, T, pw, ph, fg, muted, halo }) {
+function pfLegend(ctx, canvas, { L, T, pw, ph, fg, muted, halo, k }) {
   const scr = canvas === $('pfCanvas'), names = new Set(pfCurves.map(c => c.name)), rowsShown = pfCurves.slice(-8);
   const shown = c => selected && c.href === selected.assets[pfKey]?.href;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   if (scr) pfLegendHits = [];
   if (pfLegendMin && !scr) return;
   const text = c => `${fmtDate(c.it.start)} to ${fmtDate(c.it.end)}${names.size > 1 ? `, ${c.name}` : ''}`;
-  ctx.font = '700 11px "Atkinson Hyperlegible", sans-serif';
-  const lh = 15, head = scr ? lh : 0, lw = pfLegendMin ? ctx.measureText('Legend +').width + 16 : Math.max(...rowsShown.map(c => ctx.measureText(text(c)).width)) + 50;
+  ctx.font = plotFont(11, 700);
+  const lh = 15 * k, head = scr ? lh : 0, lw = pfLegendMin ? ctx.measureText('Legend +').width + 16 : Math.max(...rowsShown.map(c => ctx.measureText(text(c)).width)) + 50 * k;
   const extra = pfCurves.length - rowsShown.length, lhgt = pfLegendMin ? lh + 6 : head + lh * (rowsShown.length + (extra ? 1 : 0)) + 6;
   // placed by pfLegendPos: fractions of the free room across and down the plot (dragged by the user)
   const lx = L + 6 + pfLegendPos[0] * Math.max(0, pw - lw - 12), ly = T + 6 + pfLegendPos[1] * Math.max(0, ph - lhgt - 12);
@@ -248,22 +247,22 @@ function pfLegend(ctx, canvas, { L, T, pw, ph, fg, muted, halo }) {
     return;
   }
   if (scr) {  // the header: click to minimize
-    ctx.fillStyle = muted; ctx.font = '400 11px "Atkinson Hyperlegible", sans-serif'; ctx.fillText('Legend', lx + 6, ly + 3 + lh / 2);
+    ctx.fillStyle = muted; ctx.font = plotFont(11); ctx.fillText('Legend', lx + 6, ly + 3 + lh / 2);
     ctx.textAlign = 'center'; ctx.font = '700 13px sans-serif'; ctx.fillText('−', lx + lw - 9, ly + 3 + lh / 2); ctx.textAlign = 'left';
     pfLegendHits.push({ x: lx, y: ly, w: lw, h: head + 3, toggle: true });
   }
   rowsShown.forEach((c, k) => {
     const y = ly + 3 + head + lh * k + lh / 2;
     ctx.globalAlpha = c.off ? 0.35 : 1;
-    ctx.strokeStyle = c.color; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(lx + 6, y); ctx.lineTo(lx + 24, y); ctx.stroke();
-    ctx.font = `${shown(c) ? 700 : 400} 11px "Atkinson Hyperlegible", sans-serif`; ctx.fillStyle = fg; ctx.fillText(text(c), lx + 28, y);
+    ctx.strokeStyle = c.color; ctx.lineWidth = plotLw(2.4); ctx.beginPath(); ctx.moveTo(lx + 6, y); ctx.lineTo(lx + 24 * k, y); ctx.stroke();
+    ctx.font = plotFont(11, shown(c) && scr ? 700 : 400); ctx.fillStyle = fg; ctx.fillText(text(c), lx + 28 * k, y);
     ctx.globalAlpha = 1;
     if (scr) {  // the x (screen only, not in the saved PNG)
       ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.font = '700 12px sans-serif'; ctx.fillText('×', lx + lw - 9, y); ctx.textAlign = 'left';
       pfLegendHits.push({ x: lx + lw - 18, y: y - lh / 2, w: 18, h: lh, c, remove: true }, { x: lx, y: y - lh / 2, w: lw - 18, h: lh, c });
     }
   });
-  if (extra) { ctx.fillStyle = muted; ctx.fillText(`and ${extra} earlier`, lx + 28, ly + 3 + head + lh * rowsShown.length + lh / 2); }
+  if (extra) { ctx.fillStyle = muted; ctx.fillText(`and ${extra} earlier`, lx + 28 * k, ly + 3 + head + lh * rowsShown.length + lh / 2); }
 }
 // Plot x and y ranges: automatic, or set with two-handle sliders like the time-series y range (x: the
 // active line's; y: shared by the lines, or the active line's when 'Same y range on every line' is unticked).
@@ -362,7 +361,7 @@ $('pfCanvas').addEventListener('click', e => {
   }
   if (h.toggle) pfLegendMin = !pfLegendMin;
   else if (h.remove) pfCurves.splice(pfCurves.indexOf(h.c), 1); else h.c.off = !h.c.off;
-  $('pfCsv').disabled = $('pfPng').disabled = !pfCurves.length;
+  $('pfCsv').disabled = $('pfPng').disabled = $('pfSvg').disabled = !pfCurves.length;
   drawProfile();
 });
 function setPfPlot(show) {
@@ -461,9 +460,6 @@ $('pfCsv').onclick = () => {
   // ITS_LIVE is drawn for comparison only: data that are not GrIMP products are shown, never exported.
   saveBlob(new Blob([rows.map(r => r.join(',')).join('\n') + '\n'], { type: 'text/csv' }), `${items[0]?.raw?.collection || 'grimp'}_${pfKey}_profile.csv`);
 };
-$('pfPng').onclick = () => {
-  const c = document.createElement('canvas'); c.style.width = `${$('pfCanvas').clientWidth}px`; c.style.height = `${$('pfCanvas').clientHeight}px`;
-  document.body.append(c); drawProfile(c, 2); c.remove();
-  saveUrl(c.toDataURL('image/png'), `${items[0]?.raw?.collection || 'grimp'}_${pfKey}_profile.png`);
-};
+for (const [id, svg] of [['pfPng', false], ['pfSvg', true]])
+  $(id).onclick = () => savePlot(drawProfile, $('pfCanvas'), `${items[0]?.raw?.collection || 'grimp'}_${pfKey}_profile`, svg);
 
