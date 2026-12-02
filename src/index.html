@@ -240,6 +240,7 @@
         <div class="links"><button id="pfShow" type="button" class="link" hidden>Show plot</button>
           <button id="pfClear" type="button" class="link" hidden>Clear line</button></div>
       </div>
+      <div class="optrow" id="pfLinesRow" hidden><span class="nowrap">Lines</span> <span id="pfLinesList"></span></div>
       <div class="row"><label class="lab" for="pfAt" style="margin:0;flex:none">Point</label>
         <input id="pfAt" type="text" placeholder="lat, lon or x, y km" spellcheck="false" autocomplete="off"><button id="pfAtGo" type="button">Trace</button></div>
       <div id="pfFlowRow" hidden>
@@ -271,7 +272,7 @@
       <div id="pfItsNote" class="note"></div>
       <label class="optrow" id="pfElevRow" hidden><input id="pfElevOn" type="checkbox"> Elevation (GrIMP DEM) on a right axis</label>
       <div id="pfAxRow" class="block-inner" hidden>
-        <div class="ctl"><span>Plot x range <b id="pfXMinV"></b> to <b id="pfXMaxV"></b> km <button id="pfXAuto" type="button" class="link">Auto</button></span>
+        <div class="ctl"><span>Plot x range<span id="pfXLine"></span> <b id="pfXMinV"></b> to <b id="pfXMaxV"></b> km <button id="pfXAuto" type="button" class="link">Auto</button></span>
           <div id="pfXTrack" class="yslider"><div id="pfXBand" class="yband" tabindex="0" role="group" aria-label="Plot x range"></div>
             <div id="pfXLo" class="ythumb" tabindex="0" role="slider" aria-label="Left end of the plot x axis"></div>
             <div id="pfXHi" class="ythumb" tabindex="0" role="slider" aria-label="Right end of the plot x axis"></div></div></div>
@@ -279,6 +280,7 @@
           <div id="pfYTrack" class="yslider"><div id="pfYBand" class="yband" tabindex="0" role="group" aria-label="Plot y range"></div>
             <div id="pfYLo" class="ythumb" tabindex="0" role="slider" aria-label="Bottom of the plot y axis"></div>
             <div id="pfYHi" class="ythumb" tabindex="0" role="slider" aria-label="Top of the plot y axis"></div></div></div>
+        <label class="optrow" id="pfYSameRow" hidden><input id="pfYSame" type="checkbox" checked> Same y range on every line</label>
       </div>
       <div class="row" id="fpRow" hidden><button id="fpShow" type="button" class="link">Fronts along the line</button>
         <button id="fpPng" type="button" class="link">Save plot (PNG)</button></div>
@@ -389,10 +391,12 @@
       <div id="trange"></div>
       <div id="tticks"></div>
       <div id="tcur" hidden></div>
+      <div id="thover" hidden></div>
       <div class="thumb" id="th0" role="slider" tabindex="0" aria-label="Start of time range"><span></span></div>
       <div class="thumb" id="th1" role="slider" tabindex="0" aria-label="End of time range"><span></span></div>
     </div>
-    <button id="treset" type="button">Reset</button>
+    <div id="tbtns"><button id="tNewer" type="button" aria-label="Next date">&#9650;</button><button id="tOlder" type="button" aria-label="Previous date">&#9660;</button>
+      <button id="treset" type="button">Reset</button></div>
   </div>
 </div>
 

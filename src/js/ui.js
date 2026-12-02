@@ -129,8 +129,10 @@ const tips = {
   th0: 'Start of the time range: drag, or use the arrow keys',
   th1: 'End of the time range: drag, or use the arrow keys',
   treset: 'Show the full time range',
+  tNewer: 'Show the next date (up the bar); the arrow keys step too while a button has the focus',
+  tOlder: 'Show the previous date (down the bar); the arrow keys step too while a button has the focus',
   tsShow: 'Hide or show the time-series plot',
-  pfDraw: 'Click two points on the map (A, then B) to plot the shown product along the line; each product you show next adds its curve',
+  pfDraw: 'Click two points on the map (A, then B) to plot the shown product along the line; each product you show next adds its curve; drag A or B afterwards to move the line. Up to 3 lines, each in its own panel',
   pfFlow: 'Click a point on a glacier: the line follows the ice flow up and down stream from it (traced on the newest annual velocity mosaic, or else the loaded catalog\'s longest-period velocity product)',
   pfAccept: 'Read the products along the flow line as it is now (Adjust point lets you drag the point again)',
   pfLo: 'Length of the flow line upstream of the point (km); the plot is read again when you let go',
@@ -139,7 +141,8 @@ const tips = {
   frontsLo: 'First winter of glacier fronts drawn', frontsHi: 'Last winter of glacier fronts drawn',
   glLo: 'First year of dated grounding lines drawn', glHi: 'Last year of dated grounding lines drawn',
   frontsBand: 'Drag to shift the winters drawn, keeping how many', glBand: 'Drag to shift the years drawn, keeping how many',
-  pfClear: 'Remove the line and its plot',
+  pfClear: 'Remove every line and the plot',
+  pfYSame: 'Plot every line on the same y range (untick to fit each panel to its own curves; the y slider then sets the active line\'s)',
   pfIts: 'Also plot ITS_LIVE image pairs whose time span includes the shown product\'s central date, sampled every 120 m, in grey; for an annual product, the ITS_LIVE annual mosaic of that calendar year instead (dashed)',
   pfItsDt: 'Only ITS_LIVE pairs whose images are at most this many days apart (not used for annual products)',
   pfSerOn: 'Also plot the products of the same length at whole steps before and after the shown one (at most 8 at once); turning it on, or changing the step, starts the series again from the shown product',
@@ -400,11 +403,15 @@ function shareUrl(anim) {
   if (on.includes('fronts') && narrowed(frontsSel, frontsYears)) q.set('fy', frontsSel.join(','));
   if (on.includes('gl') && narrowed(glSel, glYears)) q.set('gy', glSel.join(','));
   if (coastOff.size) q.set('coff', [...coastOff].join(','));
-  if (pfFlow) { q.set('flow', pfFlow.p0.map(Math.round).join(',')); q.set('flen', pfWant.map(Math.round).join(',')); }
-  else if (pfLine) q.set('pf', pfLine.map(p => p.map(Math.round).join(',')).join(';'));
-  if (pfFlow && $('pfYrOn').checked) q.set('yr', $('pfYrStep').value);
-  if (pfRef && pfLine) { const c = pfCurves.find(c => c.href === pfRef); if (c) q.set('pref', c.it.id); }
-  if (pfSer && pfLine) q.set('pser', [pfSer.dt, pfSer.cands[pfSer.i0].k, pfSer.cands[pfSer.i1].k].join(','));
+  // profile lines, in number order ('_' between lines): drawn ones in pf (A;B), flow lines in flow (point)
+  // and flen (m up, down), and pfo their order (d drawn, f flow) when there are both kinds
+  const pls = pfLines.filter(pl => pl.flow || pl.line), dl = pls.filter(pl => !pl.flow), fl = pls.filter(pl => pl.flow);
+  if (fl.length) { q.set('flow', fl.map(pl => pl.flow.p0.map(Math.round).join(',')).join('_')); q.set('flen', fl.map(pl => pl.want.map(Math.round).join(',')).join('_')); }
+  if (dl.length) q.set('pf', dl.map(pl => pl.line.map(p => p.map(Math.round).join(',')).join(';')).join('_'));
+  if (fl.length && dl.length) q.set('pfo', pls.map(pl => pl.flow ? 'f' : 'd').join(''));
+  if (fl.length && $('pfYrOn').checked) q.set('yr', $('pfYrStep').value);
+  if (pfRef && pls.length) { const c = pfCurves.find(c => c.href === pfRef); if (c) q.set('pref', c.it.id); }
+  if (pfSer && pls.length) q.set('pser', [pfSer.dt, pfSer.cands[pfSer.i0].k, pfSer.cands[pfSer.i1].k].join(','));
   if ($('tsTrend').checked && tsPoints.length) q.set('trend', $('tsTrendFit').value);
   if ($('tsXMode').value !== 'date') q.set('tsx', $('tsXMode').value);
   if (compareItem) { q.set('sw', compareItem.id); if (swipeAt !== 0.5) q.set('swx', +swipeAt.toFixed(3)); }

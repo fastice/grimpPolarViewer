@@ -1,5 +1,5 @@
 // Profile along a drawn line (Jakobshavn, Greenland annual): curves read, a second date adds a curve,
-// the legend hides/shows and removes curves and minimizes, the plot x/y range sliders and Auto, ITS_LIVE annual mode.
+// dragging A moves the line and reads the curves again along it, the legend hides/shows and removes curves and minimizes, the plot x/y range sliders and Auto, ITS_LIVE annual mode.
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, hitCenter, dragTo, text, hidden, shot, sleep, finish } from './lib.mjs';
 
 const { browser, page: p } = await openViewer(catalogs.glAnnual);
@@ -26,6 +26,18 @@ await curvesRead(2);
 s = await pf();
 check('second date adds a curve', s.n === 2 && s.ids[0] !== s.ids[1], s.ids);
 check('curve count in the section title', /2 curves/.test(await text(p, 'pfCount')), await text(p, 'pfCount'));
+
+// drag A: the line follows and both curves are read again along the new line
+const A2 = await toMap(p, -49.8, 69.2), a2 = await toPixel(p, A2), a1 = await toPixel(p, A);
+await p.mouse.move(a1[0], a1[1]); await p.mouse.down();
+for (let k = 1; k <= 8; k++) { await p.mouse.move(a1[0] + (a2[0] - a1[0]) * k / 8, a1[1] + (a2[1] - a1[1]) * k / 8); await sleep(40); }
+await p.mouse.up(); await sleep(500);
+await curvesRead(2);
+const moved = await p.evaluate(() => { const l = window.grimpViewer.pf().pfLine; return { a: l[0], b: l[1], n: l.length }; });
+const m = (await p.evaluate(() => window.grimpViewer.map.getView().getResolution())) * 3;
+check('dragging A moves it, B stays, and the 2 curves are read again', moved.n === 2 && Math.hypot(moved.a[0] - A2[0], moved.a[1] - A2[1]) < m
+  && Math.hypot(moved.b[0] - B[0], moved.b[1] - B[1]) < 1 && (await pf()).n === 2, { moved, A2, B });
+check('the note says the ends can be dragged', /Drag A or B/.test(await text(p, 'pfNote')), await text(p, 'pfNote'));
 
 // legend: click hides, click again shows, x removes
 await p.mouse.move(5, 5); await sleep(500);

@@ -85,6 +85,8 @@ async function loadCatalog(href, push = true, file = null) {
     f.set('item', it); it.feature = f;
   }
   dates = [...new Set(items.map(i => +i.start))].sort((a, b) => a - b);
+  dateLabels = new Map();
+  for (const it of items) if (!dateLabels.has(+it.start)) dateLabels.set(+it.start, periodLabel(it));
   buildTimebar();
   // Cropping only makes sense for large products (mosaics); small site products such as the TSX
   // glacier boxes (median footprint under 100 km across) are downloaded whole.
@@ -134,9 +136,12 @@ async function loadCatalog(href, push = true, file = null) {
     }
     refreshTs();
   }
-  if (sv?.pf.length === 2 || sv?.flow) $('pfSec').open = true;
-  if (sv?.pf.length === 2) newProfile(sv.pf);
-  else if (sv?.flow) newFlowProfile(sv.flow, sv.flen || undefined, true);
+  if (sv?.pf.length || sv?.flow.length) {  // the shared profile lines, in their order
+    $('pfSec').open = true;
+    const dl = [...sv.pf], fl = sv.flow.map((p, k) => [p, sv.flen[k] || undefined]);
+    for (const k of sv.pfo.length === dl.length + fl.length ? sv.pfo : 'd'.repeat(dl.length) + 'f'.repeat(fl.length))
+      if (k === 'd') newProfile(dl.shift()); else newFlowProfile(...fl.shift(), true);
+  }
   if (sv?.area && !siteMode) { areaBox = sv.area; areaSource.addFeature(new ol.Feature(ol.geom.Polygon.fromExtent(areaBox))); areaChanged(); }
   if (sv?.fig) { setFigBox(sv.fig, true); $('figSec').open = true; }
   if (sv?.sw) {  // the shared date is set before the swipe is drawn, so the oldest date never shows first
@@ -161,12 +166,28 @@ const datePos = t => {
   return span ? 100 * (1 - (t - dates[0]) / span) : 50;
 };
 
+// A product's date on the time bar, by its period (end is the last second of its last day): a month
+// 2026-06, a quarter 2026-JJA, a year 2026-annual (each named by the year of its mid date, so the GrIMP
+// December-November year is the later one), several years 2014-2016; anything else (6- and 12-day pairs,
+// TSX, single scenes) its mid date. The ticks stay at the start dates.
+let dateLabels = new Map();  // start (ms) -> label, of the first item with that start
+function periodLabel(it) {
+  const s = new Date(it.start), e = new Date(it.end), days = (e - s) / 864e5, mid = new Date((+s + +e) / 2), y = mid.getUTCFullYear();
+  const first = s.getUTCDate() === 1 && s.getUTCHours() === 0;
+  if (first && days > 27.5 && days < 31.5) return `${y}-${String(mid.getUTCMonth() + 1).padStart(2, '0')}`;
+  if (first && days > 88.5 && days < 92.5) return `${y}-${[0, 1, 2].map(k => 'JFMAMJJASOND'[(s.getUTCMonth() + k) % 12]).join('')}`;
+  if (days > 363.5 && days < 366.5) return `${y}-annual`;
+  if (days > 400) return `${s.getUTCFullYear()}-${e.getUTCFullYear()}`;
+  return fmtDate(mid);
+}
+const dateLabel = t => dateLabels.get(t) ?? fmtDate(new Date(t));
+
 function buildTimebar() {
   i0 = 0; i1 = Math.max(dates.length - 1, 0);
   $('timebar').hidden = dates.length < 2;
   $('tticks').replaceChildren(...dates.map((t, k) => {
     const d = document.createElement('div');
-    d.className = 'tick'; d.style.top = `${datePos(t)}%`; d.title = fmtDate(new Date(t));
+    d.className = 'tick'; d.style.top = `${datePos(t)}%`; d.dataset.k = k; d.setAttribute('aria-label', dateLabel(t));  // the date shows in #thover on hover
     d.onclick = () => {
       // Ticks pick the focus date; the handles set the range. A tick outside the range widens the
       // range just enough to include it.
@@ -183,12 +204,14 @@ function drawTimebar() {
   const p0 = datePos(dates[i0]), p1 = datePos(dates[i1]);
   $('th0').style.top = `${p0}%`; $('th1').style.top = `${p1}%`;
   $('trange').style.top = `${p1}%`; $('trange').style.height = `${p0 - p1}%`;
-  $('th0').querySelector('span').textContent = fmtDate(new Date(dates[i0]));
-  $('th1').querySelector('span').textContent = fmtDate(new Date(dates[i1]));
-  $('th0').querySelector('span').hidden = i0 === i1;
-  $('th0').setAttribute('aria-valuetext', fmtDate(new Date(dates[i0])));
-  $('th1').setAttribute('aria-valuetext', fmtDate(new Date(dates[i1])));
   const cur = animDate ?? (selected ? +selected.start : null), kc = dates.indexOf(cur);
+  // the shown product's own label (a 6-day and a 12-day pair can share a start date)
+  const curText = animDate == null && selected ? periodLabel(selected) : dateLabel(cur);
+  $('th0').querySelector('span').textContent = kc === i0 ? curText : dateLabel(dates[i0]);
+  $('th1').querySelector('span').textContent = kc === i1 ? curText : dateLabel(dates[i1]);
+  $('th0').querySelector('span').hidden = i0 === i1;
+  $('th0').setAttribute('aria-valuetext', dateLabel(dates[i0]));
+  $('th1').setAttribute('aria-valuetext', dateLabel(dates[i1]));
   [...$('tticks').children].forEach((d, k) => {
     d.classList.toggle('on', k >= i0 && k <= i1);
     d.classList.toggle('cur', k === kc);
@@ -198,9 +221,10 @@ function drawTimebar() {
   $('th0').querySelector('span').classList.toggle('cur', kc === i0 && i0 !== i1);
   $('th1').querySelector('span').classList.toggle('cur', kc === i1);
   const lab = $('tcur');
+  $('tNewer').disabled = kc === dates.length - 1; $('tOlder').disabled = kc === 0;
   lab.hidden = kc < 0 || kc === i0 || kc === i1;
   if (!lab.hidden) {
-    lab.textContent = fmtDate(new Date(cur));
+    lab.textContent = curText;
     const px = $('ttrack').clientHeight / 100, h = lab.offsetHeight + 2, pc = datePos(cur);
     let dy = 0;
     if (Math.abs(pc - p1) * px < h) dy = (p1 - pc) * px + h;  // just under the newest date's label
@@ -244,6 +268,27 @@ for (const [id, which] of [['th0', 0], ['th1', 1]]) {
   };
 }
 $('treset').onclick = () => { i0 = 0; i1 = dates.length - 1; applyFilter(); };
+// Step to the next or previous date from the one shown (or from the newest in the range), as if its tick
+// were clicked: with hundreds of dates the ticks are too close to pick one by one.
+function stepDate(dir) {
+  const cur = animDate ?? (selected ? +selected.start : null), k = dates.indexOf(cur), to = k < 0 ? i1 : k + dir;
+  if (to >= 0 && to < dates.length) $('tticks').children[to].onclick();
+}
+$('tNewer').onclick = () => stepDate(1);
+$('tOlder').onclick = () => stepDate(-1);
+$('tbtns').onkeydown = e => {
+  const dir = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+  if (dir) { e.preventDefault(); stepDate(dir); }
+};
+// The date of the tick under the pointer, beside it.
+$('tticks').addEventListener('pointerover', e => {
+  const d = e.target.closest('.tick');
+  if (!d) return;
+  const t = dates[+d.dataset.k];
+  Object.assign($('thover'), { hidden: false, textContent: dateLabel(t) });
+  $('thover').style.top = d.style.top;
+});
+$('tticks').addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.tick')) $('thover').hidden = true; });
 
 function inRange() {
   if (!dates.length) return [];

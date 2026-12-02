@@ -132,10 +132,16 @@ Anyone can open their own data by pasting a catalog link into **Catalog URL** (s
 <img src="Documents/images/timebar.jpg" align="right" width="150" alt="Vertical time bar with date ticks and two handles">
 
 The bar down the left edge of the map is a timeline, newest at the top, with a tick for each date.
+Dates are labeled by the product's period: a month as 2026-06, a quarter as 2026-JJA, a year as
+2026-annual (the GrIMP December-November year by its later year), and 6- and 12-day pairs and other
+short products by their mid date.
 
 - **Drag the two handles** to choose the range of dates you are interested in.
 - **Click a tick** to show the product from that date. The date shown is labeled in white beside its
   tick (or on a handle's label, when the handle is at that date).
+- **▲ and ▼** under the bar step to the next or previous date (the arrow keys do too once one has
+  been clicked): with hundreds of dates, the ticks are too close to pick one at a time.
+- **Point at a tick** to see its date beside it.
 - **Reset** brings back every date.
 
 <br clear="right">
@@ -280,7 +286,16 @@ to the drawing do not change the series.
 ### 5. Plot a profile along a line
 
 Open **Profile along a line**, click **Draw line**, and click the start (A) and the end (B) on the
-map. The product on the map is read along the line and plotted against distance from A.
+map. The product on the map is read along the line and plotted against distance from A. Drag A or B
+to move an end: the line follows, and the products on the plot are read again along it when you let go.
+
+Up to three lines can be plotted at once: each **Draw line** or **Flow line** adds one, in its own color
+on the map (A1-B1, A2-B2, A3-B3) and in its own panel of the plot, stacked. Every product you show adds
+its curve to every panel, with one legend; the panels share a y range unless you untick **Same y range on
+every line** (under the plot ranges), and each has its own x axis. The flow-line controls, the x range
+slider and the notes act on the active line: the newest, or the one you pick under **Lines**, click in the
+plot, or drag on the map. The × beside a line under **Lines** removes it; **Clear lines** removes them all.
+The CSV gets a `line` column, and the PNG and share links carry every line.
 
 Or click **Flow line** and click a point on a glacier: a line is traced along the ice flow, upstream
 and downstream of the point. Drag the white point to nudge the line until it follows the glacier the

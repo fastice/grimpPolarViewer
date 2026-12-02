@@ -16,7 +16,8 @@ function pfChange(c, ref) {
 }
 // The Plot menu: values, or the change from any curve read (by date); a reference that is removed reverts to values.
 function pfRefOptions() {
-  const sc = startRef && pfCurves.find(c => c.it.id === startRef && c.v);
+  const read = c => pfLines.some(pl => pfRead(pl, c));
+  const sc = startRef && pfCurves.find(c => c.it.id === startRef && read(c));
   if (sc) { pfRef = sc.href; startRef = null; }
   if (pfRef && !pfCurves.some(c => c.href === pfRef)) pfRef = null;
   const curves = [...pfCurves].sort((a, b) => a.it.start - b.it.start), names = new Set(curves.map(c => c.name));
@@ -27,65 +28,129 @@ function pfRefOptions() {
   sel.value = pfRef || '';
   $('pfRefRow').hidden = pfCurves.length < 2 && !pfRef;
 }
-$('pfRef').onchange = () => { pfRef = $('pfRef').value || null; pfAx.y.typed = null; drawProfile(); };
+$('pfRef').onchange = () => { pfRef = $('pfRef').value || null; pfAx.y.typed = null; for (const pl of pfLines) pl.ay.typed = null; drawProfile(); };
+// The line the x (and, unshared, y) range sliders act on: the active one, or the last with a panel.
+const pfSliderLine = () => pfA?.line ? pfA : pfShownLines().at(-1);
+const pfYShared = () => pfShownLines().length < 2 || $('pfYSame').checked;
+const pfAxOf = k => k === 'x' ? pfSliderLine()?.ax : pfYShared() ? pfAx.y : pfSliderLine()?.ay;
+// The plot is made taller for each line added (unless it was resized by hand), within the map.
+let pfFitN = 1, pfFitH = '';
+function pfFit() {
+  const p = $('pfPlot'), n = Math.max(1, pfShownLines().length);
+  if (n === pfFitN || p.hidden) return;
+  pfFitN = n;
+  if (p.style.height && p.style.height !== pfFitH) return;  // sized by hand
+  p.style.height = '';
+  pfFitH = n > 1 ? `${Math.round(Math.min(p.offsetHeight + 170 * (n - 1), $('mapwrap').clientHeight - p.offsetTop - 10))}px` : '';
+  p.style.height = pfFitH;
+}
+let pfPanelHits = [];  // the panels on screen: { pl, x, y, w, h }, for picking the active line
+// One panel per line (stacked by number), each with its own x axis (km along it); the y range is shared
+// unless 'Same y range on every line' is unticked. The legend is in the top panel.
 function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 1) {
-  $('pfCount').textContent = pfCurves.length ? `(${pfCurves.length} curve${pfCurves.length > 1 ? 's' : ''})` : '';
-  if (!pfLine || (canvas === $('pfCanvas') && $('pfPlot').hidden)) return;
+  $('pfCount').textContent = pfCurves.length ? `(${pfCurves.length} curve${pfCurves.length > 1 ? 's' : ''}${pfLines.length > 1 ? `, ${pfLines.length} lines` : ''})` : '';
+  const lines = pfShownLines(), scr = canvas === $('pfCanvas');
+  if (!lines.length || (scr && $('pfPlot').hidden)) return;
+  if (scr) pfFit();
   const W = canvas.clientWidth || 600, H = canvas.clientHeight || 285;
   canvas.width = W * scale; canvas.height = H * scale;
   const ctx = canvas.getContext('2d');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const css = getComputedStyle(document.documentElement), tok = n => css.getPropertyValue(n).trim();
-  const fg = tok('--fg'), muted = tok('--muted'), line = tok('--line');
-  ctx.fillStyle = tok('--panel'); ctx.fillRect(0, 0, W, H);
-  const elev = pfElev?.line === pfLine && $('pfElevOn').checked ? pfElev : null, brown = '#a0683a';
-  let R = 14;
-  const T = pfMarks.length ? 48 : 30, B = 42, ph = H - T - B, km = pfLen() / 1000;  // room for the travel-time axis
-  let L = 82, pw = W - L - R;  // L narrows to fit the y labels once the y range is known
+  const fg = tok('--fg'), muted = tok('--muted'), gridc = tok('--line'), halo = tok('--panel'), brown = '#a0683a';
+  ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+  const multi = lines.length > 1, same = pfYShared();
   // Change from a reference curve (picked under Plot): every curve minus it, ITS_LIVE left out.
-  if (canvas === $('pfCanvas')) pfRefOptions();
-  const ref = pfRef ? pfCurves.find(c => c.href === pfRef && c.v) : null, dv = c => (ref ? pfChange(c, ref) : c.v);
+  if (scr) pfRefOptions();
+  const ref = pfRef ? pfCurves.find(c => c.href === pfRef && lines.some(pl => pfRead(pl, c))) : null;
+  const dv = (pl, c) => { const r = pl.vals.get(c.href); if (!r) return null; if (!ref) return r.v; const q = pl.vals.get(ref.href); return q ? pfChange(r, q) : null; };
   const unit = pfCurves.find(c => c.unit)?.unit || '';
   const label = `${ref ? `Change in ${pfKey} from ${fmtDate(ref.it.start)}` : pfKey}${unit ? ` (${unit})` : ''}`;
-  const its = !ref && $('pfIts').checked && pfIts?.key === pfKey ? pfIts : null;
+  const itsOf = pl => !ref && $('pfIts').checked && pl.its?.key === pfKey ? pl.its : null;
+  const elevOf = pl => pl.elev?.line === pl.line && $('pfElevOn').checked ? pl.elev : null;
+  const its0 = lines.map(itsOf).find(Boolean), anyElev = lines.some(elevOf);
   ctx.font = '12px "Atkinson Hyperlegible", sans-serif'; ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-  ctx.fillText(`${pfFlow ? 'Flow line' : 'Profile A to B'}: ${label}` + (elev ? '; elevation (brown, right axis)' : '') + (!its ? '' : its.annual ? `; ITS_LIVE (dashed grey): ${its.year} annual mosaic`
-    : `; ITS_LIVE (grey): pairs spanning ${fmtDate(new Date((+its.it.start + +its.it.end) / 2))}`), 44, 14, Math.max(60, W - 74));  // right of the move grip, clear of the close x  // clear of the close x
-  // x range: the whole line, or as set on its slider (plotted km: from the flow line's point, or from A)
-  const xFull = [pfOff / 1000, pfOff / 1000 + km];
-  if (canvas === $('pfCanvas')) pfAxSliders('x', xFull, xFull);
-  const [xa, xb] = pfAx.x.typed || xFull, inX = dm => (dm + pfOff) / 1000 >= xa - 1e-9 && (dm + pfOff) / 1000 <= xb + 1e-9;
-  // y range from the GrIMP curves in that x range (ITS_LIVE is clipped to it), or from ITS_LIVE alone
-  let y0 = Infinity, y1 = -Infinity;
-  const span = (d, vs) => { for (let k = 0; k < vs.length; k++) { const v = vs[k]; if (Number.isFinite(v) && inX(d[k])) { if (v < y0) y0 = v; if (v > y1) y1 = v; } } };
-  for (const c of pfCurves) if (c.v && !c.off) span(c.d, dv(c));
-  if (y0 > y1) for (const c of pfCurves) if (c.v) span(c.d, dv(c));  // every curve hidden: keep their axes
-  if (y0 > y1 && its) for (const p of its.pairs) span(its.d, p.v);
-  if (y0 > y1) { ctx.fillStyle = muted; ctx.fillText(!pfCurves.length ? 'No curves: show a product to add one' : pfCurves.some(c => !c.v) ? 'Reading values...' : 'No data along the line', L + 10, T + ph / 2); return; }
-  if (y0 === y1) { y0 -= 1; y1 += 1; }
-  const yp = (y1 - y0) * 0.06; y0 -= yp; y1 += yp;
-  if (canvas === $('pfCanvas')) {
-    // the y slider spans these and the 1st-99th percentile of the ITS_LIVE values shown, half a span beyond each
-    let lo = y0, hi = y1;
-    if (its) {
-      const v = its.pairs.flatMap(p => [...p.v].filter((q, k) => Number.isFinite(q) && inX(its.d[k]))).sort((a, b) => a - b);
-      if (v.length) { lo = Math.min(lo, v[Math.floor(v.length * 0.01)]); hi = Math.max(hi, v[Math.floor(v.length * 0.99)]); }
+  ctx.fillText(`${multi ? 'Profiles' : lines[0].flow ? 'Flow line' : 'Profile A to B'}: ${label}` + (anyElev ? '; elevation (brown, right axis)' : '') + (!its0 ? '' : its0.annual ? `; ITS_LIVE (dashed grey): ${its0.year} annual mosaic`
+    : `; ITS_LIVE (grey): pairs spanning ${fmtDate(new Date((+its0.it.start + +its0.it.end) / 2))}`), 44, 14, Math.max(60, W - 74));  // right of the move grip, clear of the close x
+  // each panel's x range (the whole line, or as set on the x slider; plotted km: from a flow line's point,
+  // or from A) and y range (from the GrIMP curves in that x range, ITS_LIVE clipped to it, or ITS_LIVE alone)
+  const P = lines.map(pl => {
+    const km = pfLen(pl) / 1000, xFull = [pl.off / 1000, pl.off / 1000 + km], [xa, xb] = pl.ax.typed || xFull;
+    const inX = dm => (dm + pl.off) / 1000 >= xa - 1e-9 && (dm + pl.off) / 1000 <= xb + 1e-9, its = itsOf(pl), elev = elevOf(pl);
+    let y0 = Infinity, y1 = -Infinity;
+    const span = (d, vs) => { for (let k = 0; k < vs.length; k++) { const v = vs[k]; if (Number.isFinite(v) && inX(d[k])) { if (v < y0) y0 = v; if (v > y1) y1 = v; } } };
+    for (const c of pfCurves) { const v = dv(pl, c); if (v && !c.off) span(pl.vals.get(c.href).d, v); }
+    if (y0 > y1) for (const c of pfCurves) { const v = dv(pl, c); if (v) span(pl.vals.get(c.href).d, v); }  // every curve hidden: keep their axes
+    if (y0 > y1 && its) for (const p of its.pairs) span(its.d, p.v);
+    let z0 = Infinity, z1 = -Infinity;
+    if (elev) for (let k = 0; k < elev.v.length; k++) { const v = elev.v[k]; if (Number.isFinite(v) && inX(elev.d[k])) { z0 = Math.min(z0, v); z1 = Math.max(z1, v); } }
+    if (z0 <= z1) { if (z0 === z1) { z0 -= 1; z1 += 1; } const zp = (z1 - z0) * 0.06; z0 -= zp; z1 += zp; }
+    return { pl, xFull, xa, xb, inX, its, elev, y0, y1, z0, z1, zOn: z0 <= z1 };
+  });
+  const pad = q => { if (q.y0 > q.y1) return; if (q.y0 === q.y1) { q.y0 -= 1; q.y1 += 1; } const yp = (q.y1 - q.y0) * 0.06; q.y0 -= yp; q.y1 += yp; };
+  if (same) {  // one y range over every panel
+    const u = { y0: Math.min(...P.map(q => q.y0)), y1: Math.max(...P.map(q => q.y1)) };
+    pad(u);
+    for (const q of P) if (u.y0 <= u.y1) Object.assign(q, { y0: u.y0, y1: u.y1 });
+  } else P.forEach(pad);
+  const act = pfSliderLine(), qa = P.find(q => q.pl === act);
+  if (scr && qa) {
+    pfAxSliders('x', qa.xFull, qa.xFull);
+    if (qa.y0 <= qa.y1) {
+      // the y slider spans the range and the 1st-99th percentile of the ITS_LIVE values shown, half a span beyond each
+      let lo = qa.y0, hi = qa.y1;
+      for (const q of same ? P : [qa]) if (q.its) {
+        const v = q.its.pairs.flatMap(p => [...p.v].filter((x, k) => Number.isFinite(x) && q.inX(q.its.d[k]))).sort((a, b) => a - b);
+        if (v.length) { lo = Math.min(lo, v[Math.floor(v.length * 0.01)]); hi = Math.max(hi, v[Math.floor(v.length * 0.99)]); }
+      }
+      const pd = (hi - lo) * 0.5;
+      pfAxSliders('y', [qa.y0, qa.y1], [lo - pd, hi + pd]);
+      $('pfAxRow').hidden = false;
     }
-    const pad = (hi - lo) * 0.5;
-    pfAxSliders('y', [y0, y1], [lo - pad, hi + pad]);
-    $('pfAxRow').hidden = false;
   }
-  if (pfAx.y.typed) [y0, y1] = pfAx.y.typed;
-  // the elevation's range over the x range shown, for the right axis
-  let z0 = Infinity, z1 = -Infinity;
-  if (elev) for (let k = 0; k < elev.v.length; k++) { const v = elev.v[k]; if (Number.isFinite(v) && inX(elev.d[k])) { z0 = Math.min(z0, v); z1 = Math.max(z1, v); } }
-  const zOn = z0 <= z1;
-  if (zOn) { if (z0 === z1) { z0 -= 1; z1 += 1; } const zp = (z1 - z0) * 0.06; z0 -= zp; z1 += zp; R = yAxisLeft(ctx, z0, z1) - 8; }
-  L = yAxisLeft(ctx, y0, y1); pw = W - L - R;
-  const X = dm => L + ((dm + pfOff) / 1000 - xa) / (xb - xa) * pw, Y = v => T + (1 - (v - y0) / (y1 - y0)) * ph;
-  const Z = v => T + (1 - (v - z0) / (z1 - z0)) * ph;
-  ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right';
-  const ys = niceStep(y1 - y0, 5);
+  for (const q of P) { const t = same ? pfAx.y.typed : q.pl.ay.typed; if (t && q.y0 <= q.y1) [q.y0, q.y1] = t; }
+  // margins that fit every panel's labels, so the panels line up
+  const L = Math.max(...P.map(q => q.y0 <= q.y1 ? yAxisLeft(ctx, q.y0, q.y1) : 82));
+  const R = Math.max(14, ...P.filter(q => q.zOn).map(q => yAxisLeft(ctx, q.z0, q.z1) - 8)), pw = W - L - R;
+  const top0 = 22, foot = 22, hdr = multi ? 16 : 0, below = 20, mk = q => q.pl.marks.length ? 26 : 8;
+  const ph = Math.max(30, (H - top0 - foot - P.reduce((s, q) => s + hdr + mk(q) + below, 0)) / P.length);
+  if (scr) pfPanelHits = [];
+  let y = top0, first = null;
+  for (const q of P) {
+    const T = y + hdr + mk(q), { pl } = q;
+    if (scr) pfPanelHits.push({ pl, x: 0, y, w: W, h: hdr + mk(q) + ph + below });
+    if (multi) {  // the panel's name, in the line's color (bold for the active line)
+      ctx.save(); ctx.fillStyle = pl.color; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.font = `${pl === pfA ? 700 : 400} 12px "Atkinson Hyperlegible", sans-serif`;
+      ctx.fillText(`Line ${pl.n}: ${pl.flow ? 'flow line, km downstream of its point' : `A${pl.n} to B${pl.n}, km from A${pl.n}`}`, L, y + 8, pw);
+      ctx.restore();
+    }
+    pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, dv, label, multi });
+    if (!first) first = { T, ok: q.y0 <= q.y1 };
+    y = T + ph + below;
+  }
+  // x title under the plot center, kept inside the canvas (squeezed when the plot is narrower than it)
+  const xTitle = multi ? 'Distance (km)' : lines[0].flow ? 'Distance downstream of the point (km)' : 'Distance from A (km)', xw = Math.min(ctx.measureText(xTitle).width, W - 44) / 2;
+  ctx.save(); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.fillText(xTitle, Math.min(Math.max(L + pw / 2, xw + 4), W - xw - 24), H - 3, W - 44);  // clear of the resize corner
+  ctx.restore();
+  // the y title, down the left across all the panels
+  ctx.save(); ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.translate(12, (top0 + y - below) / 2 + (multi ? 0 : 4)); ctx.rotate(-Math.PI / 2); ctx.fillText(label, 0, 0); ctx.restore();
+  if (first.ok) pfLegend(ctx, canvas, { L, T: first.T, pw, ph, fg, muted, halo });
+}
+// One line's panel: grid, curves, ITS_LIVE, elevation (right axis), front crossings, travel-time marks.
+function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, dv, multi }) {
+  const { pl, xa, xb, y0, y1, z0, z1, zOn, its, elev } = q;
+  if (y0 > y1) {
+    ctx.fillStyle = muted; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(!pfCurves.length ? 'No curves: show a product to add one' : pfCurves.some(c => pl.vals.get(c.href) === null || !pl.vals.has(c.href)) ? 'Reading values...' : 'No data along the line', L + 10, T + ph / 2);
+    return;
+  }
+  const X = dm => L + ((dm + pl.off) / 1000 - xa) / (xb - xa) * pw, Y = v => T + (1 - (v - y0) / (y1 - y0)) * ph;
+  const Z = v => T + (1 - (v - z0) / (z1 - z0)) * ph, Xk = km => L + (km - xa) / (xb - xa) * pw;
+  ctx.strokeStyle = gridc; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const ys = niceStep(y1 - y0, multi ? 4 : 5);
   for (let v = Math.ceil(y0 / ys) * ys; v <= y1; v += ys) {
     ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
     ctx.fillText(fmtVal(+v.toPrecision(6)), L - 6, Y(v));
@@ -97,17 +162,11 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
     ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke();
     ctx.fillText(fmtVal(+x.toPrecision(6) || 0), px, T + ph + 6);
   }
-  ctx.save(); ctx.fillStyle = fg; ctx.textBaseline = 'middle';
-  ctx.translate(12, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(label, 0, 0); ctx.restore();
-  // x title under the plot center, kept inside the canvas (squeezed when the plot is narrower than it)
-  const xTitle = pfFlow ? 'Distance downstream of the point (km)' : 'Distance from A (km)', xw = Math.min(ctx.measureText(xTitle).width, W - 44) / 2;
-  ctx.save(); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-  ctx.fillText(xTitle, Math.min(Math.max(L + pw / 2, xw + 4), W - xw - 24), H - 3, W - 44);  // clear of the resize corner ctx.restore();
-  ctx.strokeStyle = muted; ctx.strokeRect(L, T, pw, ph);
+  ctx.strokeStyle = multi ? pl.color : muted; ctx.lineWidth = multi && pl === pfA ? 2 : 1; ctx.strokeRect(L, T, pw, ph); ctx.lineWidth = 1;
   ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
-  if (pfFlow) {  // the picked point
-    ctx.strokeStyle = '#ff3ea5'; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
-    ctx.beginPath(); ctx.moveTo(X(-pfOff), T); ctx.lineTo(X(-pfOff), T + ph); ctx.stroke(); ctx.setLineDash([]);
+  if (pl.flow) {  // the picked point
+    ctx.strokeStyle = pl.color; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(X(-pl.off), T); ctx.lineTo(X(-pl.off), T + ph); ctx.stroke(); ctx.setLineDash([]);
   }
   const path = (d, v, F = Y) => {  // a polyline broken at missing values
     ctx.beginPath();
@@ -122,37 +181,37 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   if (its?.annual) { ctx.strokeStyle = muted; ctx.lineWidth = 1.8; ctx.setLineDash([6, 4]); for (const p of its.pairs) path(its.d, p.v); ctx.setLineDash([]); }
   else if (its) { ctx.strokeStyle = 'rgba(140, 140, 140, 0.45)'; ctx.lineWidth = 1; for (const p of its.pairs) path(its.d, p.v); }
   if (ref) { ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(L + pw, Y(0)); ctx.stroke(); ctx.setLineDash([]); }
-  const halo = tok('--panel'), shown = c => selected && c.href === selected.assets[pfKey]?.href;
+  const shown = c => selected && c.href === selected.assets[pfKey]?.href;
   if (zOn) { ctx.strokeStyle = halo; ctx.lineWidth = 4; path(elev.d, elev.v, Z); ctx.strokeStyle = brown; ctx.lineWidth = 2; path(elev.d, elev.v, Z); }
   for (const c of [...pfCurves.filter(c => !shown(c)), ...pfCurves.filter(shown)]) {  // the shown product on top
-    if (!c.v || c.off) continue;
-    const v = dv(c);
-    ctx.strokeStyle = halo; ctx.lineWidth = shown(c) ? 4.5 : 3.5; path(c.d, v);
-    ctx.strokeStyle = c.color; ctx.lineWidth = shown(c) ? 2.4 : 1.4; path(c.d, v);
+    const v = dv(pl, c);
+    if (!v || c.off) continue;
+    const d = pl.vals.get(c.href).d;
+    ctx.strokeStyle = halo; ctx.lineWidth = shown(c) ? 4.5 : 3.5; path(d, v);
+    ctx.strokeStyle = c.color; ctx.lineWidth = shown(c) ? 2.4 : 1.4; path(d, v);
   }
   // where the fronts or grounding lines shown cross the line (ticks down from the top, in their year colors)
-  const Xk = km => L + (km - xa) / (xb - xa) * pw;
   ctx.lineWidth = 2.5;
-  for (const c of fpCross) { ctx.strokeStyle = c.color; ctx.beginPath(); ctx.moveTo(Xk(c.km), T); ctx.lineTo(Xk(c.km), T + 10); ctx.stroke(); }
+  for (const c of pl.cross) { ctx.strokeStyle = c.color; ctx.beginPath(); ctx.moveTo(Xk(c.km), T); ctx.lineTo(Xk(c.km), T + 10); ctx.stroke(); }
   ctx.restore();
   if (zOn) {  // the elevation axis on the right, in brown
     ctx.save(); ctx.fillStyle = brown; ctx.strokeStyle = brown; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const zs = niceStep(z1 - z0, 5);
+    const zs = niceStep(z1 - z0, multi ? 4 : 5);
     for (let v = Math.ceil(z0 / zs) * zs; v <= z1; v += zs) {
       ctx.beginPath(); ctx.moveTo(L + pw, Z(v)); ctx.lineTo(L + pw + 4, Z(v)); ctx.stroke();
       ctx.fillText(fmtVal(+v.toPrecision(6)), L + pw + 6, Z(v));
     }
-    ctx.translate(W - 10, T + ph / 2); ctx.rotate(Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('Elevation (m, ellipsoid)', 0, 0);
+    ctx.translate(W - 10, T + ph / 2); ctx.rotate(Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText(multi ? 'Elevation (m)' : 'Elevation (m, ellipsoid)', 0, 0);
     ctx.restore();
   }
   // the travel-time marks as a time axis along the top: ticks up from the plot, every fifth one longer
   // and labeled in years (+ downstream, - upstream; all labeled when there are few), labels kept apart
-  if (pfMarks.length) {
-    const step = +$('pfYrStep').value, few = pfMarks.length <= 12;
+  if (pl.marks.length) {
+    const step = +$('pfYrStep').value, few = pl.marks.length <= 12;
     ctx.save(); ctx.strokeStyle = fg; ctx.fillStyle = fg; ctx.lineWidth = 1.5; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
     let right = L;  // clear of the 'years' title left of the axis
-    for (const m of [...pfMarks].sort((a, b) => a.km - b.km)) {
+    for (const m of [...pl.marks].sort((a, b) => a.km - b.km)) {
       if (m.km < xa - 1e-9 || m.km > xb + 1e-9) continue;
       const x = Xk(m.km), major = m.t % (5 * step) === 0;
       ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T - (major ? 7 : 4)); ctx.stroke();
@@ -162,11 +221,14 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
     ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.fillText('years', L - 6, T - 8);
     ctx.restore();
   }
-  // legend: each curve's dates (and catalog, when more than one), the shown product in bold; a click on
-  // an entry hides or shows its curve (hidden entries are faded), a click on its x removes it. On screen
-  // a header row minimizes it to a small 'Legend +' box, and a click on that box brings it back (a
-  // minimized legend is left out of the saved PNG).
+}
+// legend: each curve's dates (and catalog, when more than one), the shown product in bold; a click on
+// an entry hides or shows its curve (hidden entries are faded), a click on its x removes it. On screen
+// a header row minimizes it to a small 'Legend +' box, and a click on that box brings it back (a
+// minimized legend is left out of the saved PNG).
+function pfLegend(ctx, canvas, { L, T, pw, ph, fg, muted, halo }) {
   const scr = canvas === $('pfCanvas'), names = new Set(pfCurves.map(c => c.name)), rowsShown = pfCurves.slice(-8);
+  const shown = c => selected && c.href === selected.assets[pfKey]?.href;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   if (scr) pfLegendHits = [];
   if (pfLegendMin && !scr) return;
@@ -186,7 +248,7 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   }
   if (scr) {  // the header: click to minimize
     ctx.fillStyle = muted; ctx.font = '400 11px "Atkinson Hyperlegible", sans-serif'; ctx.fillText('Legend', lx + 6, ly + 3 + lh / 2);
-    ctx.textAlign = 'center'; ctx.font = '700 13px sans-serif'; ctx.fillText('\u2212', lx + lw - 9, ly + 3 + lh / 2); ctx.textAlign = 'left';
+    ctx.textAlign = 'center'; ctx.font = '700 13px sans-serif'; ctx.fillText('−', lx + lw - 9, ly + 3 + lh / 2); ctx.textAlign = 'left';
     pfLegendHits.push({ x: lx, y: ly, w: lw, h: head + 3, toggle: true });
   }
   rowsShown.forEach((c, k) => {
@@ -196,15 +258,16 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
     ctx.font = `${shown(c) ? 700 : 400} 11px "Atkinson Hyperlegible", sans-serif`; ctx.fillStyle = fg; ctx.fillText(text(c), lx + 28, y);
     ctx.globalAlpha = 1;
     if (scr) {  // the x (screen only, not in the saved PNG)
-      ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.font = '700 12px sans-serif'; ctx.fillText('\u00d7', lx + lw - 9, y); ctx.textAlign = 'left';
+      ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.font = '700 12px sans-serif'; ctx.fillText('×', lx + lw - 9, y); ctx.textAlign = 'left';
       pfLegendHits.push({ x: lx + lw - 18, y: y - lh / 2, w: 18, h: lh, c, remove: true }, { x: lx, y: y - lh / 2, w: lw - 18, h: lh, c });
     }
   });
   if (extra) { ctx.fillStyle = muted; ctx.fillText(`and ${extra} earlier`, lx + 28, ly + 3 + head + lh * rowsShown.length + lh / 2); }
 }
-// Plot x and y ranges (pfAx): automatic, or set with two-handle sliders like the time-series y range.
+// Plot x and y ranges: automatic, or set with two-handle sliders like the time-series y range (x: the
+// active line's; y: shared by the lines, or the active line's when 'Same y range on every line' is unticked).
 function pfAxSliders(k, auto, span) {
-  const a = pfAx[k], P = k.toUpperCase(), [v0, v1] = a.typed || auto;
+  const a = pfAxOf(k), P = k.toUpperCase(), [v0, v1] = a.typed || auto;
   a.span = span[1] > span[0] ? span : [span[0] - 1, span[1] + 1];
   const pos = v => Math.min(1, Math.max(0, (v - a.span[0]) / (a.span[1] - a.span[0])));
   a.pos = [pos(v0), pos(v1)];
@@ -214,16 +277,18 @@ function pfAxSliders(k, auto, span) {
   $(`pf${P}Lo`).setAttribute('aria-valuetext', fmtVal(+v0.toPrecision(4))); $(`pf${P}Hi`).setAttribute('aria-valuetext', fmtVal(+v1.toPrecision(4)));
   $(`pf${P}MinV`).textContent = fmtVal(+v0.toPrecision(4) || 0); $(`pf${P}MaxV`).textContent = fmtVal(+v1.toPrecision(4) || 0);
   $(`pf${P}Auto`).hidden = !a.typed;
+  if (k === 'x') $('pfXLine').textContent = pfShownLines().length > 1 ? ` of line ${pfSliderLine().n}` : '';
 }
 for (const k of ['x', 'y']) {
-  const P = k.toUpperCase(), a = pfAx[k];
-  rangeSlider($(`pf${P}Track`), [`pf${P}Lo`, `pf${P}Hi`, `pf${P}Band`], () => a.span && a.pos, (f0, f1) => {
-    const v = f => a.span[0] + (a.span[1] - a.span[0]) * f;
+  const P = k.toUpperCase();
+  rangeSlider($(`pf${P}Track`), [`pf${P}Lo`, `pf${P}Hi`, `pf${P}Band`], () => pfAxOf(k)?.span && pfAxOf(k).pos, (f0, f1) => {
+    const a = pfAxOf(k), v = f => a.span[0] + (a.span[1] - a.span[0]) * f;
     a.typed = [v(f0), v(f1)];
     drawProfile();
   });
-  $(`pf${P}Auto`).onclick = () => { a.typed = null; drawProfile(); };
+  $(`pf${P}Auto`).onclick = () => { pfAxOf(k).typed = null; drawProfile(); };
 }
+$('pfYSame').onchange = () => drawProfile();
 // The date series controls: the step (only steps at least about the shown product's length are offered),
 // Earlier and Later (each adds a date at that end, or slides the window once it holds pfSerMax), and a
 // slider over the dates found whose handles set the window and whose band slides it.
@@ -289,7 +354,11 @@ $('pfCanvas').addEventListener('pointercancel', () => { pfLegendDrag = null; });
 $('pfCanvas').addEventListener('click', e => {
   if (e.timeStamp - pfLegendDropped < 300) return;  // the end of a drag, not a click
   const h = pfLegendAt(e);
-  if (!h) return;
+  if (!h) {  // a click on another line's panel makes it the active line
+    const q = pfShownLines().length > 1 && pfPanelHits.find(b => inBox(pfXY(e), b));
+    if (q && q.pl !== pfA) setActive(q.pl);
+    return;
+  }
   if (h.toggle) pfLegendMin = !pfLegendMin;
   else if (h.remove) pfCurves.splice(pfCurves.indexOf(h.c), 1); else h.c.off = !h.c.off;
   $('pfCsv').disabled = $('pfPng').disabled = !pfCurves.length;
@@ -300,8 +369,10 @@ function setPfPlot(show) {
   $('pfShow').hidden = false; $('pfShow').textContent = show ? 'Hide plot' : 'Show plot';
   if (show) drawProfile();
 }
+const pfFull = () => pfLines.length >= pfMaxLines && ($('pfNote').textContent = `At most ${pfMaxLines} lines: remove one (the x beside it under Lines) first.`, true);
 $('pfDraw').onclick = () => {
   if (draw) { const was = drawKind; stopDraw(); if (was === 'profile') return; refreshAnimInfo(); }
+  if (pfFull()) return;
   if (tsMode) setTsMode(false);
   draw = new ol.interaction.Draw({ type: 'LineString', maxPoints: 2, style: outline('#ff3ea5') }); drawKind = 'profile';
   draw.on('drawend', e => {
@@ -319,6 +390,7 @@ $('pfDraw').onclick = () => {
 };
 $('pfFlow').onclick = () => {
   if (draw) { const was = drawKind; stopDraw(); if (was === 'flow') return; refreshAnimInfo(); }
+  if (pfFull()) return;
   if (tsMode) setTsMode(false);
   draw = new ol.interaction.Draw({ type: 'Point', style: outline('#ff3ea5') }); drawKind = 'flow';
   draw.on('drawend', e => {
@@ -345,6 +417,7 @@ $('pfAtGo').onclick = () => {
   if (!c) { $('pfNote').textContent = 'Type the point as lat, lon (69.17, -49.5) or x, y in km (-180, -2273 km).'; return; }
   if (draw) stopDraw();
   if (tsMode) setTsMode(false);
+  if (pfFull()) return;
   const v = map.getView();
   if (!ol.extent.containsCoordinate(v.calculateExtent(map.getSize()), c)) v.setCenter(c);
   newFlowProfile(c);
@@ -353,32 +426,37 @@ $('pfAt').onkeydown = e => { if (e.key === 'Enter') $('pfAtGo').click(); };
 $('pfClear').onclick = () => { if (drawKind === 'profile' || drawKind === 'flow') stopDraw(); clearProfile(); };
 $('pfShow').onclick = () => setPfPlot($('pfPlot').hidden);
 $('pfHide').onclick = () => setPfPlot(false);
-$('pfIts').onchange = () => refreshProfileIts();
-$('pfElevOn').onchange = refreshProfileElev;
+$('pfIts').onchange = () => refreshProfileIts();  // every line
+$('pfElevOn').onchange = () => refreshProfileElev();
 $('pfYrOn').onchange = $('pfYrStep').onchange = () => travelMarks();
 $('pfItsDt').onchange = () => refreshProfileIts();
 $('pfSec').addEventListener('toggle', () => { if (!$('pfSec').open && (drawKind === 'profile' || drawKind === 'flow')) stopDraw(); });
 floatingPlot($('pfPlot'), $('pfDrag'), $('pfSize'), () => drawProfile());
 window.addEventListener('resize', () => { if (!$('pfPlot').hidden) drawProfile(); });
 $('pfCsv').onclick = () => {
-  const ref = pfRef ? pfCurves.find(c => c.href === pfRef && c.v) : null;  // with a reference, a column of the change from it
-  const rows = [['source', 'collection', 'item', 'start', 'end', 'asset', 'unit', 'distance_km', 'x_km', 'y_km', 'lat', 'lon', 'value',
+  // one row per sample of each curve along each line (a line column first when there are several lines)
+  const ref = pfRef ? pfCurves.find(c => c.href === pfRef) : null, multi = pfShownLines().length > 1;  // with a reference, a column of the change from it
+  const rows = [[...(multi ? ['line'] : []), 'source', 'collection', 'item', 'start', 'end', 'asset', 'unit', 'distance_km', 'x_km', 'y_km', 'lat', 'lon', 'value',
     ...(ref ? [`change_from_${fmtDate(ref.it.start)}`] : [])]];
   const csvText = t => /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-  const pos = dm => {
-    const [x, y] = pfAt(dm), [lon, lat] = ol.proj.toLonLat([x, y], viewCode);
-    return [((dm + pfOff) / 1000).toFixed(3), (x / 1000).toFixed(3), (y / 1000).toFixed(3), lat.toFixed(5), lon.toFixed(5)];
-  };
-  for (const c of pfCurves) {
-    if (!c.v || c.off) continue;
-    const ch = ref && pfChange(c, ref);
-    for (let k = 0; k < c.v.length; k++) rows.push(['GrIMP', csvText(c.name), c.it.id, fmtDate(c.it.start), fmtDate(c.it.end), c.key, c.unit,
-                                                    ...pos(c.d[k]), Number.isNaN(c.v[k]) ? '' : c.v[k], ...(ch ? [Number.isNaN(ch[k]) ? '' : ch[k]] : [])]);
+  for (const pl of pfShownLines()) {
+    const pos = dm => {
+      const [x, y] = pfAt(dm, pl), [lon, lat] = ol.proj.toLonLat([x, y], viewCode);
+      return [((dm + pl.off) / 1000).toFixed(3), (x / 1000).toFixed(3), (y / 1000).toFixed(3), lat.toFixed(5), lon.toFixed(5)];
+    };
+    const q = ref && pl.vals.get(ref.href), ln = multi ? [pl.n] : [];
+    for (const c of pfCurves) {
+      const r = pl.vals.get(c.href);
+      if (!r || c.off) continue;
+      const ch = q && pfChange(r, q);
+      for (let k = 0; k < r.v.length; k++) rows.push([...ln, 'GrIMP', csvText(c.name), c.it.id, fmtDate(c.it.start), fmtDate(c.it.end), c.key, c.unit,
+        ...pos(r.d[k]), Number.isNaN(r.v[k]) ? '' : r.v[k], ...(ref ? [ch && !Number.isNaN(ch[k]) ? ch[k] : ''] : [])]);
+    }
+    // the GrIMP DEM elevation along the line, when it is plotted
+    const elev = pl.elev?.line === pl.line && $('pfElevOn').checked ? pl.elev : null;
+    if (elev) for (let k = 0; k < elev.v.length; k++) rows.push([...ln, 'GrIMP', 'NSIDC-0715 GrIMP DEM v2', 'GrIMP_DEM_30m_v02.0', '2008-05-15', '2020-11-19', 'dem', 'm',
+      ...pos(elev.d[k]), Number.isNaN(elev.v[k]) ? '' : elev.v[k], ...(ref ? [''] : [])]);
   }
-  // the GrIMP DEM elevation along the line, when it is plotted
-  const elev = pfElev?.line === pfLine && $('pfElevOn').checked ? pfElev : null;
-  if (elev) for (let k = 0; k < elev.v.length; k++) rows.push(['GrIMP', 'NSIDC-0715 GrIMP DEM v2', 'GrIMP_DEM_30m_v02.0', '2008-05-15', '2020-11-19', 'dem', 'm',
-    ...pos(elev.d[k]), Number.isNaN(elev.v[k]) ? '' : elev.v[k], ...(ref ? [''] : [])]);
   // ITS_LIVE is drawn for comparison only: data that are not GrIMP products are shown, never exported.
   saveBlob(new Blob([rows.map(r => r.join(',')).join('\n') + '\n'], { type: 'text/csv' }), `${items[0]?.raw?.collection || 'grimp'}_${pfKey}_profile.csv`);
 };

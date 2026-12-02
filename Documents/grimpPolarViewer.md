@@ -76,8 +76,9 @@ both viewers.
   `on` (optional layers ticked: `names`, `fronts`, `bounds`, `gl`, `arrows`, `particles`, `contour`, `demContour`; set
   before the catalog loads, so each layer's own refresh draws it), `mask` (Show only classes, e.g. `1` ice), `clev`, `delev` (speed and elevation contour levels as typed, e.g. `every 100`, when not the
   default), `fy`, `gy` (fronts and grounding-line year ranges, when narrowed; applied by `yearSlider` from
-  `startYears` when the slider is built), `coff` (Coastlines legend entries hidden), `pf` (drawn line `x,y;x,y`)
-  or `flow`, `flen` (flow-line point, and m up (negative) and down; traced and accepted on opening), `yr`
+  `startYears` when the slider is built), `coff` (Coastlines legend entries hidden), `pf` (drawn lines `x,y;x,y`, `_` between lines)
+  and `flow`, `flen` (flow-line points, and m up (negative) and down, `_` between lines; traced and accepted on
+  opening), `pfo` (the lines' order, `d` drawn and `f` flow, when there are both), `yr`
   (travel-time step, when the marks are on) and `tsx=season` (time-series x axis by month).
   Anomalies, the crop box and download picks are not in the link.
 - **Share this animation** (Animate section) adds `anim=1`, `area` (the area box, `x0,y0,x1,y1` in m,
@@ -622,7 +623,8 @@ on a Mac (default `/usr/bin/google-chrome`); `mapOverlays.test.mjs` also needs `
 
 | Test | Covers |
 |---|---|
-| `profileLine.test.mjs` | Drawn profile: curves, a second date, legend hide/show/remove, x/y ranges and Auto, ITS_LIVE annual mode |
+| `profileLine.test.mjs` | Drawn profile: curves, a second date, dragging A re-reads both curves along the moved line, legend hide/show/remove, x/y ranges and Auto, ITS_LIVE annual mode |
+| `profileLines.test.mjs` | Several profile lines: two drawn and a flow line, each in its color and panel, every date read along every line, a fourth refused, a panel click makes its line active, shared or separate y ranges, a share link restores the lines in order (`pfo`), removing one keeps the others, Clear lines. |
 | `flowLine.test.mjs` | Flow line: trace, panel layout, nudge and re-trace, accept, trim; Pine Island on the Amundsen Sea annual |
 | `boundaries.test.mjs` | Antarctic Coastlines (grounding line + 191-ring 2026 mask front, no GIBS, shelf names zoomed in, legend toggles each line); Basins (19 IMBIE with labels); Dated grounding lines (466, 1992-2025, readout at Pine Island, year handle); each box hides only its own layer; Greenland: GIBS coastline, 251 unlabeled Mouginot basins, dated lines disabled |
 | `compare.test.mjs` | Two-date difference (equals displayed minus chosen date) and swipe: hidden under the anomaly, drag, keys, labels |
@@ -641,7 +643,7 @@ on a Mac (default `/usr/bin/google-chrome`); `mapOverlays.test.mjs` also needs `
 | `seasonal.test.mjs` | Monthly series at a Jakobshavn point folded onto the months of the year; monthly means; a click on a value shows that product; time-bar option disabled and restored |
 | `digitize.test.mjs` | Digitize: every tool, freehand, rename/delete, vertex drag, circle resize, moving shapes, GeoPackage read back by GDAL (layers, EPSG, names, true areas vs GDAL geodesic within 0.01%, validator), EPSG:4326 choice, hemisphere stash, list scrolling. |
 | `shareShapes.test.mjs` | Share links with Digitize shapes: a point, a plotted rectangle, a point, a polygon and a circle reopen with the same shapes (to the metre), names, kinds, series order (1, A1, 2) and values; the coverage threshold (100% drops dates, 0% keeps all) is shared; new shapes number on; the opt-out box leaves shapes out; a multi-part polygon with a hole round-trips; a 20,000-point outline is simplified to fit (area within 1%). |
-| `timebarDate.test.mjs` | Time bar date label (Greenland monthly, 142 dates): the shown date on the handle's label at either end, beside its tick in the middle, clear of the handle labels next to the ends, and at its tick after a resize. |
+| `timebarDate.test.mjs` | Time bar date label (Greenland monthly, 142 dates): the shown date on the handle's label at either end, beside its tick in the middle, clear of the handle labels next to the ends, and at its tick after a resize; the ▲/▼ arrows and arrow keys step a date and stop at the ends; the hover label gives the date of the tick under the pointer; labels by period (`periodLabel`): month, quarter by its mid year, year, several years, else the mid date. |
 | `areaSeries.test.mjs` | Shapes as series (A1, A2): a Digitize rectangle and an opened multi-part polygon with a hole, plotted from their list rows; means and pixel counts equal GDAL's rasterization of the same shapes on the same overview grid; error bars; CSV shape columns; outline in the series color. |
 | `localCatalog.test.mjs` | Open a folder (`makeLocalCatalog.py`): parquet and GeoTIFFs read from the disk (a bare-name href and a made-up URL), readout and a point's series from the files, no share link. |
 | `strain.test.mjs` | Strain rates on synthetic stretching and simple-shear fields (`makeStrainCatalog.py`, a folder catalog): all four kinds exact under the pointer, recomputed on a date change, Clear. |

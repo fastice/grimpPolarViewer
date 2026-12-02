@@ -93,7 +93,12 @@ button:disabled { opacity: .45; cursor: default; }
 #pfSerTrack { flex: 1; }
 .serbtn { flex: none; padding: 2px 8px; }
 /* Two-handle slider (flow-line lengths): two transparent range inputs over one drawn track. */
-#pfCanvas { touch-action: none; }  /* the legend can be dragged by touch */
+#pfCanvas { touch-action: none; }
+#pfLinesList { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+.pfLineItem { display: inline-flex; align-items: center; gap: 2px; }
+.pfLineBtn { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 12px; }
+.pfLineBtn.on { font-weight: 700; outline: 2px solid var(--fg); outline-offset: -2px; }
+.pfSw { width: 10px; height: 10px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }  /* the legend can be dragged by touch */
 .dual { position: relative; height: 24px; margin: 4px 0 2px; }
 .dual .track, .dual .fill { position: absolute; top: 10px; height: 4px; border-radius: 2px; }
 .dual .track { left: 8px; right: 8px; background: var(--line); }
@@ -206,7 +211,14 @@ body.embed #panelToggle { display: none; }
 #tcur, .thumb span.cur { background: var(--tb-text); color: #111; }
 #tcur { position: absolute; left: 36px; transform: translateY(-50%); white-space: nowrap; pointer-events: none;
         font: 600 11px var(--font-mono); font-variant-numeric: tabular-nums; border-radius: 3px; padding: 2px 6px; }
-#treset { pointer-events: auto; font-size: 12px; padding: 3px 10px; background: var(--tb-label-bg); color: var(--tb-text); border-color: transparent; }
+#tbtns { display: flex; gap: 4px; pointer-events: auto; }
+#tbtns button { font-size: 12px; padding: 3px 10px; background: var(--tb-label-bg); color: var(--tb-text); border-color: transparent; }
+#tNewer, #tOlder { padding: 3px 7px; }
+#tbtns button:disabled { opacity: .4; }
+/* the date of the tick under the pointer, over the other labels */
+#thover { position: absolute; left: 36px; transform: translateY(-50%); white-space: nowrap; pointer-events: none; z-index: 2;
+          font: 600 11px var(--font-mono); font-variant-numeric: tabular-nums; border-radius: 3px; padding: 2px 6px;
+          background: var(--tb-label-bg); color: var(--tb-hi); box-shadow: 0 0 0 1px var(--tb-hi); }
 /* Phones: map on top, controls in a scrolling strip below it that Hide controls removes. */
 @media (max-width: 760px) {
   body { flex-direction: column; }
@@ -220,7 +232,7 @@ body.embed #panelToggle { display: none; }
 @media (pointer: coarse) {
   .tick { height: 20px; margin-top: -10px; }
   .thumb { left: -3.5px; width: 22px; height: 22px; margin-top: -11px; }
-  #tcur { left: 32.5px; }
+  #tcur, #thover { left: 32.5px; }
   /* plot move grip, resize corner and close: finger-sized */
   .tsdrag { left: 2px; top: 0; padding: 8px 10px; font-size: 18px; }
   .tssize { width: 34px; height: 34px; }

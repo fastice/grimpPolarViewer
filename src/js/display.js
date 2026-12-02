@@ -12,8 +12,10 @@ let startView = ['item', 'x', 't0', 'pts', 'dg', 'area', 'anim', 'pf', 'flow', '
   dg: startParams.get('dg'), dgn: startParams.get('dgn'), dgc: startParams.get('dgc'),  // Digitize shapes, names and colors (dgShareParams)
   tsa: (startParams.get('tsa') || '').split(',').map(c => c.split('.').map(Number)).filter(c => c.length === 2 && c.every(Number.isInteger)),  // plotted shapes
   area: numList(startParams.get('area') || '', 4), anim: startParams.get('anim') === '1',
-  pf: (startParams.get('pf') || '').split(';').map(c => numList(c)).filter(Boolean),  // drawn profile line A;B
-  flow: numList(startParams.get('flow') || ''), flen: numList(startParams.get('flen') || ''),  // flow-line point; m up, down
+  // drawn profile lines A;B, flow-line points and their m up, down ('_' between lines); their order (pfo)
+  pf: (startParams.get('pf') || '').split('_').map(l => l.split(';').map(c => numList(c)).filter(Boolean)).filter(l => l.length === 2),
+  flow: (startParams.get('flow') || '').split('_').map(c => numList(c)).filter(Boolean), flen: (startParams.get('flen') || '').split('_').map(c => numList(c)),
+  pfo: startParams.get('pfo') || '',
   fig: numList(startParams.get('fig') || '', 4),  // a saved figure's box
   sw: startParams.get('sw'), swx: +startParams.get('swx') || null,  // swipe date (item id) and handle (fraction of the map width)
   mk: numList(startParams.get('mk') || ''), mkl: startParams.get('mkl') || '',  // searched place's marker and label
