@@ -11,13 +11,14 @@ const dgSource = new ol.source.Vector();
 const dgColor = '#00e5ff';
 const dgLabelAt = g => g.getType() === 'Circle' ? new ol.geom.Point(g.getCenter()) : g.getType() === 'Polygon' ? g.getInteriorPoint()
   : g.getType() === 'MultiPolygon' ? new ol.geom.Point(g.getInteriorPoints().getFirstCoordinate()) : g.getType() === 'Point' ? g : new ol.geom.Point(g.getLastCoordinate());
-const dgLayer = new ol.layer.Vector({ source: dgSource, zIndex: 7, style: f => [
+// each shape in its own color (tsColorNext, given when it is drawn, opened or shared), faintly filled
+const dgLayer = new ol.layer.Vector({ source: dgSource, zIndex: 7, style: f => { const c = f.get('color') || dgColor; return [
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.7)', width: 4.5 }),
-    image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: dgColor }), stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.8)', width: 2 }) }) }),
-  new ol.style.Style({ stroke: new ol.style.Stroke({ color: dgColor, width: 2.5 }), fill: new ol.style.Fill({ color: 'rgba(0, 229, 255, 0.12)' }) }),
+    image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: c }), stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.8)', width: 2 }) }) }),
+  new ol.style.Style({ stroke: new ol.style.Stroke({ color: c, width: 2.5 }), fill: new ol.style.Fill({ color: c + '1f' }) }),
   new ol.style.Style({ geometry: g => dgLabelAt(g.getGeometry()), text: new ol.style.Text({ text: f.get('name'), font: '600 13px system-ui, sans-serif',
     textAlign: 'left', offsetX: 9, offsetY: -10, fill: new ol.style.Fill({ color: '#fff' }), stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.85)', width: 3 }) }) }),
-] });
+]; } });
 map.addLayer(dgLayer);
 // button id: [shape name, Draw type, geometryFunction, freehand-capable]
 const dgTools = { dgPoint: ['point', 'Point'], dgLine: ['line', 'LineString', null, true], dgPoly: ['polygon', 'Polygon', null, true],
@@ -54,12 +55,14 @@ function dgList(toEnd = false) {
   const fs = dgFeatures(), ul = $('dgList'), top = ul.scrollTop;
   ul.replaceChildren(...fs.map(f => {
     const li = document.createElement('li'), name = document.createElement('input'), size = document.createElement('span'), del = document.createElement('button');
+    const sw = document.createElement('span');
+    sw.className = 'dgSwatch'; sw.style.background = f.get('color') || dgColor;
     name.type = 'text'; name.spellcheck = false; name.value = f.get('name'); name.title = `Name of this ${f.get('shape')} (saved in the GeoPackage)`;
     name.oninput = () => f.set('name', name.value);
     size.className = 'note'; size.textContent = dgSizeOf(f); f.set('sizeEl', size, true);
     del.type = 'button'; del.className = 'link'; del.textContent = '×'; del.title = `Delete this ${f.get('shape')}`;
     del.onclick = () => { dgSource.removeFeature(f); dgList(); };
-    li.append(name, size);
+    li.append(sw, name, size);
     if (dgBase(dgGeom(f.getGeometry()).getType()) === 'Polygon') {
       const plot = document.createElement('button');
       plot.type = 'button'; plot.className = 'link dgPlot'; plot.textContent = 'plot';
@@ -94,7 +97,7 @@ function dgPlot(f) {
 function dgAddSeries(f, refresh) {
   const g = dgGeom(f.getGeometry()), polys = g.getType() === 'MultiPolygon' ? g.getPolygons() : [g];
   const inside = polys.reduce((a, b) => b.getArea() > a.getArea() ? b : a).getInteriorPoint().getCoordinates().slice(0, 2);
-  addTsPoint(inside, f.get('name'), false, tsArea(g, dgSize(f.getGeometry())[1]));
+  addTsPoint(inside, f.get('name'), false, tsArea(g, dgSize(f.getGeometry())[1]), null, f.get('color'));
   tsPoints[tsPoints.length - 1].dgf = f;
   if (refresh) { selectSiteAt([inside]); refreshTs(); }
 }
@@ -103,8 +106,8 @@ function dgAddSeries(f, refresh) {
 // N lines, G polygon, H multi-part polygon, C circle) and its coordinates in whole metres, '_' between
 // rings or lines and '.' between the parts of a multi-part polygon (rings are not closed; a circle is
 // x,y,radius); dgn, their names (';' between them), each with '~' and its kind when that is not the
-// geometry's own (a rectangle, a freehand shape, an opened file's); and tsa, the shapes plotted over time
-// (shape index.position among the series). Outlines are simplified until dg fits in dgShareMax characters.
+// geometry's own (a rectangle, a freehand shape, an opened file's); dgc, their colors (one base-36 index into
+// tsColors each); and tsa, the shapes plotted over time (shape index.position among the series). Outlines are simplified until dg fits in dgShareMax characters.
 const dgShareMax = 6000;
 const dgKindOf = { Point: 'point', MultiPoint: 'multi-part point', LineString: 'line', MultiLineString: 'multi-part line', Polygon: 'polygon', MultiPolygon: 'multi-part polygon', Circle: 'circle' };
 const dgLetter = { Point: 'P', MultiPoint: 'M', LineString: 'L', MultiLineString: 'N', Polygon: 'G', MultiPolygon: 'H', Circle: 'C' };
@@ -147,16 +150,20 @@ function dgShareParams() {
   const clean = t => String(t).replace(/[;~]/g, ' ');
   const dgn = fs.map(f => clean(f.get('name')) + (f.get('shape') === dgKindOf[f.getGeometry().getType()] ? '' : '~' + clean(f.get('shape')))).join(';');
   const tsa = tsPoints.map((p, k) => p.area && fs.includes(p.dgf) ? `${fs.indexOf(p.dgf)}.${k}` : null).filter(Boolean).join(',');
-  return { dg, dgn, ...(tsa ? { tsa } : {}) };
+  const dgc = fs.map(f => Math.max(0, tsColors.indexOf(f.get('color'))).toString(36)).join('');
+  return { dg, dgn, dgc, ...(tsa ? { tsa } : {}) };
 }
 // the shapes of a share link, added to the list (and the numbering of new shapes carried on past them)
-function dgFromShare(dg, dgn) {
-  const names = (dgn || '').split(';'), out = [];
+function dgFromShare(dg, dgn, dgc) {
+  const names = (dgn || '').split(';'), out = [], counts = tsColorCounts();
   dg.split(';').forEach((s, k) => {
     const g = dgDecode(s);
     if (!g) return;
     const [name, kind] = (names[k] || '').split('~'), shape = kind || dgKindOf[g.getType()];
     const f = new ol.Feature({ geometry: g, n: ++dgCount, shape, name: name || `${shape} ${k + 1}` });
+    const c = tsColors[parseInt(dgc?.[k], 36)];
+    if (c) counts.set(c, counts.get(c) + 1);
+    f.set('color', c || tsColorNext(counts));
     const m = /^(Point|Line|Polygon|Rectangle|Circle) (\d+)$/.exec(f.get('name')), key = m && `${viewCode} ${m[1].toLowerCase()}`;
     if (m) dgNums[key] = Math.max(dgNums[key] || 0, +m[2]);
     out.push(f);
@@ -223,12 +230,13 @@ function dgStart(btn) {
   if (draw) { stopDraw(); if (was === btn) { $('dgNote').textContent = dgSource.getFeatures().length ? dgEditNote : ''; return; } refreshAnimInfo(); }
   if (tsMode) setTsMode(false);
   const [shape, type, geometryFunction, free] = dgTools[btn], freehand = free && $('dgFree').checked;
-  draw = new ol.interaction.Draw({ source: dgSource, type, geometryFunction: geometryFunction || undefined, freehand, style: outline(dgColor) }); drawKind = btn;
+  let sketch = outline(tsColorNext());  // drawn in the color it will get
+  draw = new ol.interaction.Draw({ source: dgSource, type, geometryFunction: geometryFunction || undefined, freehand, style: () => sketch }); drawKind = btn;
   draw.on('drawend', e => {
     const key = `${viewCode} ${shape}`, num = dgNums[key] = (dgNums[key] || 0) + 1;
-    e.feature.setProperties({ n: ++dgCount, shape: freehand ? `freehand ${shape}` : shape, name: `${shape[0].toUpperCase()}${shape.slice(1)} ${num}` });
+    e.feature.setProperties({ n: ++dgCount, shape: freehand ? `freehand ${shape}` : shape, name: `${shape[0].toUpperCase()}${shape.slice(1)} ${num}`, color: tsColorNext() });
     pfDrawnAt = performance.now();  // the click that ended it is not a map click
-    setTimeout(() => dgList(true));
+    setTimeout(() => { sketch = outline(tsColorNext()); dgList(true); });
   });
   map.addInteraction(draw);
   $(btn).textContent = 'Stop';
@@ -475,12 +483,12 @@ async function dgOpen(file) {
     }
     if (!read.length) throw new Error(`it has no points, lines or polygons that can be read${skipped ? ` (${skipped} curved or unreadable shapes)` : ''}`);
     // shapes in the other hemisphere go with the other polar map
-    const other = { 'EPSG:3413': 'EPSG:3031', 'EPSG:3031': 'EPSG:3413' }[viewCode], here = [], away = [];
+    const other = { 'EPSG:3413': 'EPSG:3031', 'EPSG:3031': 'EPSG:3413' }[viewCode], here = [], away = [], counts = tsColorCounts();
     for (const [geom, src, props] of read) {
       const to = other && (ol.proj.transform(geom.getFirstCoordinate(), src, 'EPSG:4326')[1] < 0) !== (viewCode === 'EPSG:3031') ? other : viewCode;
       geom.transform(src, to);
       if (geom.getFlatCoordinates().some(v => !isFinite(v))) { skipped++; continue; }
-      (to === viewCode ? here : away).push(new ol.Feature({ geometry: geom, n: ++dgCount, ...props }));
+      (to === viewCode ? here : away).push(new ol.Feature({ geometry: geom, n: ++dgCount, ...props, color: tsColorNext(counts) }));
     }
     dgSource.addFeatures(here);
     if (away.length) dgStore[other] = [...(dgStore[other] || []), ...away];

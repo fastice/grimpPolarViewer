@@ -202,6 +202,10 @@ body.embed #panelToggle { display: none; }
 .thumb span { position: absolute; left: 36px; top: 50%; transform: translateY(-50%); white-space: nowrap; pointer-events: none;
               font: 600 11px var(--font-mono); font-variant-numeric: tabular-nums; background: var(--tb-label-bg); color: var(--tb-text);
               border-radius: 3px; padding: 2px 6px; }
+/* The displayed image's date beside its tick (on a handle's label instead when they are the same date): dark on white, like the tick. */
+#tcur, .thumb span.cur { background: var(--tb-text); color: #111; }
+#tcur { position: absolute; left: 36px; transform: translateY(-50%); white-space: nowrap; pointer-events: none;
+        font: 600 11px var(--font-mono); font-variant-numeric: tabular-nums; border-radius: 3px; padding: 2px 6px; }
 #treset { pointer-events: auto; font-size: 12px; padding: 3px 10px; background: var(--tb-label-bg); color: var(--tb-text); border-color: transparent; }
 /* Phones: map on top, controls in a scrolling strip below it that Hide controls removes. */
 @media (max-width: 760px) {
@@ -216,6 +220,7 @@ body.embed #panelToggle { display: none; }
 @media (pointer: coarse) {
   .tick { height: 20px; margin-top: -10px; }
   .thumb { left: -3.5px; width: 22px; height: 22px; margin-top: -11px; }
+  #tcur { left: 32.5px; }
   /* plot move grip, resize corner and close: finger-sized */
   .tsdrag { left: 2px; top: 0; padding: 8px 10px; font-size: 18px; }
   .tssize { width: 34px; height: 34px; }
@@ -261,6 +266,7 @@ body.embed #panelToggle { display: none; }
 .row.wrap { flex-wrap: wrap; }
 #dgList { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 3px; max-height: 180px; overflow-y: auto; }
 #dgList li { display: flex; gap: 6px; align-items: center; }
+#dgList .dgSwatch { flex: none; width: 10px; height: 10px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
 #dgList input { flex: 1; min-width: 0; font-size: 12px; }
 #dgList .note { white-space: nowrap; }
 #dgList button.link { font-size: 15px; text-decoration: none; }

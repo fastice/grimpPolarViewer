@@ -452,12 +452,12 @@ function snapshotTsPoints(name) {
     const layers = (p.layers || []).filter(l => !(tsPlotInfo && l.name === name && l.key === tsPlotInfo.key));
     if (tsPlotInfo && p.values.some(x => Number.isFinite(x.v))) layers.push({ name, key: tsPlotInfo.key, unit: tsPlotInfo.unit,
       values: p.values.map(x => ({ t: (+x.it.start + +x.it.end) / 2, start: x.it.start, end: x.it.end, id: x.it.id, v: x.v, e: x.e })) });
-    return { n: p.n, tag: p.tag, dgf: p.dgf, coord: p.coord, label: p.label, its: p.its, itsKey: p.itsKey, layers, off: p.off, area: p.area };
+    return { n: p.n, tag: p.tag, color: p.color, dgf: p.dgf, coord: p.coord, label: p.label, its: p.its, itsKey: p.itsKey, layers, off: p.off, area: p.area };
   });
 }
 function restoreTsPoints(carry) {
   for (const q of carry) {
-    tsNext = q.n; addTsPoint(q.coord, q.label, false, q.area, q.tag);
+    tsNext = q.n; addTsPoint(q.coord, q.label, false, q.area, q.tag, q.color);
     Object.assign(tsPoints[tsPoints.length - 1], { dgf: q.dgf, layers: q.layers, its: q.its, itsKey: q.itsKey, off: q.off });
     tsPoints[tsPoints.length - 1].feature.set('off', !!q.off);
   }
@@ -487,8 +487,10 @@ function tsMarker(ctx, shape, x, y, r, fill) {
 // area: a shape from tsArea (its series is the mean inside; coord is a point inside it)
 // tag: the series' name on the map, legend, trends and CSV: points 1, 2, ... and shapes A1, A2, ...
 // counted apart, so a Digitize shape is never mistaken for a clicked point (n stays the internal id).
-function addTsPoint(coord, label = '', refresh = true, area = null, tag = null) {
-  const n = tsNext++, color = tsColors[(n - 1) % tsColors.length], pre = area ? 'A' : '';
+// color: its shape's, for a shape; otherwise the next free one (tsColorNext).
+function addTsPoint(coord, label = '', refresh = true, area = null, tag = null, color = null) {
+  const n = tsNext++, pre = area ? 'A' : '';
+  color ??= tsColorNext();
   tag ??= pre + (Math.max(0, ...tsPoints.filter(p => !p.area === !area).map(p => +p.tag.slice(pre.length))) + 1);
   const f = new ol.Feature({ geometry: area ? area.geom : new ol.geom.Point(coord) });
   f.setProperties({ n, color, tag });

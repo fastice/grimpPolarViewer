@@ -126,7 +126,7 @@ async function loadCatalog(href, push = true, file = null) {
   if (siteMode && items.length && !want) setStatus($('status').textContent + siteHint);
   if (carry) restoreTsPoints(carry);
   // shared points and plotted shapes, back in their order (so they keep their colors)
-  const shapes = sv?.dg ? dgFromShare(sv.dg, sv.dgn) : [];
+  const shapes = sv?.dg ? dgFromShare(sv.dg, sv.dgn, sv.dgc) : [];
   const areas = (sv?.tsa || []).filter(([k]) => shapes[k]).sort((a, b) => a[1] - b[1]), pts = [...(sv?.pts || [])];
   if (pts.length || areas.length) {
     for (let k = 0; pts.length || areas.length; k++) {
@@ -188,19 +188,35 @@ function drawTimebar() {
   $('th0').querySelector('span').hidden = i0 === i1;
   $('th0').setAttribute('aria-valuetext', fmtDate(new Date(dates[i0])));
   $('th1').setAttribute('aria-valuetext', fmtDate(new Date(dates[i1])));
+  const cur = animDate ?? (selected ? +selected.start : null), kc = dates.indexOf(cur);
   [...$('tticks').children].forEach((d, k) => {
     d.classList.toggle('on', k >= i0 && k <= i1);
-    d.classList.toggle('cur', (animDate ?? (selected ? +selected.start : null)) === dates[k]);
+    d.classList.toggle('cur', k === kc);
   });
+  // The displayed image's date beside its tick, moved clear of a handle's label, or shown on that label
+  // when the handle is at the same date.
+  $('th0').querySelector('span').classList.toggle('cur', kc === i0 && i0 !== i1);
+  $('th1').querySelector('span').classList.toggle('cur', kc === i1);
+  const lab = $('tcur');
+  lab.hidden = kc < 0 || kc === i0 || kc === i1;
+  if (!lab.hidden) {
+    lab.textContent = fmtDate(new Date(cur));
+    const px = $('ttrack').clientHeight / 100, h = lab.offsetHeight + 2, pc = datePos(cur);
+    let dy = 0;
+    if (Math.abs(pc - p1) * px < h) dy = (p1 - pc) * px + h;  // just under the newest date's label
+    else if (Math.abs(pc - p0) * px < h) dy = (p0 - pc) * px - h;  // just above the oldest's
+    lab.style.top = `calc(${pc}% + ${dy}px)`;
+  }
   fitTimebar();
 }
 
 // Fit the bar, and the faint box behind it, to its date labels in whatever font they come out in.
 function fitTimebar() {
-  const w = Math.max(...['th0', 'th1'].map(id => { const s = $(id).querySelector('span'); return s.offsetLeft + s.offsetWidth; }));
+  const w = Math.max($('tcur').offsetLeft + $('tcur').offsetWidth, ...['th0', 'th1'].map(id => { const s = $(id).querySelector('span'); return s.offsetLeft + s.offsetWidth; }));
   if (w > 0) $('timebar').style.width = `${w + 2}px`;  // + the thumb border, for the box's 8 px margin both sides
 }
 document.fonts?.ready.then(fitTimebar);
+window.addEventListener('resize', () => { if (dates.length) drawTimebar(); });  // the label's clearance is in pixels
 
 function nearestDate(clientY) {
   const r = $('ttrack').getBoundingClientRect();

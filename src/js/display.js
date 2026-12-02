@@ -9,7 +9,7 @@ let startView = ['item', 'x', 't0', 'pts', 'dg', 'area', 'anim', 'pf', 'flow', '
   center: numList(`${startParams.get('x')},${startParams.get('y')}`), zoom: +startParams.get('z') || null,
   t0: startParams.get('t0'), t1: startParams.get('t1'),
   pts: (startParams.get('pts') || '').split(';').map(c => numList(c)).filter(Boolean),
-  dg: startParams.get('dg'), dgn: startParams.get('dgn'),  // Digitize shapes and names (dgShareParams)
+  dg: startParams.get('dg'), dgn: startParams.get('dgn'), dgc: startParams.get('dgc'),  // Digitize shapes, names and colors (dgShareParams)
   tsa: (startParams.get('tsa') || '').split(',').map(c => c.split('.').map(Number)).filter(c => c.length === 2 && c.every(Number.isInteger)),  // plotted shapes
   area: numList(startParams.get('area') || '', 4), anim: startParams.get('anim') === '1',
   pf: (startParams.get('pf') || '').split(';').map(c => numList(c)).filter(Boolean),  // drawn profile line A;B

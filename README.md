@@ -134,7 +134,8 @@ Anyone can open their own data by pasting a catalog link into **Catalog URL** (s
 The bar down the left edge of the map is a timeline, newest at the top, with a tick for each date.
 
 - **Drag the two handles** to choose the range of dates you are interested in.
-- **Click a tick** to show the product from that date.
+- **Click a tick** to show the product from that date. The date shown is labeled in white beside its
+  tick (or on a handle's label, when the handle is at that date).
 - **Reset** brings back every date.
 
 <br clear="right">
@@ -228,7 +229,7 @@ more files per date.
 
 To follow an area instead of a point, draw a polygon, rectangle or circle in **Digitize** (or open one
 from a GeoPackage) and click **plot** beside it in the list: it joins the plot as series A1, A2, ...
-(numbered apart from the clicked points 1, 2, ...), outlined on the map in its color, whose value on each
+(numbered apart from the clicked points 1, 2, ...), in its shape's color, whose value on each
 date is the mean over the pixels inside it (read at the finest overview that keeps the shape under 100,000
 pixels). Dates whose valid pixels cover less than half the shape are left off the plot, since their mean
 would be biased to the part covered; pixels with no data (open water beyond a calving front, gaps in a
@@ -463,7 +464,8 @@ Switch to **Southern** for Antarctic products, drawn with the South Pole at the 
   **Circle**s; tick **Freehand** to draw lines and polygons by dragging (or hold Shift while
   drawing). A tool stays on, so you can draw several shapes, until you click **Stop**. Each shape is
   listed with a name you can change (by default its type and number: Point 1, Point 2, Line 1, ...),
-  its true length, or its area and perimeter, and a × to delete it; a long list scrolls to the
+  in a color of its own (shown beside the name; shapes and time-series points take different colors
+  until there are more than eight, and a plotted shape's series is drawn in its color), its true length, or its area and perimeter, and a × to delete it; a long list scrolls to the
   newest shape. Once no tool is on, edit shapes as in Measure (drag a point to move it, drag a side
   to add one, double-click or Alt-click a point to delete it), drag a circle's edge to resize it,
   and move a whole shape by dragging inside it or Ctrl-dragging (⌘-dragging on a Mac) any shape,

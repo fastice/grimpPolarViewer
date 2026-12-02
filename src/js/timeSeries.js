@@ -3,6 +3,19 @@
 // date. Velocity gets error bars from the ex/ey assets. Points, plot and values can be saved.
 // A Digitize polygon can be added too (tsArea): its series is the mean over the pixels inside it.
 const tsColors = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#9a6324'];
+// Points and Digitize shapes share these colors: each new one takes the color least used by the points
+// and shapes on the map (the first on a tie), so they differ until there are more than eight; a plotted
+// shape's series keeps its shape's color. tsColorNext(c) counts its pick in c, for coloring several at once.
+function tsColorCounts() {
+  const c = new Map(tsColors.map(x => [x, 0]));
+  for (const u of [...tsPoints.filter(p => !p.dgf).map(p => p.color), ...dgSource.getFeatures().map(f => f.get('color'))]) if (c.has(u)) c.set(u, c.get(u) + 1);
+  return c;
+}
+function tsColorNext(c = tsColorCounts()) {
+  const x = tsColors.reduce((a, b) => c.get(b) < c.get(a) ? b : a);
+  c.set(x, c.get(x) + 1);
+  return x;
+}
 const tsSource = new ol.source.Vector();
 map.addLayer(new ol.layer.Vector({ source: tsSource, zIndex: 6, style: f => f.getGeometry().getType() !== 'Point' ? tsAreaStyle(f) : new ol.style.Style({
   image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: f.get('color') + (f.get('off') ? '59' : '') }),  // faded while hidden

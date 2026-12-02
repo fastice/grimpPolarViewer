@@ -2,7 +2,8 @@
 // clicked point, a plotted rectangle, a second point, a polygon and a circle reopen with the same shapes,
 // names and kinds and the series in the same order (1, A1, 2) with the same values; the shapes' coverage
 // threshold is set in the section, changes which dates are plotted and is shared; unticking Share links
-// include the Digitize shapes leaves them out; a big outline is simplified to fit and a multi-part polygon
+// include the Digitize shapes leaves them out; every shape has a color of its own, apart from the points', which a
+// plotted shape's series and a reopened link keep; a big outline is simplified to fit and a multi-part polygon
 // with a hole goes through the encoding.
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, text, sleep, finish } from './lib.mjs';
 
@@ -10,8 +11,8 @@ const { browser, page: p } = await openViewer(catalogs.glAnnual);
 await zoomTo(p, await toMap(p, -49.4, 69.15), 60e3);
 const clickAt = async (pg, ll) => { const q = await toPixel(pg, await toMap(pg, ...ll)); await pg.mouse.click(q[0], q[1]); await sleep(300); };
 const done = pg => pg.waitForFunction(() => document.getElementById('tsProg').hidden && /dates in/.test(document.getElementById('tsNote').textContent), { timeout: 180000 });
-const series = pg => pg.evaluate(() => window.grimpViewer.ts().tsPoints.map(q => ({ tag: q.tag, label: q.label, v: q.values.map(x => x.v) })));
-const shapes = pg => pg.evaluate(() => window.grimpViewer.dg().map(f => ({ name: f.name, shape: f.shape, type: f.type, coords: f.coords, circle: f.circle })));
+const series = pg => pg.evaluate(() => window.grimpViewer.ts().tsPoints.map(q => ({ tag: q.tag, label: q.label, color: q.color, v: q.values.map(x => x.v) })));
+const shapes = pg => pg.evaluate(() => window.grimpViewer.dg().map(f => ({ name: f.name, color: f.color, shape: f.shape, type: f.type, coords: f.coords, circle: f.circle })));
 const plotted = s => s.v.filter(Number.isFinite).length;
 
 await p.evaluate(() => { document.getElementById('tsSec').open = true; });
@@ -38,12 +39,18 @@ check('the note gives the threshold', /less than 0% of a shape/.test(await text(
 await setMin(90);
 const want = await series(p), wantShapes = await shapes(p);
 check('series 1, A1, 2', want.map(s => s.tag).join() === '1,A1,2', want.map(s => s.tag));
+const pc = [want[0].color, want[2].color, ...wantShapes.map(f => f.color)];
+check('2 points and 3 shapes in 5 different colors', new Set(pc).size === 5 && pc.every(Boolean), pc);
+check("the plotted rectangle's series in its color", want[1].color === wantShapes[0].color, [want[1].color, wantShapes[0].color]);
+const sw = await p.$$eval('#dgList .dgSwatch', e => e.map(x => getComputedStyle(x).backgroundColor));
+const rgb = h => `rgb(${[1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)).join(', ')})`;
+check('list swatches in the shape colors', sw.join() === wantShapes.map(f => rgb(f.color)).join(), sw);
 
 await p.click('#share'); await sleep(300);
 const link = await p.evaluate(() => location.href), q = new URL(link).searchParams;
 check('link carries the shapes, their names and kinds, the plotted shape and the threshold',
-  q.get('dg').split(';').length === 3 && q.get('dgn') === 'Rectangle 1~rectangle;Polygon 1;Circle 1' && q.get('tsa') === '0.1' && q.get('amin') === '90' && q.get('pts').split(';').length === 2,
-  [...q.entries()].filter(([k]) => /^(dg|dgn|tsa|amin|pts)$/.test(k)));
+  q.get('dg').split(';').length === 3 && q.get('dgc').length === 3 && q.get('dgn') === 'Rectangle 1~rectangle;Polygon 1;Circle 1' && q.get('tsa') === '0.1' && q.get('amin') === '90' && q.get('pts').split(';').length === 2,
+  [...q.entries()].filter(([k]) => /^(dg|dgn|dgc|tsa|amin|pts)$/.test(k)));
 
 const r = await browser.newPage();
 r.on('pageerror', e => check('no page errors', false, e.message));
@@ -54,6 +61,8 @@ const got = await series(r), gotShapes = await shapes(r);
 check('reopened: same series in the same order, the shape named', got.map(s => s.tag + ':' + s.label).join() === '1:,A1:Rectangle 1,2:', got.map(s => s.tag + ':' + s.label));
 check('reopened: the same values (90% threshold)', got.every((s, k) => s.v.length === want[k].v.length && s.v.every((v, j) => Number.isNaN(v) ? Number.isNaN(want[k].v[j]) : Math.abs(v - want[k].v[j]) <= 1e-3 * Math.abs(v))),
   got.map(s => s.v));
+check('reopened: the same colors, shapes and series', gotShapes.map(f => f.color).join() === wantShapes.map(f => f.color).join() && got.map(s => s.color).join() === want.map(s => s.color).join(),
+  [gotShapes.map(f => f.color), got.map(s => s.color)]);
 check('reopened: threshold box at 90', await r.$eval('#tsAreaMin', e => e.value) === '90');
 const flat = a => a == null ? [] : Array.isArray(a) ? a.flatMap(flat) : [a];
 const near = (a, b) => { const x = flat(a), y = flat(b); return x.length === y.length && x.every((v, k) => Math.abs(v - y[k]) <= 1.5); };  // circles: center and radius rounded
@@ -68,7 +77,7 @@ check('a new polygon numbers on from the shared ones', (await shapes(r)).at(-1).
 // opting out: no shapes and no plotted shape in the link, the points still there
 await r.click('#shareDg'); await r.click('#share'); await sleep(300);
 const q2 = new URL(await r.evaluate(() => location.href)).searchParams;
-check('unticked: no shapes in the link, points kept', !q2.has('dg') && !q2.has('dgn') && !q2.has('tsa') && q2.get('pts').split(';').length === 2, [...q2.keys()]);
+check('unticked: no shapes in the link, points kept', !q2.has('dg') && !q2.has('dgn') && !q2.has('dgc') && !q2.has('tsa') && q2.get('pts').split(';').length === 2, [...q2.keys()]);
 await r.close();
 
 // the encoding: a multi-part polygon with a hole round-trips; a 20,000-point outline is simplified to fit
