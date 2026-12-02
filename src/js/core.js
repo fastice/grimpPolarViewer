@@ -105,20 +105,24 @@ function rasterStyle(stops, lo, hi, log = false) {
   // Normalize to 0-1 between lo and hi, then look up the color map; band 2 is the nodata mask. On a log scale
   // the colors at 0-1 positions k / 32 are placed at the values lo (hi / lo)^(k / 32) (styleVars), one ramp
   // straight on the value (the shaders have no log).
+  // Zoomed in, the GPU interpolates between pixels, and the sources hold 0 at nodata (mask 0, valid 255):
+  // dividing by the interpolated mask leaves the mean of the valid neighbours only (no fall towards 0 at a
+  // calving front or a data edge), and the edge is cut where the mask is half, at the edge of the last pixel.
+  const v = ['/', ['*', ['band', 1], 255], ['band', 2]];
   let ramp;
   if (log) {
     const rgb = stops.map(hexRgba), n = stops.length - 1;
-    ramp = ['interpolate', ['linear'], ['band', 1]];
+    ramp = ['interpolate', ['linear'], v];
     for (let k = 0; k <= 32; k++) {
       const t = k / 32 * n, i = Math.min(n - 1, Math.floor(t)), f = t - i;
       ramp.push(['var', `k${k}`], rgb[i].map((c, j) => j === 3 ? 1 : c + (rgb[i + 1][j] - c) * f));
     }
   } else {
-    const t = ['clamp', ['/', ['-', ['band', 1], ['var', 'lo']], ['-', ['var', 'hi'], ['var', 'lo']]], 0, 1];
+    const t = ['clamp', ['/', ['-', v, ['var', 'lo']], ['-', ['var', 'hi'], ['var', 'lo']]], 0, 1];
     ramp = ['interpolate', ['linear'], t];
     stops.forEach((c, i) => ramp.push(i / (stops.length - 1), hexRgba(c)));
   }
-  return { variables: styleVars(lo, hi, log), color: ['case', ['==', ['band', 2], 0], [0, 0, 0, 0], ramp] };
+  return { variables: styleVars(lo, hi, log), color: ['case', ['<', ['band', 2], 127.5], [0, 0, 0, 0], ramp] };
 }
 let rawLo = 0, rawHi = 1, rgbMode = false, classMode = false, logScale = false;  // classMode: one band of classes
 const rasterLayer = new ol.layer.WebGLTile({ zIndex: 2, style: rasterStyle(cmaps.gray, 0, 1) });

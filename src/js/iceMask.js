@@ -50,8 +50,8 @@ async function maskedSource(it, a, nodata) {
     const [[v], keep] = await Promise.all([img.readRasters({ window: [c0, q0, c0 + w, q0 + h], samples: [0] }),
       maskKeep(it, [org[0] + c0 * r, org[1] - (q0 + ts) * r, org[0] + (c0 + ts) * r, org[1] - q0 * r], r, ts, ts)]);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const val = v[j * w + i], o = 2 * (j * ts + i);
-      out[o] = val; out[o + 1] = Number.isFinite(val) && val !== nodata && keep[j * ts + i] ? 1 : 0;
+      const val = v[j * w + i], o = 2 * (j * ts + i), ok = Number.isFinite(val) && val !== nodata && keep[j * ts + i];
+      out[o] = ok ? val : 0; out[o + 1] = ok ? 255 : 0;  // as ol.source.GeoTIFF: 0 at nodata, mask 255 (rasterStyle)
     }
     return out;
   } });
