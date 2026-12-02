@@ -477,6 +477,9 @@ Switch to **Southern** for Antarctic products, drawn with the South Pole at the 
 - **Maintenance:** the data are stored on UW's Kopah storage, which is offline for maintenance on
   the second Tuesday of each month, 9 a.m.-5 p.m. Pacific (24 hours in January, April, July and
   October). The viewer will not load during those windows.
+- **Usage counts:** the viewer counts its use with Google Analytics (no ads): which collections, sections
+  and buttons are used and which file types are saved, never where you look or what you draw. Visitors in
+  Europe are asked first; anyone can turn cookies off with the link under the maintenance note.
 - **Hide controls** (top left of the map) gives the map the whole window.
 - **Measure** (in the panel): **Distance** draws a line (click points, double-click to finish) and
   **Area** a polygon (click the corners, then the first one again or double-click). Each is labeled on
@@ -496,8 +499,10 @@ Switch to **Southern** for Antarctic products, drawn with the South Pole at the 
   lines included. **Save GeoPackage** writes a `.gpkg` in the map's projection (EPSG:3413 or
   EPSG:3031, in meters), or in longitude and latitude (EPSG:4326) if **Save in** is set to that,
   with layers `points`, `lines` and `polygons` (circles saved as 64-sided polygons), each with its
-  name, shape and true length or area on the WGS84 ellipsoid (points also get lat and lon); it opens
-  in QGIS, ArcGIS or GDAL. Type a **File name** to save under (`.gpkg` is added), or leave it empty
+  name, shape and true length or area on the WGS84 ellipsoid (points also get lat and lon), and what it
+  was drawn on: `drawn_utc` (when), and the product on the map then (`source_collection`,
+  `source_item`, `source_asset`, `source_start`, `source_end`, and `source_date`, its time-bar label
+  such as 2026-JJA); it opens in QGIS, ArcGIS or GDAL. Type a **File name** to save under (`.gpkg` is added), or leave it empty
   for `grimpShapes_EPSG<code>_<date>.gpkg`.
   **Open GeoPackage** reads a `.gpkg` from QGIS, ArcGIS or this viewer (up to 50 MB, 5,000 shapes
   and 250,000 points; larger files are refused with a message, so simplify or clip them first). Its

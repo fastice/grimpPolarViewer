@@ -122,6 +122,10 @@ button:disabled { opacity: .45; cursor: default; }
   cursor: grab; touch-action: none; }
 .allbox { display: flex; align-items: center; gap: 4px; font-weight: 700; }
 .maint { margin: 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.gaBanner { position: fixed; left: 12px; bottom: 12px; z-index: 1000; max-width: 360px; display: flex; flex-wrap: wrap; gap: 8px;
+            align-items: center; padding: 10px 12px; font-size: 12px; line-height: 1.4; color: var(--fg); background: var(--panel);
+            border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.gaBanner span { flex: 1 0 100%; }
 .cite { font-size: 12px; line-height: 1.4; user-select: text; }
 .cite p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .maint.now { font-size: 12px; font-weight: 700; color: var(--fg); background: var(--accent-soft);

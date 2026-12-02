@@ -69,6 +69,7 @@ async function loadCatalog(href, push = true, file = null) {
   } catch (e) {
     setStatus(`Could not load catalog: ${e.message}` + (file ? '.' : '. If Kopah is in its maintenance window (below), try again later.'), true); return;
   }
+  gaTrack('open_collection', { collection: p >= 0 ? presets[p][0] : file ? 'local folder' : 'other URL' });
   const codes = [...new Set(items.map(i => i.epsg).filter(Boolean))];
   const code = codes.length ? `EPSG:${codes[0]}` : 'EPSG:3857';
   setView(ol.proj.get(code) ? code : 'EPSG:3857');

@@ -16,10 +16,11 @@ This is the reference and maintainer guide. The illustrated tour for users is th
 |---|---|
 | `src/index.html` | The page: HTML, with `<!-- @include ... -->` lines where the CSS and JavaScript go. |
 | `src/viewer.css` | The styles. |
-| `src/js/*.js` | The script, in pieces by feature (`core`, `catalog`, `display`, `download`, `animation`, `staticAnomaly`, `timeSeries`, `timeSeriesPlot`, `compare`, `profile`, `profilePlot`, `names`, `search`, `fronts`, `boundaries`, `outlines`, `arrows`, `contours`, `frontPositions`, `ui`). |
+| `src/js/*.js` | The script, in pieces by feature (`core`, `analytics`, `catalog`, `display`, `download`, `animation`, `staticAnomaly`, `timeSeries`, `timeSeriesPlot`, `compare`, `profile`, `profilePlot`, `names`, `search`, `fronts`, `boundaries`, `outlines`, `arrows`, `contours`, `frontPositions`, `ui`). |
 | `src/data/` | Files the page reads at run time, deployed to `viewer/data/`: `greenlandGlacierNames.json`, `greenlandTermini.json`, `antarcticPlaceNames.json`, `antarcticBoundaries.json`, `antarcticIceFront.json`, `aseGroundingLines.json`, `greenlandBasins.json`. |
 | `tools/buildViewer.sh` | Assembles `src/` into one `dist/index.html` (untracked). |
-| `tools/deployViewer.sh` | Builds, stamps and uploads `index.html` to Kopah with s3cmd. |
+| `src/analytics.html` | The Google Analytics tag, added to the page by `deployViewer.sh` only. |
+| `tools/deployViewer.sh` | Builds, stamps, adds the analytics tag and uploads `index.html` to Kopah with s3cmd. |
 | `tests/` | Headless browser tests (`tests/run.sh`). |
 | `tools/makeBksParquet.py` | Catalog builder for the uncalibrated S1 backscatter mosaics (Greenland, Amundsen Sea; newest version per window). |
 | `tools/makeSingleCogParquet.py` | One-item catalog for a single COG (e.g. a display mosaic). |
@@ -531,6 +532,16 @@ on every host.
 - **Deploy** the viewer with `tools/deployViewer.sh`. It uploads as `text/html` with
   `Cache-Control: no-cache` and replaces `build dev` under the title with the UTC time and git
   commit, so the live version is visible on the page.
+- **Usage counts** (Google Analytics 4, property `G-TK07Z0SYFL`): `deployViewer.sh` puts
+  `src/analytics.html` where `<!-- analytics -->` is in the head, so local builds and tests send nothing.
+  Ad storage is always denied and Google signals are off. Analytics cookies start off in the EEA, the UK and
+  Switzerland (applied by Google from the IP) until the visitor allows them; the viewer shows that banner to
+  browsers in a European time zone, and the link under the maintenance note changes the choice for anyone
+  (`localStorage` `grimpAnalytics`). The page address sent keeps only `href`, not the share-link query.
+  Events (`src/js/analytics.js`): `open_collection` (preset name, else `other URL` or `local folder`),
+  `open_section` and `use_control` (a `details` or button id, once per visit), `save_file` (`file_type`).
+  To report by these, register `collection`, `section`, `control` and `file_type` as event-scoped custom
+  dimensions (GA Admin, Custom definitions). Known bots and spiders are excluded by GA.
 - **Maintenance:** Kopah is offline the second Tuesday of each month, 9 a.m.-5 p.m. Pacific, and for
   24 hours (to 9 a.m. the next day) in January, April, July and October. The viewer shows these
   hours and warns during a window, but because the page itself is on Kopah, it cannot load at all
@@ -639,6 +650,7 @@ on a Mac (default `/usr/bin/google-chrome`); `mapOverlays.test.mjs` also needs `
 | `profileLine.test.mjs` | Drawn profile: curves, a second date, dragging A re-reads both curves along the moved line, legend hide/show/remove, x/y ranges and Auto, ITS_LIVE annual mode |
 | `profileLines.test.mjs` | Several profile lines: two drawn and a flow line, each in its color and panel, every date read along every line, at 3 lines Draw line/Flow line/Trace off with a note and the heading `(2 dates on 3 lines)`, a panel click makes its line active, shared or separate y ranges, a share link restores the lines in order (`pfo`), removing one keeps the others, Clear lines. |
 | `plotStyle.test.mjs` | Plot style: default PNG at twice the screen size (192 dpi pHYs); 89 x 60 mm at 300 dpi gives 1050 x 709 px with 300 dpi recorded; white and transparent backgrounds; typed title/labels, Helvetica and no legend in a parseable SVG sized in mm; settings kept for the next visit; Reset. |
+| `analytics.test.mjs` | Usage counts with the deploy-time tag inserted and Google blocked: page address without the share query; ads denied, analytics denied by default for EEA/UK/CH; a European time zone gets the banner, No cookies is stored, sent and kept for the next visit, and the note's link allows cookies again; no banner elsewhere; events for the collection, a section, a button (once) and a saved PNG; the plain build has no tag. |
 | `flowLine.test.mjs` | Flow line: trace, panel layout, nudge and re-trace, accept, trim; Pine Island on the Amundsen Sea annual |
 | `boundaries.test.mjs` | Antarctic Coastlines (grounding line + 191-ring 2026 mask front, no GIBS, shelf names zoomed in, legend toggles each line); Basins (19 IMBIE with labels); Dated grounding lines (466, 1992-2025, readout at Pine Island, year handle); each box hides only its own layer; Greenland: GIBS coastline, 251 unlabeled Mouginot basins, dated lines disabled |
 | `compare.test.mjs` | Two-date difference (equals displayed minus chosen date) and swipe: hidden under the anomaly, drag, keys, labels |
@@ -655,7 +667,7 @@ on a Mac (default `/usr/bin/google-chrome`); `mapOverlays.test.mjs` also needs `
 | `grimpLayers.test.mjs` | GrIMP DEM elevation contours over the annual velocity (`every 100`: multiples of 100; typed levels), the DEM collection's readout at Summit (~3250 m), the mask legend (ice, land, water), the readout naming each class, and DEM elevation along a profile line opened from a link (right axis) |
 | `shareLink.test.mjs` | A shared link reopens the ticked layers, the fronts year range, typed contour levels, a trimmed flow line (accepted) with 5-year marks, and a drawn line |
 | `seasonal.test.mjs` | Monthly series at a Jakobshavn point folded onto the months of the year; monthly means; a click on a value shows that product; time-bar option disabled and restored |
-| `digitize.test.mjs` | Digitize: every tool, freehand, rename/delete, vertex drag, circle resize, moving shapes, GeoPackage read back by GDAL (layers, EPSG, names, true areas vs GDAL geodesic within 0.01%, validator), EPSG:4326 choice, hemisphere stash, list scrolling. |
+| `digitize.test.mjs` | Digitize: every tool, freehand, rename/delete, vertex drag, circle resize, moving shapes, GeoPackage read back by GDAL (layers, EPSG, names, the product each shape was drawn on and when, as text fields, true areas vs GDAL geodesic within 0.01%, validator), EPSG:4326 choice, hemisphere stash, list scrolling. |
 | `shareShapes.test.mjs` | Share links with Digitize shapes: a point, a plotted rectangle, a point, a polygon and a circle reopen with the same shapes (to the metre), names, kinds, series order (1, A1, 2) and values; the coverage threshold (100% drops dates, 0% keeps all) is shared; new shapes number on; the opt-out box leaves shapes out; a multi-part polygon with a hole round-trips; a 20,000-point outline is simplified to fit (area within 1%). |
 | `timebarDate.test.mjs` | Time bar date label (Greenland monthly, 142 dates): the shown date on the handle's label at either end, beside its tick in the middle, clear of the handle labels next to the ends, and at its tick after a resize; the ▲/▼ arrows and arrow keys step a date and stop at the ends; the hover label gives the date of the tick under the pointer; labels by period (`periodLabel`): month, quarter by its mid year, year, several years, else the mid date. |
 | `areaSeries.test.mjs` | Shapes as series (A1, A2): a Digitize rectangle and an opened multi-part polygon with a hole, plotted from their list rows; means and pixel counts equal GDAL's rasterization of the same shapes on the same overview grid; error bars; CSV shape columns; outline in the series color. |

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GrIMP Polar Map</title>
+<!-- analytics -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -41,6 +42,7 @@
     <p class="maint">Data are served from UW Kopah storage, which is offline for scheduled maintenance on the
       second Tuesday of each month, 9 a.m.&ndash;5 p.m. Pacific. In January, April, July and October the window
       runs 24 hours, to 9 a.m. the next day.</p>
+    <p id="gaNote" class="maint" hidden><span id="gaState"></span> <button id="gaToggle" type="button" class="link"></button></p>
   </header>
   <section class="block">
     <div class="row"><label class="lab" for="asset" style="margin:0;flex:none">Asset</label><select id="asset"></select></div>
@@ -424,6 +426,11 @@
   </div>
 </div>
 
+<div id="gaBanner" class="gaBanner" role="dialog" aria-label="Cookies" hidden>
+  <span>This viewer counts its use with Google Analytics (no ads). Allow analytics cookies?</span>
+  <button id="gaYes" type="button">Allow</button><button id="gaNo" type="button">No cookies</button>
+</div>
+
 <dialog id="qrDlg" aria-label="QR code of the shared link">
   <canvas id="qrCanvas" width="10" height="10"></canvas>
   <div id="qrNote" class="note"></div>
@@ -434,6 +441,7 @@
 <script src="https://cdn.jsdelivr.net/npm/ol@10.11.0/dist/ol.js"></script>
 <script type="module">
 <!-- @include js/core.js -->
+<!-- @include js/analytics.js -->
 <!-- @include js/catalog.js -->
 <!-- @include js/display.js -->
 <!-- @include js/compare.js -->

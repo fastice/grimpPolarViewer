@@ -96,6 +96,11 @@ check('feature counts', pts.length === 1 && lines.length === 1 && polys.length =
 check('names and shapes saved', lines[0].properties.name === 'Jakobshavn trunk' && polys.map(f => f.properties.shape).join() === 'polygon,rectangle,circle,freehand polygon',
   polys.map(f => f.properties));
 const pc = pts[0].properties;
+const shownId = await p.evaluate(() => window.grimpViewer.ts().selectedId);
+check('each drawn shape records the product it was drawn on and when', [...pts, ...lines, ...polys].every(f => { const q = f.properties;
+  return q.source_item === shownId && q.source_asset && /^\d{4}-\d\d-\d\d$/.test(q.source_start) && q.source_date && q.source_collection && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(q.drawn_utc); }),
+  { shownId, poly: polys[0].properties });
+check('as text fields', ['source_item', 'source_date', 'drawn_utc'].every(k => lyr.polygons.fields.find(x => x.name === k)?.type === 'String'), lyr.polygons.fields);
 check('point lat/lon match its coordinates', Math.abs(pc.lat - 69.2) < 0.01 && Math.abs(pc.lon + 49.6) < 0.02, pc);
 const geomPts = lines[0].geometry.coordinates, lineNow = (await dg())[1].coords;
 check('line geometry matches the edited, moved line', geomPts.length === 3 && geomPts.every((c, k) => Math.abs(c[0] - lineNow[k][0]) < 1e-6 && Math.abs(c[1] - lineNow[k][1]) < 1e-6));

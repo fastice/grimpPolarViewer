@@ -207,6 +207,7 @@ async function cropAsset(it, key, res) {
 function saveUrl(url, name) {
   const link = document.createElement('a');
   link.href = url; link.download = name || '';
+  gaTrack('save_file', { file_type: (name || url).split('?')[0].split('.').pop().toLowerCase() });
   if (new URL(url, location.href).origin !== location.origin) link.target = '_blank';  // download= only works same-origin
   document.body.append(link); link.click(); link.remove();
 }

@@ -17,7 +17,10 @@ stamp="build $(date -u '+%Y-%m-%d %H:%M') UTC ($commit)"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 bash "$repo/tools/buildViewer.sh" "$tmp/built.html" > /dev/null
-sed "s/build dev/$stamp/" "$tmp/built.html" > "$tmp/index.html"
+# The Google Analytics tag (src/analytics.html) goes in here only, so local builds and tests send nothing.
+sed -e "s/build dev/$stamp/" -e "/^<!-- analytics -->\$/r $repo/src/analytics.html" -e '/^<!-- analytics -->$/d' \
+    "$tmp/built.html" > "$tmp/index.html"
+grep -q "gtag('config'" "$tmp/index.html" || { echo "deployViewer: could not add the analytics tag"; exit 1; }
 
 # text/html so browsers render it; no-cache so a reload always picks up a new deploy.
 s3cmd put --mime-type='text/html; charset=utf-8' --add-header='Cache-Control: no-cache' \

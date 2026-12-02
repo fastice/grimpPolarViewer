@@ -57,7 +57,8 @@ function dgList(toEnd = false) {
     const li = document.createElement('li'), name = document.createElement('input'), size = document.createElement('span'), del = document.createElement('button');
     const sw = document.createElement('span');
     sw.className = 'dgSwatch'; sw.style.background = f.get('color') || dgColor;
-    name.type = 'text'; name.spellcheck = false; name.value = f.get('name'); name.title = `Name of this ${f.get('shape')} (saved in the GeoPackage)`;
+    const src = f.get('attrs')?.source_item;
+    name.type = 'text'; name.spellcheck = false; name.value = f.get('name'); name.title = `Name of this ${f.get('shape')} (saved in the GeoPackage)${src ? `; drawn on ${src}` : ''}`;
     name.oninput = () => f.set('name', name.value);
     size.className = 'note'; size.textContent = dgSizeOf(f); f.set('sizeEl', size, true);
     del.type = 'button'; del.className = 'link'; del.textContent = '×'; del.title = `Delete this ${f.get('shape')}`;
@@ -225,6 +226,15 @@ async function dgStatsRefresh() {
 }
 $('dgStatsClose').onclick = () => dgShowStats(null);
 const dgDrawing = () => drawKind in dgTools;
+// What a shape was drawn on, saved with it as GeoPackage fields (and kept through opening and saving again):
+// when it was drawn (UTC) and the product on the map then, its collection, item, asset and dates (start,
+// end, and the time bar's label: a month, quarter, year or mid date).
+function dgSourceAttrs() {
+  const it = selected, a = { drawn_utc: new Date().toISOString().slice(0, 19) + 'Z' };
+  if (it) Object.assign(a, { source_collection: tsCollectionName(), source_item: it.id, source_asset: $('asset').value,
+    source_start: fmtDate(new Date(it.start)), source_end: fmtDate(new Date(it.end)), source_date: periodLabel(it) });
+  return a;
+}
 function dgStart(btn) {
   const was = drawKind;
   if (draw) { stopDraw(); if (was === btn) { $('dgNote').textContent = dgSource.getFeatures().length ? dgEditNote : ''; return; } refreshAnimInfo(); }
@@ -234,7 +244,8 @@ function dgStart(btn) {
   draw = new ol.interaction.Draw({ source: dgSource, type, geometryFunction: geometryFunction || undefined, freehand, style: () => sketch }); drawKind = btn;
   draw.on('drawend', e => {
     const key = `${viewCode} ${shape}`, num = dgNums[key] = (dgNums[key] || 0) + 1;
-    e.feature.setProperties({ n: ++dgCount, shape: freehand ? `freehand ${shape}` : shape, name: `${shape[0].toUpperCase()}${shape.slice(1)} ${num}`, color: tsColorNext() });
+    e.feature.setProperties({ n: ++dgCount, shape: freehand ? `freehand ${shape}` : shape, name: `${shape[0].toUpperCase()}${shape.slice(1)} ${num}`, color: tsColorNext(),
+      attrs: dgSourceAttrs() });
     pfDrawnAt = performance.now();  // the click that ended it is not a map click
     setTimeout(() => { sketch = outline(tsColorNext()); dgList(true); });
   });
@@ -365,7 +376,7 @@ async function gpkgBytes(features, code, latlon = false) {
     const ext = geoms.reduce((e, g) => ol.extent.extend(e, g.getExtent()), ol.extent.createEmpty());
     const calc = Object.keys(dgCalc).filter(k => kinds.includes(k)).flatMap(k => dgCalc[k]), calcNames = new Set(calc.map(c => c[0]));
     const opened = fs.some(f => f.get('layer') === table) ? dgSchemas[table] : null, extra = [...(opened?.cols || [])];
-    for (const f of fs) for (const k of Object.keys(f.get('attrs') || {})) if (!extra.some(c => c[0] === k)) extra.push([k, '']);
+    for (const f of fs) for (const [k, v] of Object.entries(f.get('attrs') || {})) if (!extra.some(c => c[0] === k)) extra.push([k, typeof v === 'number' ? 'REAL' : 'TEXT']);
     const taken = new Set(['fid', 'geom', 'name', 'shape', ...calcNames]);
     const cols = [['name', 'TEXT'], ['shape', 'TEXT'], ...calc, ...extra.filter(([c]) => !taken.has(c.toLowerCase()) && taken.add(c.toLowerCase()))];
     db.run(`CREATE TABLE ${sqlName(table)} (fid INTEGER PRIMARY KEY AUTOINCREMENT, geom ${gtype}, ${cols.map(([c, t]) => `${sqlName(c)} ${t}`).join(', ')})`);

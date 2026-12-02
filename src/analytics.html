@@ -1,0 +1,19 @@
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-TK07Z0SYFL"></script>
+<script>
+  // Google Analytics 4, put in the page only by tools/deployViewer.sh (local builds and tests send nothing).
+  // No ad features. In the EEA, the UK and Switzerland analytics cookies start off (Google applies this by
+  // the visitor's IP) until the visitor allows them in the viewer's banner; a choice made in the viewer
+  // (localStorage grimpAnalytics) applies everywhere.
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { dataLayer.push(arguments); };
+  gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied',
+    region: ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL',
+      'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'GB', 'CH'] });
+  gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+  try { const c = localStorage.getItem('grimpAnalytics'); if (c === 'granted' || c === 'denied') gtag('consent', 'update', { analytics_storage: c }); } catch (e) { /* storage blocked */ }
+  gtag('js', new Date());
+  // Page address without its query, except the catalog (href): share links carry map positions and drawn shapes.
+  const gaPage = new URL(location.href), gaHref = gaPage.searchParams.get('href');
+  gaPage.search = gaHref ? '?href=' + encodeURIComponent(gaHref) : '';
+  gtag('config', 'G-TK07Z0SYFL', { allow_google_signals: false, page_location: gaPage.href });
+</script>
