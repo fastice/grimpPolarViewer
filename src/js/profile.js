@@ -102,8 +102,13 @@ function setActive(pl) {
 }
 // The list of lines (two or more): each with its color, picked by a click, removed by its x.
 function pfLinesUi() {
-  const row = $('pfLinesRow');
+  const row = $('pfLinesRow'), full = pfLines.length >= pfMaxLines;
   row.hidden = pfLines.length < 2;
+  $('pfLinesLabel').textContent = `Lines (${pfLines.length} of ${pfMaxLines})`;
+  // at the limit, the buttons that add a line are off, with the reason beside them
+  for (const id of ['pfDraw', 'pfFlow', 'pfAtGo']) $(id).disabled = full;
+  $('pfMaxNote').hidden = !full;
+  $('pfMaxNote').textContent = `${pfMaxLines} lines is the most: remove one (its \u00d7 under Lines) to draw another.`;
   $('pfClear').textContent = pfLines.length > 1 ? 'Clear lines' : 'Clear line';
   $('pfYSameRow').hidden = pfShownLines().length < 2;
   $('pfLinesList').replaceChildren(...pfLines.map(pl => {

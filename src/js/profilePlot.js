@@ -48,7 +48,8 @@ let pfPanelHits = [];  // the panels on screen: { pl, x, y, w, h }, for picking 
 // One panel per line (stacked by number), each with its own x axis (km along it); the y range is shared
 // unless 'Same y range on every line' is unticked. The legend is in the top panel.
 function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 1) {
-  $('pfCount').textContent = pfCurves.length ? `(${pfCurves.length} curve${pfCurves.length > 1 ? 's' : ''}${pfLines.length > 1 ? `, ${pfLines.length} lines` : ''})` : '';
+  const nc = pfCurves.length, nl = pfLines.length;  // dates on the plot, each drawn on every line
+  $('pfCount').textContent = !nc ? '' : nl > 1 ? `(${nc} date${nc > 1 ? 's' : ''} on ${nl} lines)` : `(${nc} curve${nc > 1 ? 's' : ''})`;
   const lines = pfShownLines(), scr = canvas === $('pfCanvas');
   if (!lines.length || (scr && $('pfPlot').hidden)) return;
   if (scr) pfFit();

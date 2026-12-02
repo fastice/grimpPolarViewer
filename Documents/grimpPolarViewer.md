@@ -624,7 +624,7 @@ on a Mac (default `/usr/bin/google-chrome`); `mapOverlays.test.mjs` also needs `
 | Test | Covers |
 |---|---|
 | `profileLine.test.mjs` | Drawn profile: curves, a second date, dragging A re-reads both curves along the moved line, legend hide/show/remove, x/y ranges and Auto, ITS_LIVE annual mode |
-| `profileLines.test.mjs` | Several profile lines: two drawn and a flow line, each in its color and panel, every date read along every line, a fourth refused, a panel click makes its line active, shared or separate y ranges, a share link restores the lines in order (`pfo`), removing one keeps the others, Clear lines. |
+| `profileLines.test.mjs` | Several profile lines: two drawn and a flow line, each in its color and panel, every date read along every line, at 3 lines Draw line/Flow line/Trace off with a note and the heading `(2 dates on 3 lines)`, a panel click makes its line active, shared or separate y ranges, a share link restores the lines in order (`pfo`), removing one keeps the others, Clear lines. |
 | `flowLine.test.mjs` | Flow line: trace, panel layout, nudge and re-trace, accept, trim; Pine Island on the Amundsen Sea annual |
 | `boundaries.test.mjs` | Antarctic Coastlines (grounding line + 191-ring 2026 mask front, no GIBS, shelf names zoomed in, legend toggles each line); Basins (19 IMBIE with labels); Dated grounding lines (466, 1992-2025, readout at Pine Island, year handle); each box hides only its own layer; Greenland: GIBS coastline, 251 unlabeled Mouginot basins, dated lines disabled |
 | `compare.test.mjs` | Two-date difference (equals displayed minus chosen date) and swipe: hidden under the anomaly, drag, keys, labels |

@@ -1,5 +1,5 @@
 // Several profile lines (Jakobshavn, Greenland annual): two drawn lines and a flow line, each in its own
-// color and panel; every product shown is read along every line; a fourth line is refused; clicking a
+// color and panel; every product shown is read along every line; at 3 lines the buttons that add one are off, with a note; clicking a
 // panel makes its line the active one; removing a line keeps the others; the y range is shared or per
 // line; a share link brings back the lines in their order; Clear lines removes them all.
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, text, hidden, sleep, finish } from './lib.mjs';
@@ -42,8 +42,10 @@ await p.click('#pfAccept');
 await allRead(p, 3, 2);
 s = await pf(p);
 check('flow line is line 3, read with both dates', s.lines[2].flow && s.active === 3 && s.panels.length === 3, s.lines);
-await p.click('#pfDraw');
-check('a fourth line is refused', /At most 3 lines/.test(await text(p, 'pfNote')) && (await text(p, 'pfDraw')) === 'Draw line', await text(p, 'pfNote'));
+const off = () => p.evaluate(() => ['pfDraw', 'pfFlow', 'pfAtGo'].map(id => document.getElementById(id).disabled).join());
+check('at 3 lines: Draw line, Flow line and Trace off, with the reason beside them', (await off()) === 'true,true,true' && !(await hidden(p, 'pfMaxNote'))
+  && /3 lines is the most/.test(await text(p, 'pfMaxNote')) && (await text(p, 'pfLinesLabel')) === 'Lines (3 of 3)', await text(p, 'pfMaxNote'));
+check('the heading counts dates on lines', /\(2 dates on 3 lines\)/.test(await text(p, 'pfCount')), await text(p, 'pfCount'));
 
 // clicking line 1's panel makes it active: the x slider and flow controls follow
 const r = await p.$eval('#pfCanvas', e => { const b = e.getBoundingClientRect(); return [b.left, b.top]; });
@@ -77,6 +79,7 @@ await r2.close();
 await p.click('#pfLinesList .pfLineItem:nth-child(2) button.link'); await sleep(300);
 s = await pf(p);
 check('removing line 2 keeps 1 and 3, two panels', s.lines.map(l => l.n).join() === '1,3' && s.panels.length === 2, s.lines.map(l => l.n));
+check('below 3 lines the buttons are back and the note goes', (await off()) === 'false,false,false' && (await hidden(p, 'pfMaxNote')));
 await p.click('#pfClear'); await sleep(300);
 s = await pf(p);
 check('Clear lines removes every line and hides the plot', !s.lines.length && (await hidden(p, 'pfPlot')) && (await hidden(p, 'pfLinesRow')));

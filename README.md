@@ -289,7 +289,8 @@ Open **Profile along a line**, click **Draw line**, and click the start (A) and 
 map. The product on the map is read along the line and plotted against distance from A. Drag A or B
 to move an end: the line follows, and the products on the plot are read again along it when you let go.
 
-Up to three lines can be plotted at once: each **Draw line** or **Flow line** adds one, in its own color
+Up to three lines can be plotted at once (at three, **Draw line**, **Flow line** and **Trace** are greyed out, with a
+note saying to remove one first): each **Draw line** or **Flow line** adds one, in its own color
 on the map (A1-B1, A2-B2, A3-B3) and in its own panel of the plot, stacked. Every product you show adds
 its curve to every panel, with one legend; the panels share a y range unless you untick **Same y range on
 every line** (under the plot ranges), and each has its own x axis. The flow-line controls, the x range

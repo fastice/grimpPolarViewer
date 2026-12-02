@@ -94,6 +94,7 @@ button:disabled { opacity: .45; cursor: default; }
 .serbtn { flex: none; padding: 2px 8px; }
 /* Two-handle slider (flow-line lengths): two transparent range inputs over one drawn track. */
 #pfCanvas { touch-action: none; }
+#pfMaxNote { color: var(--fg); font-weight: 600; border-left: 3px solid var(--accent); padding-left: 6px; }
 #pfLinesList { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
 .pfLineItem { display: inline-flex; align-items: center; gap: 2px; }
 .pfLineBtn { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 12px; }
