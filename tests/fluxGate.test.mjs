@@ -47,6 +47,18 @@ check('series: discharge and balance = SMB - discharge at the 11 dates, ICESat-2
 check('whole basin of gate 1: the Jakobshavn basin\'s MAR SMB', /JAKOBSHAVN/.test(jb.name) && Math.abs(ws.pts.find(q => q[0] === 2025.5)[1] - jb.total[mar.years.indexOf(2025)]) < 1e-9);
 check('the x range covers the discharge dates only (SMB back to 1940 is clipped)', /^mean\n2015/.test(await p.$eval('#mbColMean', e => e.textContent)), await p.$eval('#mbColMean', e => e.textContent));
 
+// ICESat-2 mass: the gate's upstream area summed from the 10 km mass grids (about 3% low for a basin, B. Smith), against
+// the whole basin's mass totals (2.5 km route)
+const mass = await (await fetch('https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-massTotals.json')).json();
+await until(() => ![...document.querySelectorAll('#mbIs2Mode option')].find(o => o.value === 'm0').disabled, 60);
+await p.select('#mbIs2Mode', 'm0');
+await until(() => window.grimpViewer.mb().series.find(x => x.key === 'g1' && x.v === 'icesat')?.pts.length === 91);
+mb = await p.evaluate(() => window.grimpViewer.mb());
+const gm = gs('icesat').pts.at(-1), wm = mb.series.find(x => x.key === 'w1' && x.v === 'icesat'), jm = mass.basins[g.idx];
+check('gate 1 mass: upstream of the gate 85-105% of the basin\'s dM at the last epoch, with a FAC error; whole basin = the totals',
+  gm[2] > 0 && gm[1] / jm.dM.at(-1) > 0.85 && gm[1] / jm.dM.at(-1) < 1.05 && wm.pts.every((q, i) => Math.abs(q[1] - jm.dM[i]) < 1e-9), [gm, jm.dM.at(-1)]);
+await p.select('#mbIs2Mode', 'v0');
+
 // legend: click gate 1's SMB entry to hide it
 const hit = mb.legend.find(h => h.id === 'g1|smb'), r = await p.$eval('#mbCanvas', e => { const b = e.getBoundingClientRect(); return [b.left, b.top]; });
 await p.mouse.click(r[0] + hit.x + 10, r[1] + hit.y + hit.h / 2); await sleep(300);

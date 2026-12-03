@@ -61,11 +61,23 @@ check('Trends: all of Greenland SMB rate = the least-squares slope over 1940-202
 await p.evaluate(() => document.getElementById('mbTrend').click());
 
 // ICESat-2 as a rate over 12 months: (V(t + 0.5) - V(t - 0.5)) / 1 yr, V interpolated between epochs
-await p.select('#mbIs2Mode', '12'); await sleep(500);
+await p.select('#mbIs2Mode', 'v12'); await sleep(500);
 s = await series('all', 'icesat');
 const xs = is2.times.map(t => { const d = new Date(t), y = d.getUTCFullYear(); return y + (d - Date.UTC(y, 0, 1)) / (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)); });
 const at = t => { const k = xs.findIndex(x => x >= t); return xs[k] === t ? is2.all[k] : is2.all[k - 1] + (is2.all[k] - is2.all[k - 1]) * (t - xs[k - 1]) / (xs[k] - xs[k - 1]); };
 const mid = s?.pts[Math.floor(s.pts.length / 2)], want = mid && at(mid[0] + 0.5) - at(mid[0] - 0.5);
 check('ICESat-2 rate over 12 months: centered differences, epochs within 6 months of the ends dropped', s && s.pts.length < is2.times.length && s.pts.length >= is2.times.length - 14
   && Math.abs(mid[1] - want) < 1e-9 && s.pts[0][0] >= xs[0] + 0.5 - 1e-9, { n: s?.pts.length, mid, want });
+
+// ICESat-2 mass (firn-air corrected, tools/makeAtl15Mass.py): the totals file's dM with its sigma, on the right axis; its
+// 12-month rate on the left axis (Gt/yr, with the fluxes)
+const mass = await get('https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-massTotals.json');
+await p.waitForFunction(() => ![...document.querySelectorAll('#mbIs2Mode option')].find(o => o.value === 'm0').disabled, { timeout: 30000 });
+await p.select('#mbIs2Mode', 'm0'); await sleep(500);
+s = await series('all', 'icesat');
+check('ICESat-2 mass: all of Greenland dM and sigma, every epoch, the mass totals, right axis', s && s.right && s.pts.length === mass.times.length
+  && s.pts.every((q, i) => q[0] === mass.times[i] && Math.abs(q[1] - mass.all.dM[i]) < 1e-9 && q[2] === mass.all.sigma[i]), s?.pts.length);
+await p.select('#mbIs2Mode', 'm12'); await sleep(500);
+s = await series('all', 'icesat');
+check('ICESat-2 mass rate over 12 months: on the left axis', s && !s.right && s.pts.length < mass.times.length, s?.pts.length);
 await finish(browser);

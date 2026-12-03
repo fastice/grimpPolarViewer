@@ -52,7 +52,7 @@ def main():
     parser.add_argument('shapefile')
     parser.add_argument('--model', choices=list(models), default='racmo')
     args = parser.parse_args()
-    prefix, coll, what, second = models[args.model]
+    prefix, coll, what, second = models[args.model][:4]
     cogs = sorted(glob.glob(os.path.join(args.cogDir, f'{prefix}_ERA5_SMB_1km_[0-9][0-9][0-9][0-9].tif')))
     ds = gdal.Open(cogs[0])
     gt, nx, ny = ds.GetGeoTransform(), ds.RasterXSize, ds.RasterYSize

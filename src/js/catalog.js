@@ -133,7 +133,7 @@ async function loadCatalog(href, push = true, file = null) {
   if (items.length) select(want || items[items.length - 1]);
   if (siteMode && items.length && !want) setStatus($('status').textContent + siteHint);
   if (carry) restoreTsPoints(carry);
-  mbRefresh();  // the Mass budget section is for Greenland views
+  mbRefresh();  // the Mass budget section is for Greenland and Antarctic views
   // shared points and plotted shapes, back in their order (so they keep their colors)
   const shapes = sv?.dg ? dgFromShare(sv.dg, sv.dgn, sv.dgc) : [];
   const areas = (sv?.tsa || []).filter(([k]) => shapes[k]).sort((a, b) => a[1] - b[1]), pts = [...(sv?.pts || [])];

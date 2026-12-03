@@ -29,13 +29,16 @@ gdal.UseExceptions()
 noData = -9999.
 
 
-# model: (file name prefix, collection, description, second asset); MAR's COGs come from makeMarLayers.py. MAR's second
-# asset is the ablation (runoff + evaporation/sublimation), RACMO's the runoff
-models = {'racmo': ('RACMO2.3p2', 'racmo-smb', 'RACMO2.3p2 ERA5, downscaled to 1 km', 'runoff'), 'mar': ('MARv3.14', 'mar-smb', 'MARv3.14 ERA5, 1 km', 'ablation')}
+# model: (file name prefix, collection, description, second asset, resolution); MAR's COGs come from makeMarLayers.py,
+# the Antarctic ones (-ant) from makeAntSmbLayers.py. MAR's second asset is the ablation (runoff + evaporation/sublimation),
+# RACMO's the runoff (Greenland) or ablation (Antarctica)
+models = {'racmo': ('RACMO2.3p2', 'racmo-smb', 'RACMO2.3p2 ERA5, downscaled to 1 km', 'runoff', '1km'), 'mar': ('MARv3.14', 'mar-smb', 'MARv3.14 ERA5, 1 km', 'ablation', '1km'),
+          'mar-ant': ('MARv3.14', 'mar-smb-ant', 'MARv3.14 ERA5 Antarctica, 25 km, on a 5 km grid', 'ablation', '5km'),
+          'racmo-ant': ('RACMO2.4p1', 'racmo-smb-ant', 'RACMO2.4p1 ERA5 Antarctica, 11 km, on a 5 km grid', 'ablation', '5km')}
 
 
 def cogName(year, kind='SMB', model='racmo'):
-    return f'{models[model][0]}_ERA5_{kind}_1km_{year}.tif'
+    return f'{models[model][0]}_ERA5_{kind}_{models[model][4]}_{year}.tif'
 
 
 def makeCogs(srcDir, outDir):
@@ -61,7 +64,7 @@ def makeCogs(srcDir, outDir):
 
 
 def makeCatalog(cogDir, baseUrl, model='racmo'):
-    items, (_, coll, what, second) = [], models[model]
+    items, (_, coll, what, second) = [], models[model][:4]
     for cog in sorted(glob.glob(os.path.join(cogDir, cogName('[0-9]' * 4, model=model)))):
         year = re.search(r'_(\d{4})\.tif$', cog).group(1)
         item = None

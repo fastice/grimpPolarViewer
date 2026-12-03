@@ -433,11 +433,19 @@ ablation (**ablation**: meltwater runoff plus evaporation and sublimation, the s
 climate model (Fettweis et al.), summed from its monthly 1 km product (SMBcorr, RUcorr and EE), on the GIMP ice
 mask. It is display only.
 
-**Mass budget** (in Greenland, whatever collection is on the map) plots the mass budget over time in a plot that
+**Antarctica surface mass balance and ablation** comes from two models, both summed by calendar year and interpolated
+to a 5 km grid inside the MEaSUREs grounded basins and ice shelves (no data elsewhere): **MAR v3.14 ERA5 25 km
+(1979-2025)** (Fettweis; ablation = runoff + sublimation) and **RACMO2.4p1 ERA5 11 km (1960-2025)** (van Dalum et
+al., 2025; ablation = runoff + drifting-snow sublimation + drifting-snow erosion). Over 1979-2023, RACMO2.4p1 gives
+2103 Gt/yr on the grounded ice sheet and 450 Gt/yr on the ice shelves. Both are display only.
+
+**Mass budget** (in Greenland and Antarctica, whatever collection is on the map) plots the mass budget over time in a plot that
 floats over the map like the others (move it by its grip, resize it by its corner; **Show plot** brings it back).
 <a id="flux-gate"></a>**Draw gate** draws a flux gate: click points across a glacier (the line may bend), and double-click (or
-click the last point again) to end it. Its parts are extended along their end segments to the outline of the Mouginot
-and Rignot (2019) basin the gate lies in. **+part** in the gate's row adds another line to the same gate, for example
+click the last point again) to end it. Its parts are extended along their end segments to the outline of the basin
+the gate lies in (Mouginot and Rignot, 2019, in Greenland; the IMBIE basins in Antarctica). An IMBIE basin holds several
+glaciers (G-H is the whole Amundsen Sea sector), so in Antarctica a gate across one glacier only cuts a sliver off its
+basin; draw it across the basin's whole outlet (with + part for each glacier) for a meaningful upstream area. **+part** in the gate's row adds another line to the same gate, for example
 across a second outlet of that basin; drag a gate's points to move them, and × deletes it. Every part together cuts
 the basin, and what is upstream of all of them (shaded on the map) is the gate's area. The discharge through the
 gate is computed for every product of the velocity collection on the map in the time-bar range (at most the newest
@@ -447,18 +455,25 @@ factor), in Gt/yr of ice (917 kg/m³). The ± (pointing at the plot) adds the Be
 velocity error, each summed along the line as if fully correlated, an upper bound. For Jakobshavn in 2025, a gate
 across the trunk at 49.55° W carries 44.6 Gt/yr.
 
-Its table lists the areas: all of Greenland, the seven regions of Mouginot and Rignot (2019), basins you add with
+Its table lists the areas: all of Greenland and the seven regions of Mouginot and Rignot (2019), or in Antarctica the
+grounded ice sheet, East and West Antarctica and the Peninsula (the IMBIE regions of Rignot et al., 2019) and the
+ice shelves, basins you add with
 **Pick basins** (click them on the map; again to remove), and for each flux gate (above) the area upstream of it
 and, separately, its whole basin. Tick an area to plot it and outline it on the map in its color (a region as its
 basins). Tick the variables: **discharge** through the gate and the **mass balance** (SMB − discharge, at the
 discharge dates; gates only), the MAR **SMB** and **ablation** by calendar year, in Gt/yr on the left axis, and the
-**ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis; the menu beside it switches to its
-rate (km³/yr) over a window of 3 to 36 months centered on each date, the change across the window divided by its
-length (12 months removes the seasonal cycle; dates closer than half the window to either end are left out). The table gives, for each area,
+**ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis (Greenland only). The menu beside it switches to the
+**mass** change (Gt, right axis): the height change less the firn-air change of the GSFC-FDM v1.2.1 firn model and
+the bedrock uplift, times 917 kg/m³ and the grounded ice area, by B. Smith's recipe, with its error in the hover
+(for a gate's area, the firn-air error only; its mass comes from 10 km grids, a few percent low for a basin). Either
+can be shown as its rate (km³/yr on the right, or Gt/yr on the left with the other fluxes) over a window of 3 to 36
+months centered on each date, the change across the window divided by its length (12 months removes the seasonal
+cycle; dates closer than half the window to either end are left out). The table gives, for each area,
 the first ticked of SMB, ablation, mass balance and discharge in the year shown on the map and its mean over the
 plotted years. Totals for basins, regions and all of Greenland were summed beforehand at full resolution; the area
 upstream of a gate is summed in the viewer. Every total uses the true cell areas (the map area corrected for
-the polar stereographic scale); ice caps outside the basins count in all of Greenland only.
+the polar stereographic scale); ice caps outside the basins count in all of Greenland only. In Antarctica the SMB
+and ablation are MAR's (25 km on the 5 km grid), and the islands' basin counts in the grounded ice sheet only.
 
 ### ICESat-2 height change
 
@@ -711,9 +726,20 @@ These are display-only: the viewer does not download them. Get them from their d
   University of Liège, <http://ftp.climato.be/fettweis/MARv3.14/Greenland/ERA5-1km-monthly/>; Fettweis, X., et al. (2017),
   Reconstructions of the 1900-2015 Greenland ice sheet surface mass balance using the regional climate MAR model,
   *The Cryosphere*, 11, 1015-1033, <https://doi.org/10.5194/tc-11-1015-2017>; summed by year for the viewer.
+  Antarctica: Fettweis, X., MARv3.14.3 ERA5 daily outputs on the 25 km Antarctic grid, University of Liège,
+  <http://ftp.climato.be/fettweis/MARv3.14/Antarctica/>; Kittel, C., et al. (2021), Diverging future surface mass balance
+  between the Antarctic ice shelves and grounded ice sheet, *The Cryosphere*, 15, 1215-1236,
+  <https://doi.org/10.5194/tc-15-1215-2021>.
+- Surface mass balance (RACMO, Antarctica): van Dalum, C., van de Berg, W. J., van den Broeke, M., and Hofsteenge, M.,
+  Monthly RACMO2.4p1 data for Antarctica (11 km) for SMB, SEB and near-surface variables (1960-August 2026), Zenodo,
+  <https://doi.org/10.5281/zenodo.24194681>; van Dalum, C. T., et al. (2025), The surface mass balance and near-surface
+  climate of the Antarctic ice sheet in RACMO2.4p1, *The Cryosphere*, 19, 4061-4090, <https://doi.org/10.5194/tc-19-4061-2025>.
 - Height change: Smith, B., et al., ATLAS/ICESat-2 L3B Gridded Antarctic and Arctic Land Ice Height Change (ATL15),
   NSIDC, <https://doi.org/10.5067/ATLAS/ATL15.004>; the viewer shows release 006, provided by B. Smith
-  (University of Washington).
+  (University of Washington), who also provided the firn-air and bedrock corrections for the mass change.
+- Firn air (ICESat-2 mass change): Medley, B., Neumann, T., Zwally, H. J., Smith, B. E., and Stevens, C. M., NASA GSFC
+  Firn Densification Model version 1.2.1 (GSFC-FDMv1.2.1) for the Greenland and Antarctic Ice Sheets, Zenodo,
+  <https://doi.org/10.5281/zenodo.17177289>; the viewer uses a run extended to July 2026.
 - Ice thickness, bed and surface (also the thickness for the flux-gate discharge): Morlighem, M., et al., IceBridge
   BedMachine Greenland, Version 7, NSIDC, <https://doi.org/10.5067/7U2049INNRMP>, and MEaSUREs BedMachine Antarctica,
   Version 4, NSIDC, <https://doi.org/10.5067/POJQI54A45HX>. Morlighem, M., et al. (2017), BedMachine v3: Complete bed

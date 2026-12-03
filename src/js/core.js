@@ -16,13 +16,15 @@ const presets = [
   ['Greenland ICESat-2 ATL15 height change, monthly 2.5 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo.parquet', 'N'],
   ['Greenland ICESat-2 ATL15 height change, quarterly 1 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-3mo/atl15-gl-3mo.parquet', 'N'],
   ['Antarctica NISAR gamma0 25 m (Aug-Sep 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/nisar-gcov-ant-25m.parquet', 'S'],
+  ['Antarctica surface mass balance and ablation, MAR v3.14 ERA5 25 km (1979-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant.parquet', 'S'],
+  ['Antarctica surface mass balance and ablation, RACMO2.4p1 ERA5 11 km (1960-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant.parquet', 'S'],
   ['Antarctica BedMachine v4.1: thickness, bed, surface (500 m)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-antarctica/v4.1/bedmachine-antarctica.parquet', 'S'],
   ['Amundsen Sea (PIG) S1 quarterly velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/quarterly/ase-quarterly.parquet', 'S'],
   ['Amundsen Sea (PIG) S1 annual velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/annual/ase-annual.parquet', 'S'],
   ['Amundsen Sea (PIG) S1 backscatter (uncalibrated, 2015-Feb 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/backscatter/v04/ase-backscatter.parquet', 'S'],
 ];
 let hemi = 'N';
-const displayOnlyRe = /\/public\/display\/(bedmachine-|racmo-smb\/|mar-smb\/|atl15-)/;
+const displayOnlyRe = /\/public\/display\/(bedmachine-|(racmo|mar)-smb(-ant)?\/|atl15-)/;
 // Go to: well-known glaciers and regions per hemisphere [name, lon, lat, half-width of the view in km]. The
 // points are those of the glacier-name list (Greenland) and the SCAR gazetteer (Antarctica).
 const goToPlaces = {

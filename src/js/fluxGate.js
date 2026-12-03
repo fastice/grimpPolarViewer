@@ -78,12 +78,15 @@ async function gateFlux(pl, it) {
   return { q: q * gt, e: Math.hypot(sh, sv) * gt, cover: iceLen ? readLen / iceLen : NaN, ice: iceLen };
 }
 
-// Gates are closed by a basin (Greenland): each part is extended along its end segments to the outer ring of the
-// Mouginot and Rignot basin it lies in, and the parts cut the basin; the upstream area (opposite the flow across
-// each part) keeps, over which each year's SMB and ablation (the MAR 1 km collection) and the ICESat-2 volume
-// change are summed at full resolution with true cell areas.
-const smbModel = { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/MARv3.14_ERA5_', name: 'MAR v3.14 ERA5, 1 km' },  // <base><SMB or ablation>_1km_<year>.tif
-  smbYears = [1940, 2025];
+// Gates are closed by a basin: each part is extended along its end segments to the outer ring of the basin it lies in
+// (Mouginot and Rignot in Greenland, IMBIE in Antarctica), and the parts cut the basin; the upstream area (opposite
+// the flow across each part) keeps, over which each year's SMB and ablation (the MAR collection of the ice sheet) and
+// the ICESat-2 change are summed at full resolution with true cell areas.
+const smbModels = {  // per projection: <base><SMB or ablation>_<res>_<year>.tif
+  'EPSG:3413': { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/MARv3.14_ERA5_', res: '1km', years: [1940, 2025], name: 'MAR v3.14 ERA5, 1 km' },
+  'EPSG:3031': { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/MARv3.14_ERA5_', res: '5km', years: [1979, 2025], name: 'MAR v3.14 ERA5, 25 km on a 5 km grid' },
+};
+const smbYears = () => smbModels[viewCode]?.years || [0, -1];
 const smbCache = new Map(), smbWeights = new Map();  // `${polygon}|${href}` -> promise of the sum; polygon and window -> its pixel areas
 const shoelace = r => r.reduce((s, p, k) => { const q = r[(k + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 
@@ -148,8 +151,9 @@ function nearerOnSegment(poly, s, e) {
 // Total SMB (kind 'SMB') or ablation ('ablation'), Gt/yr, of one year over a polygon (open ring of map points); NaN
 // outside the years held.
 function smbOver(poly, year, kind = 'SMB') {
-  if (year < smbYears[0] || year > smbYears[1]) return Promise.resolve(NaN);
-  return polySum(`${smbModel.base}${kind}_1km_${year}.tif`, poly).then(s => s * 1e-9);  // m w.e. x m2 = 1000 kg
+  const m = smbModels[viewCode];
+  if (!m || year < m.years[0] || year > m.years[1]) return Promise.resolve(NaN);
+  return polySum(`${m.base}${kind}_${m.res}_${year}.tif`, poly).then(s => s * 1e-9);  // m w.e. x m2 = 1000 kg
 }
 // The sum over a polygon (open ring of map points) of a COG's full-resolution values times each cell's true area
 // (the map cell area over the scale factor squared), cells inside by their centers; no data counts as 0. Cached.
