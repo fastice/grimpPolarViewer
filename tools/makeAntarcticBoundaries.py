@@ -1,8 +1,8 @@
 """Write the viewer's Antarctic boundary file from the NSIDC-0709 v2 shapefiles (MEaSUREs Antarctic Boundaries
 for IPY 2007-2009 from Satellite Radar, V002, doi:10.5067/AXE4121732AD): the grounding line, the IMBIE
-basins and the ice shelves.
+basins (the viewer's regional basins), the 199 glacier basins (Basins_Antarctica_v02) and the ice shelves.
 
-Example (GroundingLine_, Basins_IMBIE_ and IceShelf_Antarctica_v02.shp downloaded from NSIDC into one directory):
+Example (GroundingLine_, Basins_IMBIE_, Basins_ and IceShelf_Antarctica_v02.shp downloaded from NSIDC into one directory):
 
     python makeAntarcticBoundaries.py nsidc0709/ src/data/antarcticBoundaries.json --tolerance 100
 
@@ -19,7 +19,7 @@ from osgeo import ogr, osr
 ogr.UseExceptions()
 
 layers = {'groundingLine': 'GroundingLine_Antarctica_v02.shp', 'basins': 'Basins_IMBIE_Antarctica_v02.shp',
-          'iceShelves': 'IceShelf_Antarctica_v02.shp'}
+          'glacierBasins': 'Basins_Antarctica_v02.shp', 'iceShelves': 'IceShelf_Antarctica_v02.shp'}
 
 
 def readLayer(path, tolerance, epsg=3031):

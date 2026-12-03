@@ -24,6 +24,8 @@ const presets = [
   ['Amundsen Sea (PIG) S1 backscatter (uncalibrated, 2015-Feb 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/backscatter/v04/ase-backscatter.parquet', 'S'],
 ];
 let hemi = 'N';
+// The collection a hemisphere opens on: Greenland's annual velocity mosaics, else the hemisphere's first.
+const defaultPreset = h => presets.find(p => p[2] === h && /^NSIDC-0725 annual velocity/.test(p[0])) || presets.find(p => p[2] === h);
 const displayOnlyRe = /\/public\/display\/(bedmachine-|(racmo|mar)-smb(-ant)?\/|atl15-)/;
 // Go to: well-known glaciers and regions per hemisphere [name, lon, lat, half-width of the view in km]. The
 // points are those of the glacier-name list (Greenland) and the SCAR gazetteer (Antarctica).
@@ -48,10 +50,10 @@ function setHemi(h) {
   $('goTo').replaceChildren(new Option('Go to a glacier...', ''), ...goToPlaces[h].map(([name], i) => new Option(name, String(i))));
 }
 function pickHemi(h) {
-  // Switching hemisphere opens that hemisphere's first collection.
+  // Switching hemisphere opens that hemisphere's default collection.
   if (h === hemi) return;
   setHemi(h);
-  const first = presets.find(p => p[2] === h);
+  const first = defaultPreset(h);
   if (first) loadCatalog(first[1]);
 }
 

@@ -68,7 +68,8 @@ const tips = {
   mbDrawBtn: 'Draw a flux gate across a glacier: click points (it may bend), double-click to end; + part in the table adds another line to the gate',
   mbShow: 'Show the mass budget of the ticked areas over time, in a plot you can move and resize',
   mbPickBtn: 'Click basins on the map to list their totals and plot them over the years (click a picked basin again to remove it)',
-  boundsOn: 'Drainage basins from UC Irvine: IMBIE (NSIDC-0709 v2, UCI AIV) in Antarctica, Mouginot and Rignot (2019, UCI) glacier basins in Greenland; point at a basin for its area in km2: the true area on the ground, corrected for the polar stereographic map\'s scale distortion',
+  boundsOn: 'Glacier drainage basins from UC Irvine: the 199 glacier basins of NSIDC-0709 v2 (UCI AIV) in Antarctica, Mouginot and Rignot (2019, UCI) glacier basins in Greenland; point at a basin for its area in km2: the true area on the ground, corrected for the polar stereographic map\'s scale distortion',
+  regionsOn: 'Regional basins: the 18 IMBIE basins (NSIDC-0709 v2, UCI AIV) in Antarctica, the seven Mouginot and Rignot (2019) regions in Greenland; point at one for its area in km2 (true area)',
   particlesOn: 'Streaks drifting with the flow of the shown velocity product (its vx and vy); faster ice moves faster and leaves longer trails. Paused while the map moves',
   contourOn: 'Lines of equal speed (isotachs) of the shown product\'s speed (vv), at the levels typed below, read at the map\'s resolution and lightly smoothed',
   particleSave: 'Save 10 s of the moving particles over a still of the map as shown, as an MP4 at screen resolution that loops seamlessly when played on repeat. Moving the map stops it',
@@ -226,7 +227,7 @@ window.grimpViewer = { map };
 
 {
   // A shared link's background replaces this session's choice for that hemisphere.
-  const bg = startParams.get('bg'), href = startParams.get('href') || presets[0][1];
+  const bg = startParams.get('bg'), href = startParams.get('href') || defaultPreset('N')[1];
   const p = bg && presets.find(q => q[1].split('/').pop() === bg);
   if (p) bgSave(p[2], { href: p[1], id: startParams.get('bgi') });
   else if (bg === 'none') bgSave(presets.find(q => q[1] === href)?.[2] || 'N', null);
@@ -394,7 +395,7 @@ map.on('pointermove', e => {
 // date series and reference curve), the swipe date and handle and the searched place's marker. It goes in
 // the address bar and, where allowed, the clipboard.
 // Share this animation adds the area box and animation settings; the frames are loaded on request.
-const shareToggles = ['names', 'fronts', 'bounds', 'gl', 'arrows', 'particles', 'contour', 'demContour', 'pfElev'];  // optional layers: <key>On
+const shareToggles = ['names', 'fronts', 'bounds', 'regions', 'gl', 'arrows', 'particles', 'contour', 'demContour', 'pfElev'];  // optional layers: <key>On
 async function shareView(anim, note, qr = false, embed = false) {
   if (localCatalog) { $(note).textContent = 'This catalog is open from this computer, so a link cannot show it to anyone else.'; return; }
   const u = shareUrl(anim), q = u.searchParams;
@@ -529,6 +530,6 @@ $('qrSave').onclick = () => $('qrCanvas').toBlob(b => saveBlob(b, 'grimp-viewer-
   if (['line', 'cycle'].includes(startParams.get('trend'))) { $('tsTrend').checked = true; $('tsTrendFit').value = startParams.get('trend'); }
   if (startParams.get('tsx') === 'season') { $('tsXMode').value = 'season'; $('tsXBar').disabled = $('tsTrend').disabled = $('tsTrendFit').disabled = true; }
 }
-window.addEventListener('popstate', () => loadCatalog(new URL(location.href).searchParams.get('href') || presets[0][1], false));
+window.addEventListener('popstate', () => loadCatalog(new URL(location.href).searchParams.get('href') || defaultPreset('N')[1], false));
 
-loadCatalog(new URL(location.href).searchParams.get('href') || presets[0][1], false);
+loadCatalog(new URL(location.href).searchParams.get('href') || defaultPreset('N')[1], false);

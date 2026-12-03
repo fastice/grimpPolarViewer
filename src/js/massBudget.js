@@ -6,8 +6,8 @@
 // (runoff + evaporation/sublimation; Gt/yr per calendar year), the mass balance (SMB - discharge, at the discharge
 // dates; gates only) on the left axis, and (Greenland) the ICESat-2 ATL15 volume change since Jan 1, 2020 (km3, monthly) or the
 // mass change (Gt, firn-air corrected) on the right axis, or their rates over a window (km3/yr right, Gt/yr left).
-// Ticked areas are outlined on the map in their colors; in the plot each has its own pane (at most three; gates in the
-// same basin share one, solid, dashed and dotted) and each variable a color. Clicking a legend entry hides or shows its curve.
+// Ticked areas are outlined on the map in their colors; in the plot each has its own pane (at most three; a basin and
+// its gates share one, solid, dashed and dotted in list order) and each variable a color. Clicking a legend entry hides or shows its curve.
 // Gates are drawn here (Draw gate: click points across the glacier, double-click to end; + part adds another line to
 // the same gate, e.g. across a second outlet; drag a vertex to move it). Draw it across the whole glacier: the
 // discharge is through the lines as drawn. The gate's area is its catchment: the cells of the basin its first part lies
@@ -34,9 +34,9 @@ const mbVars = [['discharge', 'discharge'], ['smb', 'SMB'], ['ablation', 'ablati
 const mbStyle = { discharge: { marker: 'circle' }, smb: { color: '#009e73' }, ablation: { color: '#8c510a' },
   balance: { width: 2.6, marker: 'circle' }, icesat: { color: '#0072b2', right: true } };
 const mbMaxPanes = 3;  // panes in the plot: ticking an area that needs another unticks the one ticked first
-const mbGateDashes = [[], [7, 4], [2, 3], [10, 3, 2, 3]];  // gates sharing a basin share a pane: solid, dashed, dotted...
-// an area's pane: gates in the same basin share one, every other area has its own
-const mbPaneKey = a => a.kind === 'gate' && a.g.idx != null ? `gates${a.g.idx}` : a.key;
+const mbGateDashes = [[], [7, 4], [2, 3], [10, 3, 2, 3]];  // areas sharing a pane: solid, dashed, dotted... in list order
+// an area's pane: a basin (picked, or a gate's) shares one with its gates, every other area has its own
+const mbPaneKey = a => a.kind === 'gate' && a.g.idx != null ? `basin${a.g.idx}` : a.kind === 'basin' ? `basin${a.k}` : a.key;
 const mbPalette = ['#1f77b4', '#d62728', '#2ca02c', '#9467bd', '#ff7f0e', '#17becf', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22'];
 const mbGateColors = ['#ff3ea5', '#00b4ff', '#ffb000', '#7cfc00', '#c77dff'];
 const mbMaxDates = 150;  // discharge for at most this many products (the newest in the time range)
@@ -100,9 +100,15 @@ function mbAreas() {
   const a = [{ key: 'all', label: sh.all, kind: 'all' }, ...Object.keys(mbMar?.regions || sh.regions).sort().map(r => ({ key: r, label: sh.regions[r] || r, kind: 'region' })),
     ...(mbMar?.shelves ? [{ key: 'shelves', label: sh.shelves, kind: 'shelves' }] : []), ...mbPicked.map(k => ({ key: `b${k}`, label: mbName(k), kind: 'basin', k }))];
   a.forEach((x, i) => { x.color = mbPalette[i % mbPalette.length]; });
-  // gates under their basin: its row (the whole basin, keyed by its first gate), then theirs, indented
+  // gates under their basin: a picked basin's row, else the basin's own row (the whole basin, keyed by its first gate),
+  // then theirs, indented
   const gateRow = (g, indent) => ({ key: `g${g.n}`, label: `Upstream of gate ${g.n}${g.parts.length > 1 ? ` (${g.parts.length} parts)` : ''}`, kind: 'gate', g, color: g.color, indent });
+  for (const k of mbPicked) {
+    const at = a.findIndex(x => x.key === `b${k}`);
+    a.splice(at + 1, 0, ...mbGateList.filter(g => g.idx === k).map(g => gateRow(g, true)));
+  }
   for (const g of mbGateList) {
+    if (g.idx != null && mbPicked.includes(g.idx)) continue;
     if (g.idx == null) { a.push(gateRow(g, false)); continue; }
     const same = mbGateList.filter(h => h.idx === g.idx);
     if (same[0] !== g) continue;
@@ -123,13 +129,7 @@ function mbLoad() {
 }
 
 // The basin under a map coordinate (its feature), with Basins drawn; null if none.
-function mbBasinAt(coord) {
-  for (const f of boundsLayer.getSource().getFeatures()) {
-    if (f.get('kind') !== 'basins' || f.get('label') || f.get('idx') == null || !ol.extent.containsCoordinate(f.getGeometry().getExtent(), coord)) continue;
-    if (f.getGeometry().getCoordinates().filter(r => inRing(r, coord)).length % 2) return f;
-  }
-  return null;
-}
+const mbBasinAt = coord => basinFeatureAt(coord, 'basins');
 // the readout's addition for a basin: its name (unless the outline has it) and region
 function mbNote(f) {
   const b = mbSheet === viewCode && mbMar?.basins[f.get('idx')];
@@ -139,10 +139,12 @@ function mbPickAt(coord) {
   const f = mbBasinAt(coord);
   if (!f) { $('mbNote').textContent = 'No basin there: click inside a basin outline.'; return; }
   const k = f.get('idx'), at = mbPicked.indexOf(k);
-  if (at >= 0) { mbPicked.splice(at, 1); mbOn.delete(`b${k}`); } else { mbPicked.push(k); mbTick(`b${k}`); }
+  if (at >= 0) { mbPicked.splice(at, 1); mbOn.delete(`b${k}`); }
+  else { for (const g of mbGateList) if (g.idx === k) mbOn.delete(`w${g.n}`); mbPicked.push(k); mbTick(`b${k}`); }  // its gates' basin row merges into it
   mbRefresh();
 }
-function mbBasinsOn() { if (!$('boundsOn').checked) { $('boundsOn').checked = true; return refreshBounds(); } return Promise.resolve(); }
+// draw the basins the totals are for: Greenland's glacier basins, Antarctica's IMBIE (regional) basins
+function mbBasinsOn() { const id = viewCode === 'EPSG:3031' ? 'regionsOn' : 'boundsOn'; if (!$(id).checked) { $(id).checked = true; return refreshBounds(); } return Promise.resolve(); }
 function mbSetPick(on) {
   mbPick = on;
   $('mbPickBtn').textContent = on ? 'Done picking' : 'Pick basins';
@@ -225,7 +227,9 @@ function mbGateFeatures() {
 async function mbGateUpdate(g) {
   await mbBasinsOn();
   const p0 = g.parts[0], c0 = cumDist(p0), f = mbBasinAt(alongPath(p0, c0, c0[c0.length - 1] / 2)) || mbBasinAt(p0[0]) || mbBasinAt(p0[p0.length - 1]);
-  g.idx = f ? f.get('idx') : null; g.ring = f ? basinRing(f) : null;
+  // the catchment is traced within the gate's glacier basin in Antarctica (an IMBIE basin holds many glaciers)
+  const gf = viewCode === 'EPSG:3031' ? basinFeatureAt(alongPath(p0, c0, c0[c0.length - 1] / 2), 'glacierBasins') : null;
+  g.idx = f ? f.get('idx') : null; g.ring = gf ? basinRing(gf) : f ? basinRing(f) : null;
   g.ext = g.parts.map(p => p);  // the lines the discharge crosses: the parts as drawn
   g.fluxKey = null; g.region = null; g.areaKey = null;
   mbGateFeatures();
@@ -482,12 +486,13 @@ function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
   const panes = [...groups.values()].map(as => {
     const keys = as.map(a => a.key), all = every.filter(s => keys.includes(s.area.key)), on = ser.filter(s => keys.includes(s.area.key));
     const left = on.filter(s => !s.right), right = on.filter(s => s.right);
-    const label = as.length > 1 ? `Upstream of gates ${as.map(a => a.g.n).join(', ')}: ${mbName(as[0].g.idx)}` : as[0].label;
+    const ga = as.filter(a => a.kind === 'gate'), ba = as.find(a => a.kind === 'basin');
+    const label = as.length === 1 ? as[0].label : `${ba ? ba.label : mbName(ga[0].g.idx)}${ga.length ? ` and upstream of gate${ga.length > 1 ? 's' : ''} ${ga.map(a => a.g.n).join(', ')}` : ''}`;
     return { as, keys, label, all, on, left, right, l: left.length ? range(left) : [-1, 1], r: right.length ? range(right) : [-1, 1] };
   });
   const paneOf = s => panes.find(q => q.keys.includes(s.area.key));
   const dashOf = s => { const q = paneOf(s); return q.keys.length > 1 ? mbGateDashes[q.keys.indexOf(s.area.key) % mbGateDashes.length] : []; };
-  const nameOf = s => (paneOf(s).keys.length > 1 ? `gate ${s.area.g.n} ` : '') + vName[s.v];
+  const nameOf = s => (paneOf(s).keys.length > 1 ? (s.area.kind === 'gate' ? `gate ${s.area.g.n} ` : 'basin ') : '') + vName[s.v];
   const L = Math.max(44, ...panes.map(q => yAxisLeft(ctx, ...q.l))), pw = W - L - R;
   for (const q of panes) {  // legend rows, measured from the top of the pane's legend (dy)
     ctx.font = '600 11px "Atkinson Hyperlegible", sans-serif';

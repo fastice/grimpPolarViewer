@@ -52,7 +52,8 @@
       <label><input id="footOn" type="checkbox" checked> Footprints</label>
       <label><input id="namesOn" type="checkbox"> Glacier names</label>
       <label><input id="frontsOn" type="checkbox"> Glacier fronts</label>
-      <label><input id="boundsOn" type="checkbox"> Basins</label>
+      <label><input id="boundsOn" type="checkbox"> Glacier basins</label>
+      <label><input id="regionsOn" type="checkbox"> Regional basins</label>
       <label><input id="glOn" type="checkbox"> Dated grounding lines</label>
       <label><input id="arrowsOn" type="checkbox"> Flow arrows</label>
       <label><input id="particlesOn" type="checkbox"> Flow particles</label>
@@ -70,7 +71,8 @@
       <div class="ends"><span id="frontsMin"></span><span class="note">winter fronts</span><span id="frontsMax"></span></div>
     </div>
     <div id="coastLegend" class="note" hidden><button type="button" class="bkey" data-kind="groundingLine" aria-pressed="true"><span class="swatch" style="border-color:#fff"></span>grounding line</button><button type="button" class="bkey" data-kind="iceFront" aria-pressed="true"><span class="swatch" style="border-color:#4fd8ff"></span>ice front (2026 mask)</button></div>
-    <div id="boundsLegend" class="note" hidden><span class="swatch" style="border-color:#ffd23f;border-top-style:dashed"></span><span id="basinsKey">IMBIE basins</span></div>
+    <div id="boundsLegend" class="note" hidden><span class="swatch" style="border-color:#ffd23f;border-top-style:dashed"></span><span id="basinsKey">glacier basins</span></div>
+    <div id="regionsLegend" class="note" hidden><span class="swatch" style="border-color:#ff9f1c"></span><span id="regionsKey">regional basins</span></div>
     <div id="glLegend" hidden><div class="dual yr"><div class="track" id="glBar"><div class="shade" id="glShadeL"></div><div class="shade" id="glShadeR"></div></div><div class="band" id="glBand"></div>
         <input id="glLo" type="range" aria-label="First year of grounding lines shown"><input id="glHi" type="range" aria-label="Last year of grounding lines shown"></div>
       <div class="ends"><span id="glMin"></span><span class="note">grounding lines, Amundsen Sea (UCI AIV)</span><span id="glMax"></span></div></div>

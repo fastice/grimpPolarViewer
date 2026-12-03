@@ -224,9 +224,10 @@ from the GrIMP DEM (*elevation 1253 m (ellipsoid)*, height above the WGS84 ellip
 
 In Antarctica, **Coastlines** draws the UCI AIV grounding line (white) and the ice front and coast of the GrIMP
 2026 ice mask (cyan, with ice shelf names as you zoom in); click either entry in its legend to hide or show
-that line. Tick **Basins** for the drainage basins (dashed yellow): IMBIE (UCI AIV) in Antarctica, with their labels,
-and the UCI glacier basins of Mouginot and Rignot (2019) in Greenland (tick **Glacier names** to label them).
-Point at a basin for its area in km². This is the true area on the ground (on the WGS84 ellipsoid), not the area
+that line. Tick **Glacier basins** for the glacier drainage basins (dashed yellow): the 199 UCI AIV glacier basins in
+Antarctica, with their labels, and the UCI glacier basins of Mouginot and Rignot (2019) in Greenland (tick **Glacier
+names** to label them). Tick **Regional basins** for the larger ones (solid orange, labeled): the 18 IMBIE basins in
+Antarctica and the seven Mouginot and Rignot regions in Greenland. Point at a basin for its area in km². This is the true area on the ground (on the WGS84 ellipsoid), not the area
 on the polar stereographic map, which the projection's scale distortion makes up to a few percent larger or smaller.
 Tick **Dated grounding lines** for the UCI AIV InSAR grounding lines of the Amundsen Sea glaciers (Pine Island,
 Thwaites, Pope, Smith, Kohler, Getz, Abbot and others) from 1992 to 2025, colored from blue (oldest) to red
@@ -446,7 +447,7 @@ click the last point again) to end it. Draw it across the whole glacier, to slow
 through the line as drawn, and the note says so when the ice still moves at an end. **+part** in the gate's row adds
 another line to the same gate, for example across a second outlet; drag a gate's points to move them, and × deletes
 it. The gate's area (shaded on the map) is its catchment: the ice of the basin it lies in (Mouginot and Rignot, 2019,
-in Greenland; the IMBIE basins in Antarctica) whose flow, traced down the newest velocity product in the time range at
+in Greenland; the glacier basins in Antarctica) whose flow, traced down the newest velocity product in the time range at
 about 1 km, crosses one of its parts. A gate far up a glacier gets the smaller catchment above it, and a gate across
 Pine Island Glacier gets Pine Island's catchment rather than the whole Amundsen Sea sector (where the velocity
 product ends, the trace stops, so a catchment beyond its edge is cut short). The discharge through the
@@ -708,7 +709,7 @@ These are display-only: the viewer does not download them. Get them from their d
 - Greenland glacier names: Bjørk, A. A., et al. (2015), Brief communication: Getting Greenland's glaciers
   right, a new data set of all official Greenlandic glacier names, *The Cryosphere*, 9, 2215-2218,
   <https://doi.org/10.5194/tc-9-2215-2015>.
-- Antarctic grounding line, ice shelves and IMBIE basins, from the University of California, Irvine (UCI AIV):
+- Antarctic grounding line, ice shelves, IMBIE basins and glacier basins, from the University of California, Irvine (UCI AIV):
   NSIDC-0709 v2, MEaSUREs Antarctic Boundaries for IPY 2007-2009 from Satellite Radar, <https://doi.org/10.5067/AXE4121732AD>.
 - Greenland glacier basins, from the University of California, Irvine (UCI): Mouginot, J. and Rignot, E. (2019), Glacier catchments/basins for the Greenland Ice
   Sheet, Dryad, <https://doi.org/10.7280/D1WT11> (used in Mouginot et al. (2019), Forty-six years of Greenland

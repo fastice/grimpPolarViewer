@@ -1,8 +1,11 @@
 // Antarctic and Greenland reference lines (display only), each behind its own checkbox:
-// - Basins: the IMBIE drainage basins of NSIDC-0709 v2 (data/antarcticBoundaries.json) with their labels in
-//   Antarctica (EPSG:3031); the Mouginot and Rignot (2019) glacier basins (data/greenlandBasins.json), unlabeled
-//   (Glacier names labels the glaciers), in Greenland (EPSG:3413). Dashed yellow. The readout gives the basin
-//   under the pointer and its true area (basinNote).
+// - Glacier basins: the 199 glacier basins of NSIDC-0709 v2 (data/antarcticBoundaries.json, glacierBasins) with
+//   their labels in Antarctica (EPSG:3031); the Mouginot and Rignot (2019) glacier basins (data/greenlandBasins.json,
+//   basins), unlabeled (Glacier names labels the glaciers), in Greenland (EPSG:3413). Dashed yellow.
+// - Regional basins: the 18 IMBIE basins of NSIDC-0709 v2 (basins) in Antarctica; the seven Mouginot and Rignot
+//   regions (regions, each the union of its basins) in Greenland. Solid orange, labeled. Kind 'basins' in each file
+//   is the one the Mass budget totals are indexed by (idx). The readout gives the basins under the pointer and their
+//   true areas (basinNote).
 // - Coastlines, in Antarctica only, in place of the GIBS coastline (which misplaces them): the NSIDC-0709
 //   grounding line (white, from the same file) and the ice front and coast of the September 2026 GrIMP ice mask
 //   (data/antarcticIceFront.json, cyan), with the NSIDC-0709 ice shelf names finer than boundsShelfRes m per
@@ -16,28 +19,36 @@ const boundsUrl = 'data/antarcticBoundaries.json', iceFrontUrl = 'data/antarctic
 // Per projection: the files read the first time Basins (or Antarctic Coastlines) needs them, the basin legend text
 // and the source they fill.
 const boundsSets = {
-  'EPSG:3031': { urls: [boundsUrl, iceFrontUrl], what: 'Antarctic boundaries', basins: 'IMBIE basins (UCI AIV)', source: new ol.source.Vector() },
-  'EPSG:3413': { urls: ['data/greenlandBasins.json'], what: 'Greenland basins', basins: 'glacier basins (UCI, Mouginot 2019)', source: new ol.source.Vector() },
+  'EPSG:3031': { urls: [boundsUrl, iceFrontUrl], what: 'Antarctic boundaries', basins: 'glacier basins (NSIDC-0709 v2, UCI AIV)', regions: 'IMBIE basins (UCI AIV)', source: new ol.source.Vector() },
+  'EPSG:3413': { urls: ['data/greenlandBasins.json'], what: 'Greenland basins', basins: 'glacier basins (UCI, Mouginot 2019)', regions: 'regions (Mouginot and Rignot 2019)', source: new ol.source.Vector() },
 };
+// The feature kinds Glacier basins (boundsOn) and Regional basins (regionsOn) draw, per projection, and those shown.
+const basinKinds = { 'EPSG:3031': { glacier: 'glacierBasins', region: 'basins' }, 'EPSG:3413': { glacier: 'basins', region: 'regions' } };
+const isBasinKind = kind => kind === 'basins' || kind === 'glacierBasins' || kind === 'regions';
+let basinShown = [];
 const casing = w => new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.55)', width: w });
 const boundsStyles = {
   groundingLine: [new ol.style.Style({ stroke: casing(3.5) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#ffffff', width: 1.75 }) })],
   iceFront: [new ol.style.Style({ stroke: casing(3) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#4fd8ff', width: 1.25 }) })],
   // a dark casing under the yellow dashes: yellow alone vanishes over the yellow-brown slow speeds near the coast
   basins: [new ol.style.Style({ stroke: casing(3.5) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#ffd23f', width: 1.75, lineDash: [6, 5] }) })],
+  regions: [new ol.style.Style({ stroke: casing(4.5) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#ff9f1c', width: 2.5 }) })],
 };
 const boundsLabel = (text, color, bold) => new ol.style.Style({ text: new ol.style.Text({ text, font: `${bold ? 600 : 400} 12px system-ui, sans-serif`,
   fill: new ol.style.Fill({ color }), stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.85)', width: 3 }), overflow: true }) });
 // Basins draws the basin features of the source, Antarctic Coastlines the rest (both share the Antarctic source).
 const boundsLayer = new ol.layer.Vector({ source: boundsSets['EPSG:3031'].source, zIndex: 5, visible: false, declutter: true, style: f => {
-  if (f.get('kind') !== 'basins') return null;
-  return !f.get('label') ? boundsStyles.basins : f.get('name') ? boundsLabel(f.get('name'), '#ffd23f', true) : null;
+  const kind = f.get('kind');
+  if (!basinShown.includes(kind)) return null;
+  const regional = basinKinds[viewCode]?.region === kind;
+  if (!f.get('label')) return regional ? boundsStyles.regions : boundsStyles.basins;
+  return f.get('name') ? boundsLabel(f.get('name'), regional ? '#ff9f1c' : '#ffd23f', true) : null;
 } });
 map.addLayer(boundsLayer);
 const coastOff = new Set();
 const coastVecLayer = new ol.layer.Vector({ source: boundsSets['EPSG:3031'].source, zIndex: 4, visible: false, declutter: true, style: (f, res) => {
   const kind = f.get('kind');
-  if (kind === 'basins' || coastOff.has(kind === 'iceShelves' ? 'iceFront' : kind)) return null;
+  if (isBasinKind(kind) || coastOff.has(kind === 'iceShelves' ? 'iceFront' : kind)) return null;
   if (!f.get('label')) return boundsStyles[kind];
   return f.get('name') && res <= boundsShelfRes ? boundsLabel(f.get('name'), '#4fd8ff', false) : null;
 } });
@@ -54,11 +65,14 @@ const glLayer = new ol.layer.Vector({ source: glSource, zIndex: 5, visible: fals
 map.addLayer(glLayer);
 
 async function refreshBounds() {
-  const set = boundsSets[viewCode], ant = viewCode === 'EPSG:3031', on = $('boundsOn').checked && !!set, coast = ant && $('coastOn').checked;
-  $('boundsOn').disabled = !set;
-  if (set) { boundsLayer.setSource(set.source); $('basinsKey').textContent = set.basins; }
+  const set = boundsSets[viewCode], ant = viewCode === 'EPSG:3031', glac = $('boundsOn').checked && !!set, reg = $('regionsOn').checked && !!set;
+  const on = glac || reg, coast = ant && $('coastOn').checked, kinds = basinKinds[viewCode];
+  $('boundsOn').disabled = $('regionsOn').disabled = !set;
+  if (set) { boundsLayer.setSource(set.source); $('basinsKey').textContent = set.basins; $('regionsKey').textContent = set.regions; }
+  basinShown = kinds ? [glac && kinds.glacier, reg && kinds.region].filter(Boolean) : [];
+  boundsLayer.changed();
   boundsLayer.setVisible(on); coastVecLayer.setVisible(coast); $('coastLegend').hidden = !coast;
-  $('boundsLegend').hidden = !on;
+  $('boundsLegend').hidden = !glac; $('regionsLegend').hidden = !reg;
   const dated = ant && $('glOn').checked;
   $('glOn').disabled = !ant; glLayer.setVisible(dated); $('glLegend').hidden = !dated;
   if (dated && !glSource.getFeatures().length) loadGroundingLines();
@@ -67,14 +81,14 @@ async function refreshBounds() {
   set.loading ||= Promise.all(set.urls.map(getJson)).then(([b, f]) => (f ? { ...b, iceFront: f.rings } : b));
   let d;
   try { d = await set.loading; } catch (e) {
-    set.loading = null; $('boundsOn').checked = false; boundsLayer.setVisible(false); $('boundsLegend').hidden = true;
+    set.loading = null; $('boundsOn').checked = $('regionsOn').checked = false; boundsLayer.setVisible(false); $('boundsLegend').hidden = $('regionsLegend').hidden = true;
     setStatus(`Could not read the ${set.what} (${e.message})`); return;
   }
   if (set.source.getFeatures().length) return;
   const features = [];
   const toPts = xy => { const pts = []; for (let k = 0; k < xy.length; k += 2) pts.push([xy[k], xy[k + 1]]); return pts; };
   if (d.iceFront) features.push(new ol.Feature({ geometry: new ol.geom.MultiLineString(d.iceFront.map(toPts)), kind: 'iceFront' }));
-  for (const kind of ['basins', 'iceShelves', 'groundingLine']) {
+  for (const kind of ['basins', 'glacierBasins', 'regions', 'iceShelves', 'groundingLine']) {
     for (const [idx, [name, ...rings]] of (d[kind] || []).entries()) {  // idx: the basin's index in the file (Basin totals)
       const lines = rings.map(toPts);
       if (kind !== 'iceShelves') features.push(new ol.Feature({ geometry: new ol.geom.MultiLineString(lines), kind, name: name.replace(/_/g, ' '), idx }));
@@ -147,21 +161,29 @@ function basinArea(rings) {
     return [s[0] + sign * t, s[1] + sign * mp];
   }, [0, 0]);
 }
-// Readout line for the basin under a map coordinate ('' when none or Basins is off): its name and true area.
+// The basin feature of a kind under a map coordinate (inside an odd number of its rings), or null; the source holds
+// every kind of the file once any of its layers has been drawn.
+function basinFeatureAt(coord, kind) {
+  for (const f of boundsLayer.getSource().getFeatures()) {
+    if (f.get('kind') !== kind || f.get('label') || f.get('idx') == null || !ol.extent.containsCoordinate(f.getGeometry().getExtent(), coord)) continue;
+    if (f.getGeometry().getCoordinates().filter(r => inRing(r, coord)).length % 2) return f;
+  }
+  return null;
+}
+// Readout lines for the basins shown under a map coordinate ('' when none): glacier basin, then region, each with its
+// name and true area.
 function basinNote(coord) {
   if (!boundsLayer.getVisible()) return '';
-  for (const f of boundsLayer.getSource().getFeatures()) {
-    if (f.get('kind') !== 'basins' || f.get('label') || !ol.extent.containsCoordinate(f.getGeometry().getExtent(), coord)) continue;
-    const rings = f.getGeometry().getCoordinates();
-    if (rings.filter(r => inRing(r, coord)).length % 2 === 0) continue;
-    if (!f.get('area')) f.set('area', basinArea(rings), true);
-    const t = f.get('area')[0];  // the true area (the map area, f.get('area')[1], is not shown)
-    return `<b>basin${f.get('name') ? ` ${esc(f.get('name'))}` : ''}${mbNote(f)}</b> ${Math.round(t).toLocaleString('en-US')} km<sup>2</sup>`;
-  }
-  return '';
+  return basinShown.map(kind => {
+    const f = basinFeatureAt(coord, kind);
+    if (!f) return '';
+    if (!f.get('area')) f.set('area', basinArea(f.getGeometry().getCoordinates()), true);
+    const t = f.get('area')[0], what = basinKinds[viewCode].region === kind && viewCode === 'EPSG:3413' ? 'region' : 'basin';  // the true area
+    return `<b>${what}${f.get('name') ? ` ${esc(f.get('name'))}` : ''}${kind === 'basins' ? mbNote(f) : ''}</b> ${Math.round(t).toLocaleString('en-US')} km<sup>2</sup>`;
+  }).filter(Boolean).join('<br>');
 }
 map.on('change:view', refreshBounds);
-$('boundsOn').onchange = refreshBounds;
+$('boundsOn').onchange = $('regionsOn').onchange = refreshBounds;
 $('glOn').onchange = refreshBounds;
 $('coastOn').addEventListener('change', refreshBounds);
 for (const b of document.querySelectorAll('#coastLegend .bkey')) {

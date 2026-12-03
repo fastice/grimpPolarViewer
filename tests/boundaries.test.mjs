@@ -1,8 +1,9 @@
 // Reference lines. Antarctica: Coastlines (on by default) draws the NSIDC-0709 v2 grounding line and the 2026 mask
 // ice front (ice-shelf names only when zoomed in) in place of the GIBS coastline, its legend entries toggling
-// each; Basins (off by default) the 19 IMBIE basins with their labels; Dated grounding lines the NSIDC-0498 v2.1
-// Amundsen Sea lines with a year slider and readout. Greenland: the GIBS coastline, Basins the 251 Mouginot and
-// Rignot (2019) basins unlabeled, Dated grounding lines disabled.
+// each; Glacier basins (off by default) the 199 NSIDC-0709 glacier basins with their labels, Regional basins the 19
+// IMBIE basins; Dated grounding lines the NSIDC-0498 v2.1 Amundsen Sea lines with a year slider and readout.
+// Greenland: the GIBS coastline, Glacier basins the 251 Mouginot and Rignot (2019) basins unlabeled, Regional basins
+// the seven regions labeled, Dated grounding lines disabled.
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, dragRange, text, hidden, shot, sleep, finish } from './lib.mjs';
 
 let { browser, page: p } = await openViewer(catalogs.aseAnnual);
@@ -36,12 +37,17 @@ await key('groundingLine');
 
 // Basins
 check('Basins and Dated grounding lines off by default, enabled in Antarctica', (await box('boundsOn')).on === false && !(await box('boundsOn')).disabled
+  && (await box('regionsOn')).on === false && !(await box('regionsOn')).disabled
   && (await box('glOn')).on === false && !(await box('glOn')).disabled && (await hidden(p, 'boundsLegend')) && (await hidden(p, 'glLegend')));
 await p.click('#boundsOn'); await sleep(500);
+const gb = await drawn(5);
+check('Glacier basins: 199 NSIDC-0709 basins with labels (Pine Island, Thwaites), legend shown, Coastlines still drawn', gb.visible && gb.kinds === 'glacierBasins' && gb.n === 199
+  && ['Pine Island', 'Thwaites', 'Totten'].every(n => gb.labels.includes(n)) && !(await hidden(p, 'boundsLegend')) && /glacier basins/.test(await text(p, 'basinsKey'))
+  && (await drawn(4)).kinds === 'groundingLine,iceFront', { ...gb, labels: gb.labels.length });
+await p.click('#boundsOn'); await p.click('#regionsOn'); await sleep(500);
 const b = await drawn(5);
-check('Basins: 19 IMBIE basins with labels, legend shown, Coastlines still drawn', b.visible && b.kinds === 'basins' && b.n === 19 && ['Ep-F', 'A-Ap'].every(n => b.labels.includes(n))
-  && !b.labels.includes('Pine Island') && !b.labels.includes('Ross West') && !(await hidden(p, 'boundsLegend')) && (await text(p, 'basinsKey')) === 'IMBIE basins (UCI AIV)'
-  && (await drawn(4)).kinds === 'groundingLine,iceFront', { ...b, labels: b.labels });
+check('Regional basins: 19 IMBIE basins with labels, their legend shown', b.visible && b.kinds === 'basins' && b.n === 19 && ['Ep-F', 'A-Ap'].every(n => b.labels.includes(n))
+  && !b.labels.includes('Pine Island') && !(await hidden(p, 'regionsLegend')) && (await hidden(p, 'boundsLegend')) && (await text(p, 'regionsKey')) === 'IMBIE basins (UCI AIV)', { ...b, labels: b.labels });
 await sleep(1000); await shot(p, 'boundariesAse');
 
 // Dated grounding lines (NSIDC-0498 v2.1)
@@ -77,8 +83,8 @@ await p.click('#coastOn'); await sleep(200);
 check('unticking Coastlines hides its lines and legend only', !(await drawn(4)).visible && (await hidden(p, 'coastLegend')) && (await drawn(5)).visible && !(await hidden(p, 'glLegend')));
 await p.click('#glOn'); await sleep(200);
 check('unticking Dated grounding lines hides them and their legend', (await hidden(p, 'glLegend')) && !(await p.evaluate(`${glLayer}.getVisible()`)));
-await p.click('#boundsOn'); await sleep(200);
-check('unticking Basins hides them and the legend', (await hidden(p, 'boundsLegend')) && !(await drawn(5)).visible);
+await p.click('#regionsOn'); await sleep(200);
+check('unticking Regional basins hides them and the legend', (await hidden(p, 'regionsLegend')) && !(await drawn(5)).visible);
 await browser.close();
 
 ({ browser, page: p } = await openViewer(catalogs.glAnnual));
@@ -89,5 +95,9 @@ await p.waitForFunction(() => window.grimpViewer.map.getLayers().getArray().some
 const g = await drawn(5);
 check('251 Greenland basins (no ice caps, none under 10 km2), unlabeled, legend names Mouginot', g.visible && g.kinds === 'basins' && g.n === 251 && g.labels.length === 0
   && /Mouginot/.test(await text(p, 'basinsKey')) && !(await hidden(p, 'boundsLegend')), { ...g, labels: g.labels.slice(0, 5) });
+await p.click('#regionsOn'); await sleep(500);
+const gr2 = await drawn(5);
+check('Greenland Regional basins: the seven regions, labeled, with the glacier basins', gr2.kinds === 'basins,regions' && gr2.n === 258
+  && ['NW', 'NO', 'NE', 'CE', 'SE', 'SW', 'CW'].every(n => gr2.labels.includes(n)) && !(await hidden(p, 'regionsLegend')), { ...gr2, labels: gr2.labels });
 await zoomTo(p, await toMap(p, -49.1, 69.2), 300e3); await sleep(2000); await shot(p, 'boundariesGreenland');
 await finish(browser);
