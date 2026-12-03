@@ -25,6 +25,10 @@ This is the reference and maintainer guide. The illustrated tour for users is th
 | `tools/makeBksParquet.py` | Catalog builder for the uncalibrated S1 backscatter mosaics (Greenland, Amundsen Sea; newest version per window). |
 | `tools/makeSingleCogParquet.py` | One-item catalog for a single COG (e.g. a display mosaic). |
 | `tools/makeGrimpLayers.py` | GrIMP DEM (NSIDC-0715 v2 tiles -> one 30 m float32 COG, averaged overviews) and land ice / ocean mask (NSIDC-0714 v1.2 15 m tiles -> per epoch one class COG, 1 ice 2 land 3 water 0 no data, mode overviews), and their two catalogs. The mask asset carries `classification:classes` (value, name, `color_hint`). Any single-band asset with them is a class map (`classMode`): `classStyle` (a WebGL `match` on the value, no interpolation), the key in the legend and figures, class names in the readout, frames colored by `classFrame`; no stretch, anomaly or Show only. |
+| `tools/makeSmbLayers.py`, `tools/makeSmbBasinTotals.py` | Greenland surface mass balance (display only): RACMO2.3p2 ERA5 annual grids downscaled to 1 km (`/Volumes/insar10/ian/SMB/RACMO2.3p2-ERA5-1940-2025/annualDownscaled`, made by `downscaleRacmo.py` there) -> one COG per calendar year (asset `smb`, unit `m w.e./yr`, 0 off the ice set to no data) and `racmo-smb.parquet`; then `racmo-smb-basinTotals.json` beside it: per year the total (Gt/yr) of every basin of `src/data/greenlandBasins.json` (in its order, names and Mouginot regions from the shapefile), each region and the whole grid, summed at full resolution with true cell areas. A catalog whose asset unit is `m w.e./yr` gets the Basin totals section (`basinTotals.js`) when `<catalog>-basinTotals.json` exists. Rebuild the totals whenever the basin file changes. |
+| `tools/makeBedMachine.py` | BedMachine Greenland v7 (150 m) and Antarctica v4.1 (500 m) NetCDF (`/Volumes/insar1/ian/viewerLayers/raw/bedmachine`) -> thickness (no data off the ice), bed, surface (no data over the ocean), errbed and mask (class map) COGs and a one-item catalog each, under `public/display/bedmachine-<sheet>/<version>/`. `fluxGate.js` reads thickness and errbed from there by URL (`bmItems`). Display only. |
+| `tools/makeMarLayers.py` | MAR v3.14 ERA5 monthly 1 km (ftp.climato.be, read over HTTP byte ranges: only `SMBcorr` and `RUcorr`, one chunk each per year, ~90 s) -> yearly SMB and runoff COGs (m w.e./yr) on the RACMO grid with its no-data (ice) mask; also `EE`, giving an ablation COG (RUcorr + EE; SF + RF − RUcorr − EE closes SMBcorr within 4% on the ice, 2020); then `makeSmbLayers.py catalog --model mar` (assets smb, ablation) and `makeSmbBasinTotals.py --model mar` (collection `public/display/mar-smb/`). The viewer shows MAR only (2026-12-03, Ian: RACMO after more investigation; its collection stays on Kopah without a preset, and our downscaling lacks Noël's bare-ice albedo correction, about 60 Gt/yr of runoff). The gate's SMB and ablation upstream read MAR (`smbModel` in `fluxGate.js`). |
+| `tools/makeAtl15Layers.py` | ICESat-2 ATL15 (release 006, `/Volumes/ice1/ben/ATL15/rel006/0332_v2`, Greenland monthly 2.5 km and quarterly 1 km) -> per epoch dh and dh_sigma COGs, a catalog (items start = end = the epoch), and for the monthly product `atl15-gl-1mo-basinTotals.json` (volume change, km3: dh times the product's `ice_area`, which is already the true area, per basin, region and grid; `times` instead of `years`). |
 | `tools/makeGreenlandBasins.py` | Writes `src/data/greenlandBasins.json` from the Mouginot and Rignot (2019) basin shapefile. |
 | `tools/makeIceFront.py` | Writes `src/data/antarcticIceFront.json` by dissolving the September 2026 GrIMP ice-mask outlines (`coastNotOcean_all.vrt`). |
 | `tools/makeAseGroundingLines.py` | Writes `src/data/aseGroundingLines.json` from the NSIDC-0498 v2.1 GeoPackage (Amundsen Sea glaciers). |
@@ -382,6 +386,19 @@ near the top of the map, clear of the time-series plot).
 
 Checked against GDAL: the middle sample of the 2024-25 annual speed line (x -176.123 km,
 y -2277.678 km) is 294.27005 m/yr in the viewer and from `gdallocationinfo`.
+
+**Ice flux through the line** (`fluxGate.js`; velocity products, polar views): for each drawn line (not flow
+lines) and each date on the plot, samples every 25 m (at most 4000), each the full-resolution pixel under it, of
+vx, vy, ex, ey and BedMachine thickness and errbed; Q = sum H (v . n) dl / k (n to the right of A to B, k the
+polar stereographic scale factor, H = 0 where thickness is no data), times 917 kg/m3. Velocity gaps on the ice
+are filled linearly along the line and the covered share of the ice reported; the error is the quadrature sum
+of the thickness and velocity terms, each summed as fully correlated. Cached per line and vx href; redone
+300 ms after the profile plot redraws. Checked: Jakobshavn gate (-49.55 E, 69.10 N to 69.26 N), 2024-25 annual:
+41.35 Gt/yr in the viewer, 41.25 from an independent GDAL sum every 20 m (0.25%); 17.8 km of ice, error 3.3.
+Display only (not saved): BedMachine is not a GrIMP product.
+
+**Display-only collections:** a catalog under `public/display/bedmachine-`, `racmo-smb/`, `mar-smb/` or `atl15-`
+(`displayOnlyRe`) sets `body.displayOnly`, which hides Download, Save for QGIS, and the CSV and Python saves.
 
 ### Animation
 

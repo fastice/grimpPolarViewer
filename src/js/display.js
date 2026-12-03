@@ -53,6 +53,7 @@ function showAsset(key) {
   classMode = !rgbMode && !!a['classification:classes'];
   pfOnShown(plotAsset());
   if (dgStatsOf) dgStatsRefresh();
+  if (btData) btRefresh();  // SMB or runoff totals
   refreshArrows(); refreshContours(); refreshParticles();
   $('stretchCtl').hidden = rgbMode || classMode; $('rgbNote').hidden = !rgbMode && !classMode;
   // a class map (e.g. the land ice / ocean mask) lists its classes' colors; RGB images are shown as stored
@@ -86,11 +87,12 @@ function showAsset(key) {
   clipMoved = false;
   $('logRow').hidden = stretchMode !== 'zero'; $('logScale').checked = logScale;
   clipWhere();
+  const diverging = key === 'smb' || key === 'dh' ? 'red-white-blue' : 'blue-white-red', isDiv = c => c === 'blue-white-red' || c === 'red-white-blue';
   if (stretchMode === 'symmetric') {
-    if ($('cmap').value !== 'blue-white-red') { lastSeqCmap = $('cmap').value; $('cmap').value = 'blue-white-red'; }
+    if ($('cmap').value !== diverging) { if (!isDiv($('cmap').value)) lastSeqCmap = $('cmap').value; $('cmap').value = diverging; }
   } else if (!cmapChosen) {
-    $('cmap').value = key === 'vv' ? (logScale ? 'browse' : 'viridis') : 'gray';  // speed opens in browse colors until a map is picked
-  } else if ($('cmap').value === 'blue-white-red') {
+    $('cmap').value = key === 'vv' ? (logScale ? 'browse' : 'viridis') : key === 'runoff' || key === 'ablation' ? 'magma' : 'gray';  // speed opens in browse colors until a map is picked
+  } else if (isDiv($('cmap').value)) {
     $('cmap').value = lastSeqCmap;
   }
   setColormap($('cmap').value || 'gray');

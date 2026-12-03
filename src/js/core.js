@@ -11,12 +11,18 @@ const presets = [
   ['NSIDC-0481 TSX glacier site velocity v5 (2008-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0481/v05/nsidc-0481.parquet', 'N'],
   ['NSIDC-0715 GrIMP DEM v2, 30 m (2008-2020 imagery)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0715/v02/nsidc-0715.parquet', 'N'],
   ['NSIDC-0714 GIMP land ice / ocean mask, 15 m (2000, 2015, 2020)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0714/v01/nsidc-0714.parquet', 'N'],
+  ['Greenland BedMachine v7: thickness, bed, surface (150 m)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-greenland/v7/bedmachine-greenland.parquet', 'N'],
+  ['Greenland surface mass balance and ablation, MAR v3.14 ERA5 1 km (1940-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb.parquet', 'N'],
+  ['Greenland ICESat-2 ATL15 height change, monthly 2.5 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo.parquet', 'N'],
+  ['Greenland ICESat-2 ATL15 height change, quarterly 1 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-3mo/atl15-gl-3mo.parquet', 'N'],
   ['Antarctica NISAR gamma0 25 m (Aug-Sep 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/nisar-gcov-ant-25m.parquet', 'S'],
+  ['Antarctica BedMachine v4.1: thickness, bed, surface (500 m)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-antarctica/v4.1/bedmachine-antarctica.parquet', 'S'],
   ['Amundsen Sea (PIG) S1 quarterly velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/quarterly/ase-quarterly.parquet', 'S'],
   ['Amundsen Sea (PIG) S1 annual velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/annual/ase-annual.parquet', 'S'],
   ['Amundsen Sea (PIG) S1 backscatter (uncalibrated, 2015-Feb 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/backscatter/v04/ase-backscatter.parquet', 'S'],
 ];
 let hemi = 'N';
+const displayOnlyRe = /\/public\/display\/(bedmachine-|racmo-smb\/|mar-smb\/|atl15-)/;
 // Go to: well-known glaciers and regions per hemisphere [name, lon, lat, half-width of the view in km]. The
 // points are those of the glacier-name list (Greenland) and the SCAR gazetteer (Antarctica).
 const goToPlaces = {
@@ -93,6 +99,8 @@ const cmaps = {
   cividis: ['#00224e', '#123570', '#3b496c', '#575d6d', '#707173', '#8a8678', '#a59c74', '#c3b369', '#e1cc55', '#fee838'],
   // Diverging for signed velocity: blue negative, white exactly at 0 (middle stop), red positive.
   'blue-white-red': ['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#ffffff', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f'],
+  // the same reversed, for mass balance: red ablation (negative), blue accumulation
+  'red-white-blue': ['#67001f', '#b2182b', '#d6604d', '#f4a582', '#fddbc7', '#ffffff', '#d1e5f0', '#92c5de', '#4393c3', '#2166ac', '#053061'],
 };
 const hexRgba = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), 1];
 // the style variables: the color range, and on a log scale the values at lo (hi / lo)^(k / 32), k = 0-32

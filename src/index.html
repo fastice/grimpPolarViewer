@@ -105,6 +105,16 @@
     </div>
     </div>
   </details>
+  <details id="btSec" class="block" hidden>
+    <summary>Basin totals <span id="btYear" class="note"></span></summary>
+    <div class="block-inner">
+      <div class="row"><button id="btPickBtn" type="button">Pick basins</button><button id="btClear" type="button" class="link" hidden>Clear basins</button></div>
+      <div id="btNote" class="note">Surface mass balance (or runoff, with runoff shown) summed over the true area, in Gt/yr, for the year shown. Tick a row to plot it over every year; click the plot to show that year.</div>
+      <table id="btTable" class="numTable"><thead><tr><th></th><th>Area</th><th class="num" id="btUnit">Gt/yr</th><th></th></tr></thead><tbody></tbody></table>
+      <svg id="btPlot" class="miniPlot" role="img" aria-label="Basin totals over the years"></svg>
+      <div id="btHover" class="note"></div>
+    </div>
+  </details>
   <details id="srSec" class="block" hidden>
     <summary>Strain rates</summary>
     <div class="block-inner">
@@ -277,6 +287,13 @@
         <option value="30">30 d</option><option value="12" selected>12 d</option></select></label></div>
       <div id="pfItsNote" class="note"></div>
       <label class="optrow" id="pfElevRow" hidden><input id="pfElevOn" type="checkbox"> Elevation (GrIMP DEM) on a right axis</label>
+      <label class="optrow" id="pfFluxRow" hidden><input id="pfFluxOn" type="checkbox"> Ice flux through the line <span class="note"></span></label>
+      <label class="optrow" id="pfSnapRow" hidden><input id="pfSnap" type="checkbox"> Extend the line to the basin outline; plot the SMB (MAR) upstream</label>
+      <div id="pfFluxBox" class="block-inner" hidden>
+        <table id="pfFluxTable" class="numTable"><thead><tr id="pfFluxHead"></tr></thead><tbody></tbody></table>
+        <svg id="pfFluxPlot" class="miniPlot" role="img" aria-label="Ice flux through the line over time" hidden></svg>
+        <div id="pfFluxNote" class="note"></div>
+      </div>
       <div id="pfAxRow" class="block-inner" hidden>
         <div class="ctl"><span>Plot x range<span id="pfXLine"></span> <b id="pfXMinV"></b> to <b id="pfXMaxV"></b> km <button id="pfXAuto" type="button" class="link">Auto</button></span>
           <div id="pfXTrack" class="yslider"><div id="pfXBand" class="yband" tabindex="0" role="group" aria-label="Plot x range"></div>
@@ -403,7 +420,7 @@
       <div class="ctl"><span>Assets</span><span id="qgAssets" class="checks"></span></div>
       <div id="qgWhat" class="note"></div>
       <div class="optrow">Save as <select id="qgFmt" style="flex:none;width:auto"><option value="qgs">QGIS project (.qgs)</option><option value="qlr">layer definition (.qlr)</option></select></div>
-      <label class="optrow"><input id="qgTime" type="checkbox"> Every layer on, for QGIS's Temporal Controller</label>
+      <label class="optrow" title="Off: only the newest product of each asset is ticked, so QGIS reads and draws one. On: every layer is ticked, which the Temporal Controller needs to step through the dates; with the controller off they would all draw, stacked."><input id="qgTime" type="checkbox"> Every layer on, only to animate with QGIS's Temporal Controller</label>
       <div class="row"><button id="qgSave" type="button" disabled>Save QGIS file</button></div>
       <div id="qgNote" class="note"></div>
     </div>
@@ -482,11 +499,13 @@
 <!-- @include js/timeSeriesPlot.js -->
 <!-- @include js/profile.js -->
 <!-- @include js/profilePlot.js -->
+<!-- @include js/fluxGate.js -->
 <!-- @include js/plotPython.js -->
 <!-- @include js/names.js -->
 <!-- @include js/search.js -->
 <!-- @include js/fronts.js -->
 <!-- @include js/boundaries.js -->
+<!-- @include js/basinTotals.js -->
 <!-- @include js/measure.js -->
 <!-- @include js/digitize.js -->
 <!-- @include js/outlines.js -->

@@ -48,6 +48,8 @@ async function loadCatalog(href, push = true, file = null) {
   $('href').value = file ? '' : href;
   $('href').placeholder = file ? `${href} (from this computer)` : '';
   const p = presets.findIndex(([, u]) => u === href);
+  // Collections of other groups' data (BedMachine, RACMO) are display only: no downloads, QGIS projects, CSV or Python.
+  document.body.classList.toggle('displayOnly', !file && displayOnlyRe.test(href));
   if (p >= 0 && presets[p][2] !== hemi) setHemi(presets[p][2]);
   $('preset').value = p >= 0 ? String(p) : '';
   if (file) { const u = new URL(location.href); u.searchParams.delete('href'); history.replaceState(null, '', u); }  // the page URL names no catalog
@@ -128,6 +130,7 @@ async function loadCatalog(href, push = true, file = null) {
   if (items.length) select(want || items[items.length - 1]);
   if (siteMode && items.length && !want) setStatus($('status').textContent + siteHint);
   if (carry) restoreTsPoints(carry);
+  btLoad(href, file);
   // shared points and plotted shapes, back in their order (so they keep their colors)
   const shapes = sv?.dg ? dgFromShare(sv.dg, sv.dgn, sv.dgc) : [];
   const areas = (sv?.tsa || []).filter(([k]) => shapes[k]).sort((a, b) => a[1] - b[1]), pts = [...(sv?.pts || [])];
@@ -343,7 +346,7 @@ function pickAsset(it) {
   // A link can choose the starting asset with &asset=<name>; it applies to the first item shown.
   const wanted = startAsset && keys.includes(startAsset) ? startAsset : null;
   startAsset = null;
-  $('asset').value = wanted || (keys.includes(prev) ? prev : (['image', 'vv', 'gamma0'].find(k => keys.includes(k)) || keys[0] || ''));
+  $('asset').value = wanted || (keys.includes(prev) ? prev : (['image', 'vv', 'gamma0', 'smb', 'thickness', 'dh'].find(k => keys.includes(k)) || keys[0] || ''));
   return $('asset').value;
 }
 
@@ -365,6 +368,7 @@ function select(it, zoom = false) {
   refreshStrain();
   fillCropAssets(it);
   nsidcFor(it);
+  if (btData) btRefresh();  // the shown year's basin totals
   if (tsPlotInfo && !$('tsPlot').hidden) drawTsPlot();  // move the plot's date marker
 }
 

@@ -55,6 +55,7 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   const nc = pfCurves.length, nl = pfLines.length;  // dates on the plot, each drawn on every line
   $('pfCount').textContent = !nc ? '' : nl > 1 ? `(${nc} date${nc > 1 ? 's' : ''} on ${nl} lines)` : `(${nc} curve${nc > 1 ? 's' : ''})`;
   const lines = pfShownLines(), scr = canvas === $('pfCanvas');
+  if (scr) fluxSoon();  // the gate fluxes follow the lines and dates on the plot
   const sp = startPlot;  // a shared plot's typed ranges, once its lines and a curve are there
   if (sp && (sp.pfy || sp.pfax) && pfKey && pfCurves.length && pfLines.length >= sp.nLines && pfLines.every(pl => pl.line)) {
     if (sp.pfy) pfAx.y.typed = sp.pfy;

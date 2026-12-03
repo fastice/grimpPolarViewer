@@ -74,9 +74,9 @@ async function refreshBounds() {
   const toPts = xy => { const pts = []; for (let k = 0; k < xy.length; k += 2) pts.push([xy[k], xy[k + 1]]); return pts; };
   if (d.iceFront) features.push(new ol.Feature({ geometry: new ol.geom.MultiLineString(d.iceFront.map(toPts)), kind: 'iceFront' }));
   for (const kind of ['basins', 'iceShelves', 'groundingLine']) {
-    for (const [name, ...rings] of d[kind] || []) {
+    for (const [idx, [name, ...rings]] of (d[kind] || []).entries()) {  // idx: the basin's index in the file (Basin totals)
       const lines = rings.map(toPts);
-      if (kind !== 'iceShelves') features.push(new ol.Feature({ geometry: new ol.geom.MultiLineString(lines), kind, name: name.replace(/_/g, ' ') }));
+      if (kind !== 'iceShelves') features.push(new ol.Feature({ geometry: new ol.geom.MultiLineString(lines), kind, name: name.replace(/_/g, ' '), idx }));
       if (kind === 'groundingLine' || !name) continue;
       // Label at the middle of the largest ring's extent.
       const big = lines.reduce((a, b) => (b.length > a.length ? b : a));
@@ -85,6 +85,7 @@ async function refreshBounds() {
     }
   }
   set.source.addFeatures(features);
+  if (btData) btRefresh();  // outline the picked basins
 }
 async function loadGroundingLines() {
   glLoading ||= fetch(glUrl).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
@@ -154,7 +155,7 @@ function basinNote(coord) {
     if (rings.filter(r => inRing(r, coord)).length % 2 === 0) continue;
     if (!f.get('area')) f.set('area', basinArea(rings), true);
     const [t, m] = f.get('area'), km2 = v => Math.round(v).toLocaleString('en-US');
-    return `<b>basin${f.get('name') ? ` ${esc(f.get('name'))}` : ''}</b> ${km2(t)} km<sup>2</sup> (${km2(m)} on the polar stereographic map)`;
+    return `<b>basin${f.get('name') ? ` ${esc(f.get('name'))}` : ''}${btNote(f)}</b> ${km2(t)} km<sup>2</sup> (${km2(m)} on the polar stereographic map)`;
   }
   return '';
 }

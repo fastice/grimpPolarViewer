@@ -65,6 +65,8 @@ const tips = {
   footOn: 'Outlines of the items in the time range; click one to show it',
   arrowsOn: 'Flow direction of the shown velocity product (its vx and vy), averaged over each arrow\'s cell; longer arrows are faster (log scale up to the fastest 5% in view); none below 5 m/yr',
   olAdd: 'Draw your own GeoJSON, KML or GPX outlines on the map (they stay in this browser tab, nothing is uploaded)',
+  pfFluxOn: 'Ice discharge through each drawn line for every date on the plot: velocity across the line times BedMachine ice thickness, summed over the true length, in Gt/yr of ice',
+  btPickBtn: 'Click basins on the map to list their totals and plot them over the years (click a picked basin again to remove it)',
   boundsOn: 'Drainage basins from UC Irvine: IMBIE (NSIDC-0709 v2, UCI AIV) in Antarctica, Mouginot and Rignot (2019, UCI) glacier basins in Greenland; point at a basin for its true area (the polar stereographic map area corrected for the projection scale)',
   particlesOn: 'Streaks drifting with the flow of the shown velocity product (its vx and vy); faster ice moves faster and leaves longer trails. Paused while the map moves',
   contourOn: 'Lines of equal speed (isotachs) of the shown product\'s speed (vv), at the levels typed below, read at the map\'s resolution and lightly smoothed',
@@ -278,6 +280,7 @@ map.on('singleclick', e => {
   // singleclick arrives at least 250 ms late, so skip the click that ended a line (it happened by then)
   if (draw || e.originalEvent.timeStamp <= pfDrawnAt + 100) return;
   if (tsMode) { addTsPoint(e.coordinate); return; }
+  if (btPick) { btPickAt(e.coordinate); return; }
   // Touch screens have no hover, so a tap shows the readout.
   const touch = e.originalEvent.pointerType === 'touch';
   if (touch) updateReadout(e);

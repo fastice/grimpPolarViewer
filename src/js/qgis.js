@@ -6,7 +6,9 @@
 // the legend, since QGIS draws a continuous legend bar linear in value); the
 // others QGIS's default stretch. Each layer carries its product's dates as a fixed time range, so the QGIS
 // Temporal Controller can step through them; "Every layer on" ticks them all for that, otherwise only the
-// newest of each asset is on. The project opens on the map's view and carries the data set's citation.
+// newest of each asset is on. The project's time range spans every layer, with a step of the collection's product
+// spacing (1 year, N months or N days), so the controller, when turned on, starts on data rather than on an empty
+// default range stepping by the hour. The project opens on the map's view and carries the data set's citation.
 const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const qgId = s => s.replace(/\W+/g, '_');
 // the CRS as WKT, which QGIS reads without its own CRS database ids (srsid)
@@ -70,9 +72,14 @@ function qgisFile(colls, keys, qlr, allOn) {
     + `<xmax>${Math.round(x1)}</xmax><ymax>${Math.round(y1)}</ymax></extent><rotation>0</rotation><destinationsrs>${qgSrs(code)}</destinationsrs></mapcanvas>`
     + `<ProjectViewSettings UseProjectScales="0" rotation="0"><Scales/><DefaultViewExtent xmin="${Math.round(x0)}" ymin="${Math.round(y0)}" xmax="${Math.round(x1)}" ymax="${Math.round(y1)}">${qgSrs(code)}</DefaultViewExtent></ProjectViewSettings>` : '';
   const cites = colls.flatMap(cl => citation(cl.href).filter(l => !l.startsWith('Shown:')));
+  const all = colls.flatMap(cl => cl.its), t0 = Math.min(...all.map(it => +it.start)), t1 = Math.max(...all.map(it => +it.end));
+  const cur = (colls.find(cl => cl.current) || colls[0]).its.map(it => +it.start).sort((a, b) => a - b);
+  const gaps = cur.slice(1).map((t, k) => (t - cur[k]) / 864e5).sort((a, b) => a - b), gap = gaps.length ? gaps[gaps.length >> 1] : 365;
+  const [step, unit] = gap > 300 ? [Math.max(1, Math.round(gap / 365.25)), 'y'] : gap > 25 ? [Math.max(1, Math.round(gap / 30.44)), 'mon'] : [Math.max(1, Math.round(gap)), 'd'];
+  const time = `<ProjectTimeSettings timeStep="${step}" timeStepUnit="${unit}" frameRate="1" cumulativeTemporalRange="0"><TemporalRange><start>${qgIso(t0)}</start><end>${qgIso(t1)}</end></TemporalRange></ProjectTimeSettings>`;
   return { text: `<!DOCTYPE qgis PUBLIC 'http://mrcc.com/qgis.dtd' 'SYSTEM'>\n<qgis projectname="${xmlEsc(name)}" version="3.30.0">`
     + `<title>${xmlEsc(name)}</title><projectCrs>${qgSrs(code)}</projectCrs>${root}`
-    + `${canvas}<projectlayers>${layers.join('')}</projectlayers>`
+    + `${canvas}<projectlayers>${layers.join('')}</projectlayers>${time}`
     + '<properties><SpatialRefSys><ProjectionsEnabled type="int">1</ProjectionsEnabled></SpatialRefSys></properties>'  // else QGIS ignores projectCrs
     + `<projectMetadata><title>${xmlEsc(name)}</title><abstract>${xmlEsc(`Made with the GrIMP Polar Map; the layers read the products from ${new URL(colls[0].href).host}.\n${[...new Set(cites)].join('\n')}`)}</abstract>`
     + `<creation>${qgIso(Date.now())}</creation></projectMetadata></qgis>\n`, n: layers.length };
@@ -103,7 +110,7 @@ function qgCollections() {  // the ticked collections, the one on the map first
 let qgKeys = '', qgCollsFor = '';
 function qgUi() {
   if (!$('qgSec').open || !selected) return;
-  const here = $('href').value, list = presets.filter(p => p[2] === hemi);
+  const here = $('href').value, list = presets.filter(p => p[2] === hemi && !displayOnlyRe.test(p[1]));  // other groups' data are display only
   if (here && !list.some(p => p[1] === here)) list.unshift([items[0]?.raw?.collection || 'This catalog', here]);
   if (`${hemi} ${here}` !== qgCollsFor) {
     qgCollsFor = `${hemi} ${here}`;

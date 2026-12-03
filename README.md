@@ -6,6 +6,27 @@ scientists draw them: centered on the pole, in polar stereographic coordinates.
 
 Created by Ian Joughin and Scott Henderson ([@scottyhq](https://github.com/scottyhq)).
 
+## Open the viewer
+
+| Start with | Link | NSIDC data set |
+|---|---|---|
+| Greenland annual ice velocity, 2015-2025 (NSIDC-0725 v6) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0725/v06/nsidc-0725.parquet&asset=vv) | [NSIDC-0725 v5](https://doi.org/10.5067/USBL3Z8KF9C3) |
+| Greenland quarterly ice velocity, 2015-2026 (NSIDC-0727 v6) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0727/v06/nsidc-0727.parquet&asset=vv) | [NSIDC-0727 v5](https://doi.org/10.5067/V5KW64S63OSN) |
+| Greenland monthly ice velocity, 2015-2026 (NSIDC-0731 v6) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0731/v06/nsidc-0731.parquet&asset=vv) | [NSIDC-0731 v5](https://doi.org/10.5067/EGKZX6FXXM4P) |
+| Greenland 6/12-day ice velocity, 2015-2026 (NSIDC-0766 v3) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0766/v03/nsidc-0766.parquet&asset=vv) | [NSIDC-0766 v2](https://doi.org/10.5067/1AMEDB6VJ1NZ) |
+| Greenland radar backscatter, 2020-2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0723/v04/nsidc-0723.parquet) | [NSIDC-0723 v4](https://doi.org/10.5067/WXQ366CP8YDE) |
+| Greenland glacier sites from TerraSAR-X, 2008-2026 (NSIDC-0481 v5) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0481/v05/nsidc-0481.parquet&asset=vv) | [NSIDC-0481 v4](https://doi.org/10.5067/GQZQY2M5507Z) |
+| Greenland surface elevation, GrIMP DEM, 30 m (NSIDC-0715 v2) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0715/v02/nsidc-0715.parquet&asset=dem) | [NSIDC-0715 v2](https://doi.org/10.5067/BHS4S5GAMFVY) |
+| Greenland ice, land and water mask, 15 m, 2000, 2015 and 2020 (NSIDC-0714 v1) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0714/v01/nsidc-0714.parquet&asset=mask) | [NSIDC-0714 v1](https://doi.org/10.5067/B8X58MQBFUPA) |
+| Amundsen Sea (Pine Island, Thwaites) quarterly ice velocity, 2015-2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/pig/quarterly/ase-quarterly.parquet&asset=vv) | |
+| Amundsen Sea (Pine Island, Thwaites) radar backscatter, 2015 to Feb 2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/pig/backscatter/v04/ase-backscatter.parquet) | |
+| Amundsen Sea (Pine Island, Thwaites) annual ice velocity, 2015-2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/pig/annual/ase-annual.parquet&asset=vv) | |
+| Antarctica, NISAR 25 m radar mosaic | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/display/nisar-gcov-ant-25m.parquet) | |
+
+These links only choose where to start. Once the viewer is open, switch to any other data set with
+the **Collections** menu at the top of the panel, and between Greenland and Antarctica with the
+**Northern** / **Southern** buttons above it.
+
 **▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (11 minutes, narrated, with captions and
 chapters): collections, colors, the time bar, time-series and profile plots with trends and change, flow lines,
 Plot style, saving plot settings and Python, map layers, strain rates, figures, animation, swipe, sharing and
@@ -29,6 +50,9 @@ Each row links to that part of the guide below, and to that part of the video tu
 | Make a plot ready for a paper (fonts, size, labels) | [read](#plot-style) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
 | Save a plot as PNG, SVG, settings or Python (Jupyter or script) | [read](#save-a-plot) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
 | See what changed: anomalies, stacks and swipe | [read](#6-see-what-changed) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#backscatter) |
+| Measure ice discharge through a gate (BedMachine thickness) | [read](#flux-gate) |  |
+| Total the surface mass balance over basins and regions | [read](#surface-mass-balance-and-basin-totals) |  |
+| See ICESat-2 height change, or a basin's volume change | [read](#icesat-2-height-change) |  |
 | Map strain rates | [read](#strain-rates) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#strain) |
 | Save the map as a figure | [read](#save-a-figure) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#figure) |
 | Make an animation or movie | [read](#7-make-an-animation) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#animate) |
@@ -42,29 +66,14 @@ Each row links to that part of the guide below, and to that part of the video tu
 
 > **Downloads are GrIMP products only.** The other data drawn in the viewer (glacier fronts and
 > names, basins, grounding lines, place names, ITS_LIVE velocities and the basemap) are for display
-> only. Download them from their own distributors, linked under
+> only, as are the BedMachine bed and thickness maps, the MAR surface mass balance and the ICESat-2 height change. Download them from their own distributors, linked under
 > [Other data shown in the viewer](#other-data-shown-in-the-viewer) at the end of this page.
 
 ![Annual ice-flow speed over Greenland in the GrIMP Polar Viewer](Documents/images/overview.jpg)
 
-## Open the viewer
+## Data sets, citations and sharing
 
-| Start with | Link | NSIDC data set |
-|---|---|---|
-| Greenland annual ice velocity, 2015-2025 (NSIDC-0725 v6) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0725/v06/nsidc-0725.parquet&asset=vv) | [NSIDC-0725 v5](https://doi.org/10.5067/USBL3Z8KF9C3) |
-| Greenland quarterly ice velocity, 2015-2026 (NSIDC-0727 v6) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0727/v06/nsidc-0727.parquet&asset=vv) | [NSIDC-0727 v5](https://doi.org/10.5067/V5KW64S63OSN) |
-| Greenland monthly ice velocity, 2015-2026 (NSIDC-0731 v6) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0731/v06/nsidc-0731.parquet&asset=vv) | [NSIDC-0731 v5](https://doi.org/10.5067/EGKZX6FXXM4P) |
-| Greenland 6/12-day ice velocity, 2015-2026 (NSIDC-0766 v3) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0766/v03/nsidc-0766.parquet&asset=vv) | [NSIDC-0766 v2](https://doi.org/10.5067/1AMEDB6VJ1NZ) |
-| Greenland radar backscatter, 2020-2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0723/v04/nsidc-0723.parquet) | [NSIDC-0723 v4](https://doi.org/10.5067/WXQ366CP8YDE) |
-| Greenland glacier sites from TerraSAR-X, 2008-2026 (NSIDC-0481 v5) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0481/v05/nsidc-0481.parquet&asset=vv) | [NSIDC-0481 v4](https://doi.org/10.5067/GQZQY2M5507Z) |
-| Greenland surface elevation, GrIMP DEM, 30 m (NSIDC-0715 v2) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0715/v02/nsidc-0715.parquet&asset=dem) | [NSIDC-0715 v2](https://doi.org/10.5067/BHS4S5GAMFVY) |
-| Greenland ice, land and water mask, 15 m, 2000, 2015 and 2020 (NSIDC-0714 v1) | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0714/v01/nsidc-0714.parquet&asset=mask) | [NSIDC-0714 v1](https://doi.org/10.5067/B8X58MQBFUPA) |
-| Amundsen Sea (Pine Island, Thwaites) quarterly ice velocity, 2015-2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/pig/quarterly/ase-quarterly.parquet&asset=vv) | |
-| Amundsen Sea (Pine Island, Thwaites) radar backscatter, 2015 to Feb 2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/pig/backscatter/v04/ase-backscatter.parquet) | |
-| Amundsen Sea (Pine Island, Thwaites) annual ice velocity, 2015-2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/pig/annual/ase-annual.parquet&asset=vv) | |
-| Antarctica, NISAR 25 m radar mosaic | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/display/nisar-gcov-ant-25m.parquet) | |
-
-The NSIDC column links to each product's DOI landing page at NSIDC. The viewer's copies may be one
+The NSIDC column of the table under [Open the viewer](#open-the-viewer) links to each product's DOI landing page at NSIDC. The viewer's copies may be one
 version ahead of NSIDC (annual, quarterly and monthly v6, 6/12-day v3 and TerraSAR-X v5, while
 NSIDC holds v5, v5, v5, v2 and v4), so the DOI and reference are for the latest version released
 at NSIDC. To cite the data, use NSIDC's references:
@@ -103,10 +112,6 @@ The DEM is one mosaic of NSIDC's 30 m DEM tiles. The mask combines NSIDC's ice a
 three classes (ice; water; land, which is neither) for each of its three epochs, so the time bar steps
 through 2000, 2015 and 2020. It is stored as class values (1 ice, 2 land, 3 water), which is what
 downloads give; the viewer draws them in fixed colors with a key, and pointing at it names the class.
-
-These links only choose where to start. Once the viewer is open, switch to any other data set with
-the **Collections** menu at the top of the panel, and between Greenland and Antarctica with the
-**Northern** / **Southern** buttons above it.
 
 <a id="share"></a>To send someone what you are looking at, click **Share this view** under the catalog URL. It copies
 a link (and puts it in the address bar) that reopens the same collection, product, asset, map position
@@ -381,6 +386,22 @@ the mosaic's speeds. The plot shows them as a time axis along its top, labeled i
 - In Greenland, tick **Elevation (GrIMP DEM) on a right axis** to plot the surface elevation along the
   line in brown, with its own scale on the right (m above the WGS84 ellipsoid). It is saved in the
   CSV and PNG, and share links keep it.
+- <a id="flux-gate"></a>With a velocity product, tick **Ice flux through the line** to turn each drawn line into a flux gate:
+  the ice discharge through it, in Gt/yr of ice (917 kg/m³), for every date on the plot. It is the velocity
+  across the line times the BedMachine ice thickness (Greenland v7, Antarctica v4.1), summed every 25 m over
+  the line's true length (corrected for the map's scale factor). Draw the line across the whole glacier, from
+  rock to rock, a little upstream of the front. The note says which side of A to B the ice flows to and how
+  much of the ice width has velocity (gaps are filled along the line). The **±** adds the BedMachine
+  thickness error and the velocity error, each summed along the line as if fully correlated, so it is an
+  upper bound. With two or more dates (for example with **Add dates every**) the fluxes are plotted over
+  time; click the plot to show that date. Flow lines have no flux across them. The fluxes are shown, not
+  saved: BedMachine is not a GrIMP product.
+- In Greenland, tick **Extend the line to the basin outline; plot the SMB (MAR) upstream** to close a basin with
+  the gate: each drawn line is extended along itself, both ways, to the outline of the Mouginot and Rignot (2019)
+  basin it lies in, and the part of the basin upstream of it (shaded on the map) is totalled. The flux table
+  and plot then add the MAR surface mass balance and ablation (runoff plus evaporation and sublimation) over
+  that area (Gt/yr, for the calendar year holding each date's middle; SMB and areas use the true cell areas)
+  and **SMB − flux**, the mass balance of the ice upstream (basal melt left out).
 - With **Glacier fronts** (Greenland) or **Dated grounding lines** (Amundsen Sea) on, **Fronts along the
   line** plots where each front or grounding line drawn crosses the line, as distance along the line
   against date, so a retreat reads as a falling trend; the year sliders on their color bars pick the
@@ -419,6 +440,30 @@ pixel size but no finer than the data, and drawn over the map (the speed layer i
 with its value under the pointer in the readout. It follows the date as you step through the time
 series; compute again after moving the map. **Color range** fixes the top of the color bar
 (automatic: 98% of the values in view).
+
+### Surface mass balance and basin totals
+
+**Greenland surface mass balance and ablation, MAR v3.14 ERA5 1 km (1940-2025)** maps each calendar year's
+surface mass balance (**smb**, m water equivalent per year; red where ice is lost, blue where it accumulates) and
+ablation (**ablation**: meltwater runoff plus evaporation and sublimation, the surface losses) from the MAR regional
+climate model (Fettweis et al.), summed from its monthly 1 km product (SMBcorr, RUcorr and EE), on the GIMP ice
+mask. It is display only.
+
+With it shown, **Basin totals** lists the year's total mass balance, or ablation when that asset is shown (Gt/yr, over the true area), of all of
+Greenland and of the seven regions of Mouginot and Rignot (2019). Click **Pick basins**, then click basins on
+the map to add them (again to remove them); their names come from the same basin set. Tick a row to plot it
+over every year; click the plot to show that year on the map. Pointing at a basin with **Basins** on also gives its
+name and that year's total in the readout. The totals were summed at full resolution beforehand, so they
+appear at once; ice caps outside the basins count in all of Greenland only.
+
+### ICESat-2 height change
+
+**Greenland ICESat-2 ATL15 height change** comes in two collections: **monthly 2.5 km** and **quarterly 1 km**
+(2019 to mid 2026, release 006). Each date is the surface height change since the January 1, 2020 surface
+(**dh**, m; red where it has thinned), with its uncertainty (**dh_sigma**). Use the quarterly maps for detail;
+the monthly product is better for basin averages, and with it **Basin totals** gives the volume change (km³,
+the height change times the ice area of each cell) since 2020 of all of Greenland, the regions and the basins you
+pick, plotted over every date. It is display only.
 
 ### Save a figure
 
@@ -658,6 +703,16 @@ These are display-only: the viewer does not download them. Get them from their d
   <https://doi.org/10.5067/JQ6337239C96>. Gardner, A. S., et al. (2018), Increased West Antarctic and
   unchanged East Antarctic ice discharge over the last 7 years, *The Cryosphere*, 12, 521-547,
   <https://doi.org/10.5194/tc-12-521-2018>.
+- Surface mass balance (MAR): Fettweis, X., MARv3.14 ERA5 monthly outputs on the 1 km ISMIP6 Greenland grid,
+  University of Liège, <http://ftp.climato.be/fettweis/MARv3.14/Greenland/>; Fettweis, X., et al. (2017),
+  Reconstructions of the 1900-2015 Greenland ice sheet surface mass balance using the regional climate MAR model,
+  *The Cryosphere*, 11, 1015-1033, <https://doi.org/10.5194/tc-11-1015-2017>; summed by year for the viewer.
+- Height change: Smith, B., et al., ATLAS/ICESat-2 L3B Gridded Antarctic and Arctic Land Ice Height Change (ATL15),
+  NSIDC, <https://doi.org/10.5067/ATLAS/ATL15.004>; the viewer shows release 006, provided by B. Smith
+  (University of Washington).
+- Ice thickness, bed and surface: Morlighem, M., et al., IceBridge BedMachine Greenland, Version 7, NSIDC,
+  <https://doi.org/10.5067/7U2049INNRMP>, and MEaSUREs BedMachine Antarctica, Version 4, NSIDC,
+  <https://doi.org/10.5067/POJQI54A45HX>.
 - Basemap (Blue Marble shaded relief and bathymetry, coastlines outside Antarctica; in Antarctica, Coastlines
   draws the NSIDC-0709 grounding line and the GrIMP ice-mask front instead): we acknowledge the use of imagery
   provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science

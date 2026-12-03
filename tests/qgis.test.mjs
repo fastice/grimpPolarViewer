@@ -28,7 +28,7 @@ await p.$eval('#qgSec', e => { e.open = true; });
 await sleep(300);
 const colls = await p.$$eval('#qgColls input', a => a.map(i => [i.dataset.name, i.checked]));
 check('panel: this hemisphere\'s collections, the one on the map ticked; every product in the time range; the asset on the map',
-  colls.length > 3 && colls.filter(c => c[1]).map(c => c[0]).join() === 'NSIDC-0725 annual velocity v6 (2015-2025)' && /^All 11 products in the time range/.test(await what())
+  colls.length > 3 && colls.filter(c => c[1]).map(c => c[0]).join() === 'NSIDC-0725 annual velocity v6 (2015-2025)' && !colls.some(c => /BedMachine|surface mass balance|ICESat-2/.test(c[0])) && /^All 11 products in the time range/.test(await what())
   && (await p.$$eval('#qgAssets input:checked', a => a.map(i => i.value))).join() === 'vv', { colls, what: await what() });
 await p.$$eval('#items li input', a => { a[0].click(); a[1].click(); a[2].click(); });
 await p.$$eval('#qgAssets input', a => a.find(i => i.value === 'vx').click());
@@ -43,6 +43,7 @@ check('QGIS reads the project: 6 valid layers from Kopah in EPSG:3413', q.ok && 
 check('a group per asset, newest first, only the newest on', vv.length === 3 && vx.length === 3 && vv[0].start > vv[1].start && vv.map(l => l.checked).join() === 'true,false,false', vv.map(l => [l.name, l.checked]));
 check('each layer\'s dates as its time range', q.layers.every(l => l.temporal && l.start < l.end) && /annual/.test(vv[0].name), vv.map(l => [l.name, l.start, l.end]));
 check('vv in the map\'s colors, vx QGIS\'s default', vv.every(l => l.renderer === 'singlebandpseudocolor') && vx.every(l => l.renderer !== 'singlebandpseudocolor'), [vv[0].renderer, vx[0].renderer]);
+check('project time range spans the layers, stepping 1 year (annual products)', q.time.start <= vv[2].start && q.time.end >= vv[0].end && q.time.step === 1 && q.time.unit === 'y', q.time);
 check('the citation and the map\'s view', /doi\.org\/10\.5067/.test(q.abstract) && q.extent && q.extent !== 'Empty', [q.abstract.slice(0, 80), q.extent]);
 
 await p.select('#qgFmt', 'qlr'); await p.click('#qgTime');

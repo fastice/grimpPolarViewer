@@ -10,6 +10,9 @@ export const catalogs = {
   aseAnnual: kopah + 'pig/annual/ase-annual.parquet',
   dem: kopah + 'nsidc-0715/v02/nsidc-0715.parquet',
   mask: kopah + 'nsidc-0714/v01/nsidc-0714.parquet',
+  smb: kopah + 'display/mar-smb/mar-smb.parquet',
+  bedGl: kopah + 'display/bedmachine-greenland/v7/bedmachine-greenland.parquet',
+  atl15: kopah + 'display/atl15-gl-1mo/atl15-gl-1mo.parquet',
 };
 const out = new URL('./out/', import.meta.url).pathname;
 let failures = 0;
