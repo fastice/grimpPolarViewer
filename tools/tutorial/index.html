@@ -14,6 +14,10 @@
   video { display: block; width: 100%; height: auto; margin: 14px 0 10px; background: #000; border-radius: 6px; }
   a { color: var(--accent); }
   .links a { margin-right: 18px; white-space: nowrap; }
+  h2 { font-size: 16px; margin: 18px 0 6px; }
+  ol.chapters { columns: 2 260px; margin: 0; padding-left: 22px; }
+  ol.chapters li { margin: 2px 0; break-inside: avoid; }
+  ol.chapters span { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 6px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -22,11 +26,37 @@
   <p>9 minutes, narrated. To turn captions on or off, use the player&rsquo;s <b>CC</b> button (in Chrome, the <b>&#8942;</b> menu, then <b>Captions</b>).</p>
   <video controls preload="metadata" src="grimpPolarViewerTutorial.mp4">
     <track kind="captions" src="captions.vtt" srclang="en" label="English">
+    <track kind="chapters" src="chapters.vtt" srclang="en" label="Chapters">
   </video>
   <p class="links"><a href="../index.html">Open the viewer</a>
     <a href="https://github.com/fastice/grimpPolarViewer">Guide on GitHub</a>
     <a href="grimpPolarViewerTutorial.mp4" download>Download the video</a>
     <a href="captions.vtt" download>Captions (.vtt)</a></p>
+  <h2>Chapters</h2>
+  <ol id="chapters" class="chapters"></ol>
 </main>
+<script>
+  // Chapters (chapterTimes.json, from captions.py): each links to #id, which starts the video there, so a
+  // page can link to one part of the tutorial, e.g. index.html#qgis.
+  const video = document.querySelector('video'), list = document.getElementById('chapters');
+  const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  let chapters = [];
+  function seek(play) {
+    const c = chapters.find(c => '#' + c.id === location.hash);
+    if (!c) return;
+    const go = () => { video.currentTime = c.start; if (play) video.play().catch(() => {}); };
+    if (video.readyState >= 1) go(); else video.addEventListener('loadedmetadata', go, { once: true });
+  }
+  fetch('chapterTimes.json').then(r => r.json()).then(cs => {
+    chapters = cs;
+    list.replaceChildren(...cs.map(c => {
+      const li = document.createElement('li'), a = document.createElement('a'), s = document.createElement('span');
+      a.href = '#' + c.id; a.textContent = c.title; s.textContent = mmss(c.start);
+      li.append(a, s); return li;
+    }));
+    seek(false);
+  }).catch(() => { list.previousElementSibling.hidden = true; });
+  addEventListener('hashchange', () => { seek(true); video.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+</script>
 </body>
 </html>

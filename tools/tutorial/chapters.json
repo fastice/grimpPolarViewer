@@ -1,0 +1,22 @@
+[
+ {"scene": "open", "id": "intro", "title": "Introduction"},
+ {"scene": "coll", "id": "collections", "title": "Choosing a collection"},
+ {"scene": "color", "id": "colors", "title": "Colors and Show only"},
+ {"scene": "time", "id": "timebar", "title": "The time bar and readout"},
+ {"scene": "ts", "id": "timeseries", "title": "Time series at points"},
+ {"scene": "pf", "id": "profiles", "title": "Profiles and flow lines"},
+ {"scene": "style", "id": "plotstyle", "title": "Plot style, Save settings and Python"},
+ {"scene": "layers", "id": "layers", "title": "Map layers"},
+ {"scene": "strain", "id": "strain", "title": "Strain rates"},
+ {"scene": "figure", "id": "figure", "title": "Save map as figure"},
+ {"scene": "anim", "id": "animate", "title": "Animations"},
+ {"scene": "bks", "id": "backscatter", "title": "Radar backscatter"},
+ {"scene": "share", "id": "share", "title": "Share, QR code and embed"},
+ {"scene": "search", "id": "search", "title": "Finding a place"},
+ {"scene": "measure", "id": "measure", "title": "Measure"},
+ {"scene": "digitize", "id": "digitize", "title": "Digitize and GeoPackages"},
+ {"scene": "download", "id": "download", "title": "Downloading data"},
+ {"scene": "qgis", "id": "qgis", "title": "Save for QGIS"},
+ {"scene": "grimp", "id": "dem", "title": "The GrIMP DEM and mask"},
+ {"scene": "ant", "id": "antarctica", "title": "Antarctica"}
+]

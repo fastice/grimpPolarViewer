@@ -11,16 +11,18 @@ are laid together with the waits between sentences fast-forwarded.
 | `tts.py` | One WAV per sentence into `audio/`, plus `audio/durations.json` (Kokoro, voice `af_heart`). |
 | `record.mjs` | Drives the viewer at 1920 x 1080 and saves every screencast frame to `frames/`, with the sentence start times in `timing.json`. `--warm` runs the same actions with no recording or pauses, to fill the cache and save `w_*.jpg` check shots. |
 | `assemble.py` | Frames to `raw.mp4`, then cuts it to the narration (waits fast-forwarded to at most 5 s) and mixes the WAVs in: `tutorial.mp4`. |
-| `captions.py` | `captions.vtt`, timed the same way as `assemble.py`. |
+| `captions.py` | `captions.vtt`, timed the same way as `assemble.py`, and the chapters: `chapters.vtt` (the player's chapter track) and `chapterTimes.json` (the page's chapter list). |
+| `chapters.json` | The chapters: each starts at the first sentence of its scene (the first field of `script.json`). Its `id` is the page anchor, so `index.html#qgis` starts the video at Save for QGIS; the top-level README's *How do I...* table links to them. |
 | `makeStakes.py` | `helheimStakes.gpkg`, the sample GeoPackage (UTM 24N) opened in the Digitize scene. |
-| `index.html` | The tutorial page on Kopah. Update its length ("9 minutes") when the video changes. |
+| `index.html` | The tutorial page on Kopah, with the chapter list; `#<chapter id>` starts the video there. Update its length ("N minutes") when the video changes. |
 
 Everything else written here (audio, frames, video, timing) is ignored by git.
 
 ## Steps
 
 Adding a scene: add its sentences to `script.json`, renumber the `say(k)` calls in `record.mjs` after
-the new ones, and add the actions. Run `--warm` first and look at the `w_*.jpg` shots.
+the new ones, and add the actions. A new scene name needs an entry in `chapters.json` (or it joins the
+chapter before it); keep chapter ids once the README links to them. Run `--warm` first and look at the `w_*.jpg` shots.
 
 ```bash
 cd tools/tutorial && python3 makeStakes.py
@@ -53,7 +55,7 @@ provide puppeteer, and Chrome is `/usr/bin/google-chrome`.
 Upload (public, so only when the new video is approved):
 
 ```bash
-cd tools/tutorial && s3cmd put --no-progress --mime-type=video/mp4 tutorial_cc.mp4 s3://ianj-grimp/public/viewer/tutorial/grimpPolarViewerTutorial.mp4 && s3cmd put --no-progress --mime-type=text/vtt captions.vtt s3://ianj-grimp/public/viewer/tutorial/captions.vtt && s3cmd put --no-progress --mime-type=text/html index.html s3://ianj-grimp/public/viewer/tutorial/index.html
+cd tools/tutorial && s3cmd put --no-progress --mime-type=video/mp4 tutorial_cc.mp4 s3://ianj-grimp/public/viewer/tutorial/grimpPolarViewerTutorial.mp4 && s3cmd put --no-progress --mime-type=text/vtt captions.vtt s3://ianj-grimp/public/viewer/tutorial/captions.vtt && s3cmd put --no-progress --mime-type=text/vtt chapters.vtt s3://ianj-grimp/public/viewer/tutorial/chapters.vtt && s3cmd put --no-progress --mime-type=application/json chapterTimes.json s3://ianj-grimp/public/viewer/tutorial/chapterTimes.json && s3cmd put --no-progress --mime-type=text/html index.html s3://ianj-grimp/public/viewer/tutorial/index.html
 ```
 
 If the length changes, update "(N min)" on the viewer's tutorial button (`src/index.html`) and

@@ -122,6 +122,8 @@ button:disabled { opacity: .45; cursor: default; }
   cursor: grab; touch-action: none; }
 .allbox { display: flex; align-items: center; gap: 4px; font-weight: 700; }
 .maint { margin: 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
+.qgColls label { display: flex; align-items: baseline; gap: 6px; font-size: 13px; line-height: 1.5; }
+.qgColls .note { margin-left: 2px; }
 .psHead { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 11px; font-weight: 700;
           text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .psHead.first { margin-top: 0; padding-top: 0; border-top: 0; }

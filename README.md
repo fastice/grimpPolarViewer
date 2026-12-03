@@ -10,6 +10,34 @@ Created by Ian Joughin and Scott Henderson ([@scottyhq](https://github.com/scott
 profile plots with trends and change, flow lines, map layers, animation, swipe, sharing and embedding,
 place search, Go to, Measure and Digitize, and download, in Greenland and at Pine Island Glacier.
 
+## How do I...
+
+Each row links to that part of the guide below, and to that part of the video tutorial.
+
+| How do I... | Guide | Video |
+|---|---|---|
+| Choose a data set, or go to a glacier | [read](#1-pick-what-to-look-at) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#collections) |
+| Find a glacier or place by name | [read](#find-a-glacier) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#search) |
+| Pick a date, or step through hundreds of them | [read](#2-move-through-time) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#timebar) |
+| Change the colors, or show only ice | [read](#3-adjust-the-colors-and-read-off-values) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#colors) |
+| Plot speed over time at points or in an area | [read](#4-plot-a-time-series-at-points) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#timeseries) |
+| Fit a trend (with an annual cycle) | [read](#trend) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#timeseries) |
+| Plot a profile, or a flow line along a glacier | [read](#5-plot-a-profile-along-a-line) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#profiles) |
+| Compare up to three profile lines | [read](#several-profile-lines) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
+| Make a plot ready for a paper (fonts, size, labels) | [read](#plot-style) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
+| Save a plot as PNG, SVG, settings or Python (Jupyter or script) | [read](#save-a-plot) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
+| See what changed: anomalies, stacks and swipe | [read](#6-see-what-changed) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#backscatter) |
+| Map strain rates | [read](#strain-rates) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#strain) |
+| Save the map as a figure | [read](#save-a-figure) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#figure) |
+| Make an animation or movie | [read](#7-make-an-animation) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#animate) |
+| Share a view, QR code or embed it in a web page | [read](#share) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#share) |
+| Measure distances and areas | [read](#measure) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#measure) |
+| Digitize outlines and save a GeoPackage | [read](#digitize) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#digitize) |
+| Download products, or crop them | [read](#8-download-data) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#download) |
+| Make a QGIS project that reads the data online | [read](#save-for-qgis) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#qgis) |
+| Look at Antarctica | [read](#9-antarctica) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#antarctica) |
+| Look at your own data | [read](#using-your-own-data) |  |
+
 > **Downloads are GrIMP products only.** The other data drawn in the viewer (glacier fronts and
 > names, basins, grounding lines, place names, ITS_LIVE velocities and the basemap) are for display
 > only. Download them from their own distributors, linked under
@@ -78,7 +106,7 @@ These links only choose where to start. Once the viewer is open, switch to any o
 the **Collections** menu at the top of the panel, and between Greenland and Antarctica with the
 **Northern** / **Southern** buttons above it.
 
-To send someone what you are looking at, click **Share this view** under the catalog URL. It copies
+<a id="share"></a>To send someone what you are looking at, click **Share this view** under the catalog URL. It copies
 a link (and puts it in the address bar) that reopens the same collection, product, asset, map position
 and zoom, time range, color map and range, opacity, layers (glacier names, fronts and their years, basins,
 dated grounding lines and their years, flow arrows, particles, speed and elevation contours and their levels), background
@@ -113,7 +141,7 @@ so you can compare data sets at one glacier (the **⤢** button beside **+** and
 to the whole collection). Every product in the collection is outlined on the map, and listed
 under **Download** when that section is open; click either to show it.
 
-For a quick start, **Go to a glacier** (under the Collections menu) zooms to a well-known glacier or
+<a id="find-a-glacier"></a>For a quick start, **Go to a glacier** (under the Collections menu) zooms to a well-known glacier or
 region of the hemisphere: Jakobshavn, Helheim, Kangerlussuaq, Petermann or 79 North in Greenland; Pine
 Island, Thwaites, Totten or the big ice shelves in Antarctica.
 
@@ -254,7 +282,7 @@ to the drawing do not change the series.
 - **Plot y range** sets the y axis: drag either handle, or drag the band between them to move the
   range up or down. The x axis follows the timeline's range. **Plot style** draws
   lines and points, points only, or lines only.
-- Tick **Trend** to fit each point's values on the plot's x axis by least squares, as a **straight line**
+- <a id="trend"></a>Tick **Trend** to fit each point's values on the plot's x axis by least squares, as a **straight line**
   or a **line + annual cycle** (a sinusoid with a one-year period). It is drawn dashed in the point's
   color, and a box lists each point's rate per year with the 1-sigma error of that rate, r² and p
   (two-sided t test of a zero rate); with the cycle, also its amplitude (±, half the peak-to-trough
@@ -279,7 +307,7 @@ to the drawing do not change the series.
   remove the point from the map and the plot. When the plot also holds an earlier collection, its
   second legend row names each collection: click one to hide or show its series at every point, or
   the **×** beside an earlier collection to drop its series.
-- **Save CSV** writes the numbers (date, position, value, error, collection) for a spreadsheet or
+- <a id="save-a-plot"></a>**Save CSV** writes the numbers (date, position, value, error, collection) for a spreadsheet or
   script, leaving out hidden points; **Save plot** writes the picture. **Save settings** writes a small
   `.json` with the plot style and a link that draws the same plot again in that style, so you can come
   back to a figure later and save it again. **Python** writes the plot as a matplotlib Jupyter
@@ -295,7 +323,7 @@ Open **Profile along a line**, click **Draw line**, and click the start (A) and 
 map. The product on the map is read along the line and plotted against distance from A. Drag A or B
 to move an end: the line follows, and the products on the plot are read again along it when you let go.
 
-Up to three lines can be plotted at once (at three, **Draw line**, **Flow line** and **Trace** are greyed out, with a
+<a id="several-profile-lines"></a>Up to three lines can be plotted at once (at three, **Draw line**, **Flow line** and **Trace** are greyed out, with a
 note saying to remove one first): each **Draw line** or **Flow line** adds one, in its own color
 on the map (A1-B1, A2-B2, A3-B3) and in its own panel of the plot, stacked. Every product you show adds
 its curve to every panel, with one legend; the panels share a y range unless you untick **Same y range on
@@ -304,7 +332,7 @@ slider and the notes act on the active line: the newest, or the one you pick und
 plot, or drag on the map. The × beside a line under **Lines** removes it; **Clear lines** removes them all.
 The CSV gets a `line` column, and the PNG and share links carry every line.
 
-Or click **Flow line** and click a point on a glacier: a line is traced along the ice flow, upstream
+<a id="flow-line"></a>Or click **Flow line** and click a point on a glacier: a line is traced along the ice flow, upstream
 and downstream of the point. Drag the white point to nudge the line until it follows the glacier the
 way you want (it is traced again as you drag), then click **Use this line** to plot it. To place the
 point exactly, type it in the **Point** box instead and press Enter or **Trace**: lat, lon (*69.17, -49.5*
@@ -407,7 +435,7 @@ viewer with the same view and box: click **Save figure** there to make it again 
 in the image). Up to 8192 pixels a side and
 16.7 million in all; flow particles are not drawn.
 
-**Plot style** sets how the time-series and profile plots look, on screen and when saved with **Save
+<a id="plot-style"></a>**Plot style** sets how the time-series and profile plots look, on screen and when saved with **Save
 plot** (PNG) or **SVG** (vector, for Illustrator or Inkscape): the saved **Size** in mm or inches at 150, 300
 or 600 dpi (left empty, the plot's size on screen), the **Font** (Atkinson Hyperlegible, Helvetica/Arial or
 Times) and its size in pt, a multiplier for **Lines and markers** and the background (the screen's colors,
@@ -477,14 +505,28 @@ download file: the dates of the displayed site in the time range, or dates you p
 #### Save for QGIS
 
 **Save for QGIS** saves a file for QGIS (it does not start QGIS): a project (`.qgs`, open it in QGIS) or
-a layer definition (`.qlr`, added to a project already open with *Layer > Add from Layer Definition File*) whose layers read the products straight from Kopah as
-you look at them in QGIS; nothing is downloaded. It takes the products ticked in the list at the bottom
-of the panel (none ticked: every product in the time range) and the **Assets** ticked in the section,
-one layer per product and asset, in a group per asset with the newest on top. The asset on the map gets
-the map's color map and range; the others QGIS's own stretch. Each layer carries its product's dates, so
-QGIS's **Temporal Controller** can step through them: tick **Every layer on** for that (otherwise only the
-newest of each asset is on). The project opens on the map's view, in its projection, and its metadata
-carries the data set's citation. QGIS 3.
+a layer definition (`.qlr`, added to a project already open with *Layer > Add from Layer Definition
+File*) whose layers read the products straight from Kopah as you look at them in QGIS; nothing is
+downloaded.
+
+- **Collections:** tick any of this hemisphere's collections; the one on the map is ticked to begin
+  with. For the collection on the map the file takes the products ticked in the list at the bottom of
+  the panel (none ticked: every product in the time range); for the others, their products whose dates
+  start in the time bar's range when it is narrowed, otherwise all of them.
+- **Assets:** tick any of them (vv, vx, vy, the errors, dT, the browse image). Each ticked asset goes in
+  wherever a collection has it.
+- **Layout:** a group per collection, with a group per asset inside it and the newest product on top.
+  When the file opens only one layer is drawn: the newest product of the asset on the map, in the
+  collection on the map (the other groups start unticked; tick one to see it).
+- **Colors:** the asset on the map gets the map's color map and range (in every collection where it has
+  the same unit); the others QGIS's own stretch.
+- **Time:** each layer carries its product's dates, so QGIS's **Temporal Controller** can step through
+  them; tick **Every layer on** for that.
+- The project opens on the map's view, in its projection, and its metadata carries each data set's
+  citation. QGIS connects to every layer when it opens a file (it reads only each file's header; pixels
+  are read only for ticked layers, at the zoom shown), about a tenth of a second per layer: 77 layers
+  opened in 5 s, 3,633 (every asset of all 519 six- and twelve-day products) in 6 minutes; the panel
+  gives the number of layers before you save. QGIS 3.
 
 ### 9. Antarctica
 
@@ -503,13 +545,13 @@ Switch to **Southern** for Antarctic products, drawn with the South Pole at the 
   and buttons are used and which file types are saved, never where you look or what you draw. Visitors in
   Europe are asked first; anyone can turn cookies off with the link under the maintenance note.
 - **Hide controls** (top left of the map) gives the map the whole window.
-- **Measure** (in the panel): **Distance** draws a line (click points, double-click to finish) and
+- <a id="measure"></a>**Measure** (in the panel): **Distance** draws a line (click points, double-click to finish) and
   **Area** a polygon (click the corners, then the first one again or double-click). Each is labeled on
   the map with its true length or area on the WGS84 ellipsoid; the panel also gives the polar
   stereographic map's own value, which differs by the projection's scale. To edit one, drag a point to
   move it, drag a side to add a point there, or double-click (or Alt-click) a point to delete it; the
   label updates as you go. **Clear** removes them.
-- **Digitize** (in the panel): draw **Point**s, **Line**s, **Polygon**s, **Rectangle**s and
+- <a id="digitize"></a>**Digitize** (in the panel): draw **Point**s, **Line**s, **Polygon**s, **Rectangle**s and
   **Circle**s; tick **Freehand** to draw lines and polygons by dragging (or hold Shift while
   drawing). A tool stays on, so you can draw several shapes, until you click **Stop**. Each shape is
   listed with a name you can change (by default its type and number: Point 1, Point 2, Line 1, ...),

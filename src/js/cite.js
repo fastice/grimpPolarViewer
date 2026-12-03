@@ -13,8 +13,8 @@ const citeNsidc = {
 };
 const citeSources = [[/\/pig\//, 'Copernicus Sentinel-1 data processed by ESA, archived at the ASF DAAC'], [/nisar/i, 'NISAR data processed by NASA/JPL-Caltech, archived at the ASF DAAC']];
 
-function citation() {
-  const href = localCatalog ? '' : $('href').value, m = href.match(/nsidc-(\d{4})\/v0*(\d+)\//), c = m && citeNsidc[m[1]];
+function citation(href = localCatalog ? '' : $('href').value) {  // the collection on the map, or another by its catalog URL
+  const m = href.match(/nsidc-(\d{4})\/v0*(\d+)\//), c = m && citeNsidc[m[1]];
   const lines = [];
   if (c) {
     lines.push(`${c[1]}. NASA National Snow and Ice Data Center Distributed Active Archive Center. https://doi.org/10.5067/${c[2]}`);
@@ -25,7 +25,7 @@ function citation() {
     const title = presets.find(p => p[1] === href)?.[0] || $('title').firstChild.textContent;
     lines.push(`Greenland Ice Mapping Project (GrIMP), University of Washington: ${title}. Not yet archived (no DOI). Made from ${src[1]}.`);
   }
-  if (selected) lines.push(`Shown: ${selected.assets[$('asset').value]?.href.split('/').pop() ?? selected.id} (${itemDates(selected)}).`);
+  if (selected && href === $('href').value) lines.push(`Shown: ${selected.assets[$('asset').value]?.href.split('/').pop() ?? selected.id} (${itemDates(selected)}).`);
   return lines;
 }
 $('cite').onclick = () => {

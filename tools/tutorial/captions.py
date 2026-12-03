@@ -1,6 +1,7 @@
 """Captions for tutorial.mp4: each narration sentence at its place in the assembled video (the same
 segment timing as assemble.py), split into cues of at most two 42-character lines, timed in
-proportion to their length. Writes captions.vtt.
+proportion to their length. Writes captions.vtt, and the chapters of chapters.json (each starting at its
+scene's first sentence) as chapters.vtt and chapterTimes.json, which the tutorial page links to.
 
     python3 captions.py
 """
@@ -39,7 +40,8 @@ for c in cues:
             break
 
 # the narration's phonetic spellings, written as they are spelled
-spell = {'Grimp': 'GrIMP', 'Terra SAR X': 'TerraSAR-X', 'M P 4': 'MP4', 'Q R': 'QR', 'Nye-sar': 'NISAR', 'r squared': 'r²', 'well known': 'well-known', 'Geo Package': 'GeoPackage', 'Q G I S': 'QGIS', 'Arc G I S': 'ArcGIS'}
+spell = {'Grimp': 'GrIMP', 'Terra SAR X': 'TerraSAR-X', 'M P 4': 'MP4', 'Q R': 'QR', 'Nye-sar': 'NISAR', 'r squared': 'r²', 'well known': 'well-known', 'Geo Package': 'GeoPackage', 'Q G I S': 'QGIS', 'Arc G I S': 'ArcGIS',
+         'S V G': 'SVG', '2026 J J A': '2026-JJA'}
 
 
 def chunks(text, width=42, rows=2):
@@ -89,3 +91,15 @@ for k, (scene, text) in enumerate(lines):
         t0 += d
 open(os.path.join(here, 'captions.vtt'), 'w').write('\n'.join(out))
 print(n, 'cues, last ends', stamp(t0), 'video', round(tOut, 1), 's')
+
+# chapters: each starts at the first sentence of its scene (the first at 0)
+first = {}
+for k, (scene, _) in enumerate(lines):
+    first.setdefault(scene, k)
+marks = sorted(((0.0 if i == 0 else round(newCue[first[c['scene']]], 2), c) for i, c in enumerate(json.load(open(os.path.join(here, 'chapters.json')))) if c['scene'] in first), key=lambda m: m[0])
+vtt = ['WEBVTT', '']
+for i, (t, c) in enumerate(marks):
+    vtt += [str(i + 1), f'{stamp(t)} --> {stamp(marks[i + 1][0] if i + 1 < len(marks) else tOut)}', c['title'], '']
+open(os.path.join(here, 'chapters.vtt'), 'w').write('\n'.join(vtt))
+json.dump([{'id': c['id'], 'title': c['title'], 'start': t} for t, c in marks], open(os.path.join(here, 'chapterTimes.json'), 'w'), indent=1)
+print(len(marks), 'chapters')

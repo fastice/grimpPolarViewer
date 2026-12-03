@@ -37,6 +37,10 @@
  ],
  [
   "time",
+  "With hundreds of dates, the arrows under the bar step one date at a time, and the label gives each product's date: the month, a season like 2026 J J A, or the year."
+ ],
+ [
+  "time",
   "Move the mouse over the map to read off the speed and its error, and in Greenland the surface elevation from the Grimp D E M."
  ],
  [
@@ -57,7 +61,7 @@
  ],
  [
   "ts",
-  "Plots can be saved as a picture, and the values as a CSV file."
+  "Plots can be saved as a picture or a vector S V G, and the values as a CSV file."
  ],
  [
   "pf",
@@ -88,6 +92,22 @@
   "In Greenland, tick Elevation to plot the surface from the Grimp D E M along the line, on its own axis at the right."
  ],
  [
+  "pf",
+  "You can draw up to three lines, each in its own color and panel, and every date is read along all of them."
+ ],
+ [
+  "style",
+  "Plot style sets how the plots look for a paper: the saved size and resolution, the font and its size, and for each plot its title, axis labels, grid and legend."
+ ],
+ [
+  "style",
+  "Save settings keeps a link that draws the plot again in that style, so you can come back to a figure later."
+ ],
+ [
+  "style",
+  "And Python saves the plot as a Jupyter notebook or a script, with the values built in, to finish the figure in matplotlib."
+ ],
+ [
   "layers",
   "With the tick boxes in the panel, you can add glacier names, calving fronts, basins and speed contours."
  ],
@@ -113,7 +133,7 @@
  ],
  [
   "figure",
-  "Save figure makes a picture of part of the map for a paper or a slide. Draw a box, then pick its size: a multiple of the screen, the data's own pixels, or a width in inches at a set d p i."
+  "Save map as figure makes a picture of part of the map for a paper or a slide. Draw a box, then pick its size: a multiple of the screen, the data's own pixels, or a width in inches at a set d p i."
  ],
  [
   "figure",
@@ -148,47 +168,51 @@
   "Embed copies code that puts this map, live, in your own web page."
  ],
  [
-  "share",
+  "search",
   "The Search button, at the top right of the map, finds a glacier or place by any of its names, so Jakobshavn finds Sermeq Kujalleq, and marks it on the map."
  ],
  [
-  "share",
+  "search",
   "Go to a glacier jumps straight to well known places, like Helheim."
  ],
  [
-  "share",
+  "measure",
   "Measure gives true distances and areas, corrected for the map projection. Drag a point to move it, or drag a side to add one."
  ],
  [
-  "share",
+  "digitize",
   "Digitize draws your own points, lines, rectangles, circles and polygons, or freehand outlines traced with the mouse."
  ],
  [
-  "share",
+  "digitize",
   "Drag inside a shape to move it, and drag a circle's edge to make it bigger or smaller."
  ],
  [
-  "share",
+  "digitize",
   "Click plot beside a polygon to add it to Time series at points, as the average speed inside the shape on every date."
  ],
  [
-  "share",
-  "Type a name for each one in the list, then save them all as a Geo Package under a file name you choose, ready for Q G I S or Arc G I S. Open Geo Package brings shapes from those programs back in to edit, with all their fields."
+  "digitize",
+  "Type a name for each one in the list, then save them all as a Geo Package, which also records the product each shape was drawn on, ready for Q G I S or Arc G I S."
  ],
  [
-  "share",
+  "download",
   "In the Download section you can save Grimp products, or crop them to a box."
  ],
  [
-  "share",
+  "download",
   "Other data drawn on the map, like glacier fronts, and the U C I basins and grounding lines, are for display only; their sources and credits, with download links, are on the GitHub page."
  ],
  [
-  "share",
+  "download",
   "For many files, save a download list and fetch them with the command-line tool from the GitHub page."
  ],
  [
-  "share",
+  "qgis",
+  "Save for Q G I S writes a project, or a layer file, for the collections, assets and products you tick, reading them straight from the server, with each layer dated for Q G I S's temporal controller."
+ ],
+ [
+  "download",
   "And Open a folder reads a catalog and its Geo TIFFs from your own computer, so you can look at your own data without uploading anything."
  ],
  [
