@@ -460,8 +460,8 @@ across the basin at 49.55° W (68.95° to 69.44° N) carries 44.6 Gt/yr, from a 
 Its table lists the areas: all of Greenland and the seven regions of Mouginot and Rignot (2019), or in Antarctica the
 grounded ice sheet, East and West Antarctica and the Peninsula (the IMBIE regions of Rignot et al., 2019) and the
 ice shelves, basins you add with
-**Pick basins** (click them on the map; again to remove), and for each flux gate (above) the area upstream of it
-and, separately, its whole basin. Tick an area to plot it and outline it on the map in its color (a region as its
+**Pick basins** (click them on the map; again to remove), and each flux gate's basin (the whole basin) with the area
+upstream of each of its gates indented under it. Tick an area to plot it and outline it on the map in its color (a region as its
 basins). Tick the variables: **discharge** through the gate and the **mass balance** (SMB − discharge, at the
 discharge dates; gates only), the MAR **SMB** and **ablation** by calendar year, in Gt/yr on the left axis, and the
 **ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis (Greenland only). The menu beside it switches to the

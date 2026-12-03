@@ -100,12 +100,13 @@ function mbAreas() {
   const a = [{ key: 'all', label: sh.all, kind: 'all' }, ...Object.keys(mbMar?.regions || sh.regions).sort().map(r => ({ key: r, label: sh.regions[r] || r, kind: 'region' })),
     ...(mbMar?.shelves ? [{ key: 'shelves', label: sh.shelves, kind: 'shelves' }] : []), ...mbPicked.map(k => ({ key: `b${k}`, label: mbName(k), kind: 'basin', k }))];
   a.forEach((x, i) => { x.color = mbPalette[i % mbPalette.length]; });
+  // gates under their basin: its row (the whole basin, keyed by its first gate), then theirs, indented
+  const gateRow = (g, indent) => ({ key: `g${g.n}`, label: `Upstream of gate ${g.n}${g.parts.length > 1 ? ` (${g.parts.length} parts)` : ''}`, kind: 'gate', g, color: g.color, indent });
   for (const g of mbGateList) {
-    a.push({ key: `g${g.n}`, label: `Upstream of gate ${g.n}${g.parts.length > 1 ? ` (${g.parts.length} parts)` : ''}`, kind: 'gate', g, color: g.color });
-    // a basin's whole-basin row once, after its last gate, keyed by its first gate
+    if (g.idx == null) { a.push(gateRow(g, false)); continue; }
     const same = mbGateList.filter(h => h.idx === g.idx);
-    if (g.idx != null && same[same.length - 1] === g)
-      a.push({ key: `w${same[0].n}`, label: `Whole basin of gate${same.length > 1 ? 's' : ''} ${same.map(h => h.n).join(', ')}: ${mbName(g.idx)}`, kind: 'basin', k: g.idx, color: same[0].color, dim: true });
+    if (same[0] !== g) continue;
+    a.push({ key: `w${g.n}`, label: mbName(g.idx), kind: 'basin', k: g.idx, color: g.color, dim: true }, ...same.map(h => gateRow(h, true)));
   }
   return a;
 }
@@ -410,6 +411,7 @@ function mbTable() {
     tr.querySelector('.btKey').style.background = a.color;
     if (a.dim) tr.querySelector('.btKey').style.opacity = 0.5;
     tr.querySelector('span').textContent = a.label;
+    if (a.indent) tr.cells[1].style.paddingLeft = '1.2em';
     const s = v && mbAreaSeries(a).find(x => x.v === v);
     if (s) { tr.cells[2].textContent = fmt(mean(s.pts.filter(p => Math.floor(p[0]) === y).map(p => p[1]))); tr.cells[3].textContent = fmt(mean(s.pts.filter(p => p[0] >= x0 && p[0] <= x1).map(p => p[1]))); }
     if (a.key[0] === 'b') tr.cells[4].append(link('×', 'Remove this basin', () => { mbPicked.splice(mbPicked.indexOf(a.k), 1); mbOn.delete(a.key); mbRefresh(); }));
