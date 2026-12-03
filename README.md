@@ -226,8 +226,8 @@ In Antarctica, **Coastlines** draws the UCI AIV grounding line (white) and the i
 2026 ice mask (cyan, with ice shelf names as you zoom in); click either entry in its legend to hide or show
 that line. Tick **Basins** for the drainage basins (dashed yellow): IMBIE (UCI AIV) in Antarctica, with their labels,
 and the UCI glacier basins of Mouginot and Rignot (2019) in Greenland (tick **Glacier names** to label them).
-Point at a basin for its true area in km², corrected for the polar stereographic map's scale distortion
-(the map area is shown beside it).
+Point at a basin for its area in km². This is the true area on the ground (on the WGS84 ellipsoid), not the area
+on the polar stereographic map, which the projection's scale distortion makes up to a few percent larger or smaller.
 Tick **Dated grounding lines** for the UCI AIV InSAR grounding lines of the Amundsen Sea glaciers (Pine Island,
 Thwaites, Pope, Smith, Kohler, Getz, Abbot and others) from 1992 to 2025, colored from blue (oldest) to red
 (newest); point at one for its date and sensor, and drag the handles on its color bar to pick the years

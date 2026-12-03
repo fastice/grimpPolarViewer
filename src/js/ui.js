@@ -67,7 +67,7 @@ const tips = {
   olAdd: 'Draw your own GeoJSON, KML or GPX outlines on the map (they stay in this browser tab, nothing is uploaded)',
   pfFluxOn: 'Ice discharge through each drawn line for every date on the plot: velocity across the line times BedMachine ice thickness, summed over the true length, in Gt/yr of ice',
   btPickBtn: 'Click basins on the map to list their totals and plot them over the years (click a picked basin again to remove it)',
-  boundsOn: 'Drainage basins from UC Irvine: IMBIE (NSIDC-0709 v2, UCI AIV) in Antarctica, Mouginot and Rignot (2019, UCI) glacier basins in Greenland; point at a basin for its true area (the polar stereographic map area corrected for the projection scale)',
+  boundsOn: 'Drainage basins from UC Irvine: IMBIE (NSIDC-0709 v2, UCI AIV) in Antarctica, Mouginot and Rignot (2019, UCI) glacier basins in Greenland; point at a basin for its area in km2: the true area on the ground, corrected for the polar stereographic map\'s scale distortion',
   particlesOn: 'Streaks drifting with the flow of the shown velocity product (its vx and vy); faster ice moves faster and leaves longer trails. Paused while the map moves',
   contourOn: 'Lines of equal speed (isotachs) of the shown product\'s speed (vv), at the levels typed below, read at the map\'s resolution and lightly smoothed',
   particleSave: 'Save 10 s of the moving particles over a still of the map as shown, as an MP4 at screen resolution that loops seamlessly when played on repeat. Moving the map stops it',

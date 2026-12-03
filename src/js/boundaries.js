@@ -154,8 +154,8 @@ function basinNote(coord) {
     const rings = f.getGeometry().getCoordinates();
     if (rings.filter(r => inRing(r, coord)).length % 2 === 0) continue;
     if (!f.get('area')) f.set('area', basinArea(rings), true);
-    const [t, m] = f.get('area'), km2 = v => Math.round(v).toLocaleString('en-US');
-    return `<b>basin${f.get('name') ? ` ${esc(f.get('name'))}` : ''}${btNote(f)}</b> ${km2(t)} km<sup>2</sup> (${km2(m)} on the polar stereographic map)`;
+    const t = f.get('area')[0];  // the true area (the map area, f.get('area')[1], is not shown)
+    return `<b>basin${f.get('name') ? ` ${esc(f.get('name'))}` : ''}${btNote(f)}</b> ${Math.round(t).toLocaleString('en-US')} km<sup>2</sup>`;
   }
   return '';
 }
