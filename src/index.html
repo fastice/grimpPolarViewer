@@ -395,6 +395,18 @@
       <div id="cropNote" class="note"></div>
     </div>
   </details>
+  <details id="qgSec" class="block">
+    <summary>Open in QGIS</summary>
+    <div class="block-inner">
+      <div class="note">A QGIS project or layer file whose layers read the products from Kopah as you browse them in QGIS (nothing is downloaded).</div>
+      <div id="qgWhat" class="note"></div>
+      <div class="ctl"><span>Assets</span><span id="qgAssets" class="checks"></span></div>
+      <div class="optrow">Save as <select id="qgFmt" style="flex:none;width:auto"><option value="qgs">QGIS project (.qgs)</option><option value="qlr">layer definition (.qlr)</option></select></div>
+      <label class="optrow"><input id="qgTime" type="checkbox"> Every layer on, for QGIS's Temporal Controller</label>
+      <div class="row"><button id="qgSave" type="button" disabled>Save QGIS file</button></div>
+      <div id="qgNote" class="note"></div>
+    </div>
+  </details>
   <div class="row countrow"><label class="allbox"><input id="pickAll" type="checkbox" aria-label="Pick every item in the time range"> <span id="count"></span></label><button id="clearPicks" type="button" class="link" hidden>Clear picks</button></div>
   <ul id="items"></ul>
 </aside>
@@ -461,6 +473,7 @@
 <!-- @include js/compare.js -->
 <!-- @include js/iceMask.js -->
 <!-- @include js/download.js -->
+<!-- @include js/qgis.js -->
 <!-- @include js/plotStyle.js -->
 <!-- @include js/animation.js -->
 <!-- @include js/staticAnomaly.js -->

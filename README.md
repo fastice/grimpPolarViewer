@@ -474,6 +474,18 @@ download file: the dates of the displayed site in the time range, or dates you p
 
 ![A TerraSAR-X glacier site at Jakobshavn Isbræ, picked for download](Documents/images/tsx.jpg)
 
+#### Open in QGIS
+
+**Open in QGIS** saves a QGIS project (`.qgs`) or layer definition (`.qlr`, added to a project already
+open with *Layer > Add from Layer Definition File*) whose layers read the products straight from Kopah as
+you look at them in QGIS; nothing is downloaded. It takes the products ticked in the list at the bottom
+of the panel (none ticked: every product in the time range) and the **Assets** ticked in the section,
+one layer per product and asset, in a group per asset with the newest on top. The asset on the map gets
+the map's color map and range; the others QGIS's own stretch. Each layer carries its product's dates, so
+QGIS's **Temporal Controller** can step through them: tick **Every layer on** for that (otherwise only the
+newest of each asset is on). The project opens on the map's view, in its projection, and its metadata
+carries the data set's citation. QGIS 3.
+
 ### 9. Antarctica
 
 Switch to **Southern** for Antarctic products, drawn with the South Pole at the center:

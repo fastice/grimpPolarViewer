@@ -139,6 +139,7 @@ const selectionSites = its => new Set(its.map(i => i.raw?.['grimp:site']).filter
 
 let busy = false, siteMode = false;
 function updateDownloadButtons() {
+  qgUi();  // the QGIS panel counts the same products
   const n = checkedAssets().length, crop = $('cropOn').checked;
   const cropReady = !crop || (!$('cropRes').disabled && $('cropRes').value !== '');
   const selItems = selectionItems();

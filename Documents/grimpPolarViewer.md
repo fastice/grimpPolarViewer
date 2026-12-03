@@ -16,7 +16,7 @@ This is the reference and maintainer guide. The illustrated tour for users is th
 |---|---|
 | `src/index.html` | The page: HTML, with `<!-- @include ... -->` lines where the CSS and JavaScript go. |
 | `src/viewer.css` | The styles. |
-| `src/js/*.js` | The script, in pieces by feature (`core`, `analytics`, `catalog`, `display`, `download`, `animation`, `staticAnomaly`, `timeSeries`, `timeSeriesPlot`, `compare`, `profile`, `profilePlot`, `plotPython`, `names`, `search`, `fronts`, `boundaries`, `outlines`, `arrows`, `contours`, `frontPositions`, `ui`). |
+| `src/js/*.js` | The script, in pieces by feature (`core`, `analytics`, `catalog`, `display`, `download`, `qgis`, `animation`, `staticAnomaly`, `timeSeries`, `timeSeriesPlot`, `compare`, `profile`, `profilePlot`, `plotPython`, `names`, `search`, `fronts`, `boundaries`, `outlines`, `arrows`, `contours`, `frontPositions`, `ui`). |
 | `src/data/` | Files the page reads at run time, deployed to `viewer/data/`: `greenlandGlacierNames.json`, `greenlandTermini.json`, `antarcticPlaceNames.json`, `antarcticBoundaries.json`, `antarcticIceFront.json`, `aseGroundingLines.json`, `greenlandBasins.json`. |
 | `tools/buildViewer.sh` | Assembles `src/` into one `dist/index.html` (untracked). |
 | `src/analytics.html` | The Google Analytics tag, added to the page by `deployViewer.sh` only. |
@@ -91,6 +91,13 @@ both viewers.
   defaults, JSON). Opening that link uses its style in place of the browser's own (kept once a field is
   changed) and draws the plot again; saving it then gives the same file (`plotSettings.test.mjs` checks
   the SVGs are identical). Kept separate from Save plot so one click saves one file.
+- **Open in QGIS** (`src/js/qgis.js`) writes the QGIS XML by hand (checked against files PyQGIS writes):
+  layers on `/vsicurl?empty_dir=yes&url=<href>` (empty_dir stops GDAL asking Kopah for `.msk`/`.aux.xml`
+  sidecars, which answer 403), the CRS as WKT (QGIS needs no srsid then), a fixed temporal range per
+  layer, a 16-stop `singlebandpseudocolor` ramp for the asset on the map (stops spaced in log on a log
+  scale), `ProjectionsEnabled=1` (without it QGIS ignores `projectCrs`), the map's view as `mapcanvas`
+  and `DefaultViewExtent`, and the citation as the project abstract. The products are `selectionItems()`,
+  the same as Download selection.
 - **Python** (beside Save settings; `src/js/plotPython.js`) writes the plot as matplotlib, a notebook
   or a script as chosen under Plot style (`py`): the values plotted (GrIMP products only; ITS_LIVE is
   never exported, as in Save CSV), the style (inches, dpi, pt, colors, the first installed of the
@@ -666,6 +673,7 @@ on a Mac (default `/usr/bin/google-chrome`); `mapOverlays.test.mjs` also needs `
 | `profileLine.test.mjs` | Drawn profile: curves, a second date, dragging A re-reads both curves along the moved line, legend hide/show/remove, x/y ranges and Auto, ITS_LIVE annual mode |
 | `profileLines.test.mjs` | Several profile lines: two drawn and a flow line, each in its color and panel, every date read along every line, at 3 lines Draw line/Flow line/Trace off with a note and the heading `(2 dates on 3 lines)`, a panel click makes its line active, shared or separate y ranges, a share link restores the lines in order (`pfo`) and both dates (`pv`), removing one keeps the others, Clear lines. |
 | `plotStyle.test.mjs` | Plot style: default PNG at twice the screen size (192 dpi pHYs); 89 x 60 mm at 300 dpi gives 1050 x 709 px with 300 dpi recorded; white and transparent backgrounds; typed title/labels, a centered title, Helvetica and no legend in a parseable SVG; the time-series and profile plots keep separate grid, legend and title settings (older single settings apply to both); profile legend dates as start to end, mid-date or the time-bar label sized in mm; settings kept for the next visit; Reset. |
+| `qgis.test.mjs` | Open in QGIS (needs PyQGIS; `QGIS_PREFIX`, default `~/miniforge3/envs/qgis`; `checkQgis.py` loads the file): three picked products, vv and vx; the `.qgs` loads with 6 valid layers read from Kopah in EPSG:3413, a group per asset newest first with only the newest on, each layer's dates as its time range, vv pseudocolor and vx QGIS's default, the citation and the map's view; the `.qlr` with Every layer on adds the same layers, all on. |
 | `plotPython.test.mjs` | Python export (needs python3 with numpy/matplotlib and jupyter): at 89 x 60 mm, 300 dpi the time-series `.py` runs and makes a 1050 x 709 PNG and a PDF with the point's values, the typed title and the viewer's y range; the profile notebook is nbformat 4.5 (markdown title, code cells, source as lines), runs in `jupyter nbconvert --execute`, and plots both dates with the elevation on a right axis. |
 | `plotSettings.test.mjs` | Plot settings: a time-series point with a typed y range and a profile with two dates (one hidden) and a typed y range, a plot style; Save settings writes the style, the dates and a link with `pv` and `ps`; the link opened in a fresh browser (no stored style) has the style, y ranges and hidden date, and its saved profile and time-series SVGs are identical to the first. |
 | `analytics.test.mjs` | Usage counts with the deploy-time tag inserted and Google blocked: page address without the share query; ads denied, analytics denied by default for EEA/UK/CH; a European time zone gets the banner, No cookies is stored, sent and kept for the next visit, and the note's link allows cookies again; no banner elsewhere; events for the collection, a section, a button (once) and a saved PNG; the plain build has no tag. |
