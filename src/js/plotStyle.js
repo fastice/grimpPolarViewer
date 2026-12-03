@@ -7,7 +7,7 @@
 // Kept in this browser between visits.
 const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme', py: 'ipynb',
   tsTitle: '', tsX: '', tsY: '', tsYFor: '', pfYFor: '', tsGrid: true, tsLegend: true, tsTitleAlign: 'left',
-  pfTitle: '', pfX: '', pfY: '', pfGrid: true, pfLegend: true, pfTitleAlign: 'left', pfDates: 'range' };
+  pfTitle: '', pfX: '', pfY: '', pfGrid: true, pfLegend: true, pfTitleAlign: 'left', pfDates: 'period' };
 const plotFonts = { atkinson: '"Atkinson Hyperlegible", sans-serif', helvetica: 'Helvetica, Arial, sans-serif', times: '"Times New Roman", Times, serif' };
 const plotSt = { ...plotStyleDefaults };
 try {
