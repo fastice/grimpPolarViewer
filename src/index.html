@@ -29,7 +29,7 @@
     <select id="goTo" aria-label="Go to a glacier"></select>
     <div>
       <label class="lab" for="href">Catalog URL (.parquet)</label>
-      <div class="row"><input id="href" type="text" spellcheck="false"><button id="load" type="button">Load</button></div>
+      <div class="row"><input id="href" type="text" spellcheck="false" autocomplete="off"><button id="load" type="button">Load</button></div>
       <div class="note"><button id="openDisk" type="button" class="link">Open a folder</button> with a catalog and its GeoTIFFs from this computer (read here, nothing is uploaded)
         <input id="diskFiles" type="file" webkitdirectory multiple hidden></div>
     </div>
@@ -46,7 +46,6 @@
   </header>
   <section class="block">
     <div class="row"><label class="lab" for="asset" style="margin:0;flex:none">Asset</label><select id="asset"></select></div>
-    <div class="row"><label class="lab" for="opacity" style="margin:0;flex:none">Opacity</label><input id="opacity" type="range" min="0" max="1" step="0.05" value="1"></div>
     <div class="toggles">
       <label><input id="baseOn" type="checkbox" checked> Blue Marble</label>
       <label><input id="coastOn" type="checkbox" checked> Coastlines</label>
@@ -103,15 +102,18 @@
     </div>
     <div id="clipnote" class="note"></div>
     </div>
+    <div class="row"><label class="lab" for="opacity" style="margin:0;flex:none">Opacity</label><input id="opacity" type="range" min="0" max="1" step="0.05" value="1"></div>
     </div>
   </details>
   <details id="mbSec" class="block" hidden>
     <summary>Mass budget</summary>
     <div class="block-inner">
-      <div class="row"><button id="mbShow" type="button">Show plot</button><button id="mbPickBtn" type="button" class="link">Pick basins</button><button id="mbClear" type="button" class="link" hidden>Clear basins</button></div>
-      <table class="numTable"><thead><tr><th></th><th>Area (Gt/yr)</th><th class="num" id="mbColYear"></th><th class="num" id="mbColMean"></th><th></th></tr></thead><tbody id="mbAreas"></tbody></table>
+      <div class="row"><button id="mbShow" type="button">Show plot</button><button id="mbDrawBtn" type="button">Draw gate</button><button id="mbPickBtn" type="button" class="link">Pick basins</button><button id="mbClear" type="button" class="link" hidden>Clear basins</button></div>
+      <table id="mbTable" class="numTable"><thead><tr><th></th><th>Area (Gt/yr)</th><th class="num" id="mbColYear"></th><th class="num" id="mbColMean"></th><th></th></tr></thead><tbody id="mbAreas"></tbody></table>
       <label class="lab">Variables</label>
       <div id="mbVars"></div>
+      <div class="optrow"><label class="optrow"><input id="mbTrend" type="checkbox"> Trends over the plotted years:</label>
+        <select id="mbTrendFit" style="width:auto"><option value="line" selected>straight line</option><option value="cycle">line + annual cycle</option></select></div>
       <div id="mbNote" class="note"></div>
     </div>
   </details>
@@ -287,12 +289,6 @@
         <option value="30">30 d</option><option value="12" selected>12 d</option></select></label></div>
       <div id="pfItsNote" class="note"></div>
       <label class="optrow" id="pfElevRow" hidden><input id="pfElevOn" type="checkbox"> Elevation (GrIMP DEM) on a right axis</label>
-      <label class="optrow" id="pfFluxRow" hidden><input id="pfFluxOn" type="checkbox"> Ice flux through the line <span class="note"></span></label>
-      <label class="optrow" id="pfSnapRow" hidden><input id="pfSnap" type="checkbox"> Extend the line to the basin outline; plot the SMB (MAR) upstream</label>
-      <div id="pfFluxBox" class="block-inner" hidden>
-        <table id="pfFluxTable" class="numTable"><thead><tr id="pfFluxHead"></tr></thead><tbody></tbody></table>
-        <div id="pfFluxNote" class="note"></div>
-      </div>
       <div id="pfAxRow" class="block-inner" hidden>
         <div class="ctl"><span>Plot x range<span id="pfXLine"></span> <b id="pfXMinV"></b> to <b id="pfXMaxV"></b> km <button id="pfXAuto" type="button" class="link">Auto</button></span>
           <div id="pfXTrack" class="yslider"><div id="pfXBand" class="yband" tabindex="0" role="group" aria-label="Plot x range"></div>
@@ -336,13 +332,13 @@
       <div class="psHead">Time-series plot</div>
       <div class="optrow">Title <input id="psTsTitle" type="text" placeholder="automatic" style="flex:1;min-width:6em">
         <select id="psTsAlign" style="flex:none;width:auto" aria-label="Time-series plot title position"><option value="left">at left</option><option value="center">centered</option></select></div>
-      <div class="optrow">x axis <input id="psTsX" type="text" placeholder="automatic" style="flex:1;min-width:4em"> y axis <input id="psTsY" type="text" placeholder="automatic" style="flex:1;min-width:4em"></div>
+      <div class="optrow">x axis <input id="psTsX" type="text" placeholder="automatic" style="flex:1;min-width:4em"> y axis <input id="psTsY" type="text" placeholder="automatic" title="Used for the asset plotted when it was typed; other assets get their own automatic label" style="flex:1;min-width:4em"></div>
       <div class="optrow"><label class="optrow"><input id="psTsGrid" type="checkbox"> Grid</label>
         <label class="optrow"><input id="psTsLegend" type="checkbox"> Legend in saved plot</label></div>
       <div class="psHead">Profile plot</div>
       <div class="optrow">Title <input id="psPfTitle" type="text" placeholder="automatic" style="flex:1;min-width:6em">
         <select id="psPfAlign" style="flex:none;width:auto" aria-label="Profile plot title position"><option value="left">at left</option><option value="center">centered</option></select></div>
-      <div class="optrow">x axis <input id="psPfX" type="text" placeholder="automatic" style="flex:1;min-width:4em"> y axis <input id="psPfY" type="text" placeholder="automatic" style="flex:1;min-width:4em"></div>
+      <div class="optrow">x axis <input id="psPfX" type="text" placeholder="automatic" style="flex:1;min-width:4em"> y axis <input id="psPfY" type="text" placeholder="automatic" title="Used for the asset plotted when it was typed; other assets get their own automatic label" style="flex:1;min-width:4em"></div>
       <div class="optrow"><label class="optrow"><input id="psPfGrid" type="checkbox"> Grid</label>
         <label class="optrow"><input id="psPfLegend" type="checkbox"> Legend in saved plot</label></div>
       <div class="optrow">Legend dates <select id="psPfDates" style="flex:none;width:auto"><option value="range">start to end</option><option value="mid">mid-date</option><option value="period">as on the time bar</option></select></div>

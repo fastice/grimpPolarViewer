@@ -164,7 +164,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
   // axis titles: the asset and unit up the left side, Date along the bottom (or as typed under Plot style)
   ctx.save(); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.translate(12 * k, T + ph / 2); ctx.rotate(-Math.PI / 2);
-  ctx.fillText(plotLabel('tsY', `${tsPlotInfo.key}${tsPlotInfo.unit ? ` (${tsPlotInfo.unit})` : ''}`), 0, 0); ctx.restore();
+  ctx.fillText(plotLabel('tsY', `${tsPlotInfo.key}${tsPlotInfo.unit ? ` (${tsPlotInfo.unit})` : ''}`, tsPlotInfo.key), 0, 0); ctx.restore();
   ctx.save(); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(plotLabel('tsX', seasonal ? 'Month' : 'Date'), L + pw / 2, H - 3); ctx.restore();
   // x labels: years for long spans, months otherwise
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -382,10 +382,12 @@ function fitTrend(q, cycle = false, weighted = false) {
   if (cycle) Object.assign(out, { amp: Math.hypot(coef[2], coef[3]), peak: ((Math.atan2(coef[3], coef[2]) / (2 * Math.PI)) % 1 + 1) % 1 });
   return out;
 }
+// A rate's unit: per year of the value's unit, compactly (m/yr -> m/yr\u00b2, km\u00b3 -> km\u00b3/yr).
+const perYear = unit => !unit ? '/yr' : /\/yr$/.test(unit) ? `${unit}\u00b2` : `${unit}/yr`;
 // One line of the trend box (and of the CSV's trend table): rate +- 1 sigma per year, r2, p, and the cycle.
 function trendText(f, unit) {
-  const dec = f.se > 0 ? Math.max(0, 1 - Math.floor(Math.log10(f.se))) : 2, u = unit ? `${unit} ` : '';
-  let s = `${f.rate >= 0 ? '+' : '\u2212'}${Math.abs(f.rate).toFixed(dec)} \u00b1 ${f.se.toFixed(dec)} ${u}per year, r\u00b2 ${f.r2.toFixed(2)}, p ${f.p < 0.001 ? '< 0.001' : f.p.toPrecision(2)}`;
+  const dec = f.se > 0 ? Math.max(0, 1 - Math.floor(Math.log10(f.se))) : 2;
+  let s = `${f.rate >= 0 ? '+' : '\u2212'}${Math.abs(f.rate).toFixed(dec)} \u00b1 ${f.se.toFixed(dec)} ${perYear(unit)}, r\u00b2 ${f.r2.toFixed(2)}, p ${f.p < 0.001 ? '< 0.001' : f.p.toPrecision(2)}`;
   if (f.amp !== undefined) s += `; cycle \u00b1${+f.amp.toPrecision(2)}${unit ? ` ${unit}` : ''}, peak ${new Date(Date.UTC(2001, 0, 1) + f.peak * 365 * 86400e3).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
   return s;
 }

@@ -1,6 +1,6 @@
 // Cite this product: the data-set citation for the collection on the map (NSIDC's, from its DOI), with the
 // file and dates shown. A collection newer than its latest NSIDC version cites that version and says so;
-// collections not at NSIDC get a credit line and no DOI.
+// GrIMP collections not at NSIDC get a credit line and no DOI; other groups' data (BedMachine, MAR, ATL15) their own citations.
 const citeNsidc = {
   '0723': [4, 'Joughin, I. (2021). MEaSUREs Greenland Image Mosaics from Sentinel-1A and -1B, Version 4 [Dataset]', 'WXQ366CP8YDE'],
   '0725': [5, 'Joughin, I. (2023). MEaSUREs Greenland Annual Ice Sheet Velocity Mosaics from SAR and Landsat, Version 5 [Dataset]', 'USBL3Z8KF9C3'],
@@ -11,12 +11,24 @@ const citeNsidc = {
   '0715': [2, 'Howat, I., Negrete, A., & Smith, B. (2022). MEaSUREs Greenland Ice Mapping Project (GrIMP) Digital Elevation Model from GeoEye and WorldView Imagery, Version 2 [Dataset]', 'BHS4S5GAMFVY'],
   '0714': [1, 'Howat, I. (2017). MEaSUREs Greenland Ice Mapping Project (GIMP) Land Ice and Ocean Classification Mask, Version 1 [Dataset]', 'B8X58MQBFUPA'],
 };
+// Other groups' data shown in display-only collections: their own citations, with links.
+const citeOthers = [
+  [/bedmachine-greenland/, ['Morlighem, M., et al. IceBridge BedMachine Greenland, Version 7 [Dataset]. NASA National Snow and Ice Data Center Distributed Active Archive Center. https://doi.org/10.5067/7U2049INNRMP',
+    'Morlighem, M., et al. (2017). BedMachine v3: Complete bed topography and ocean bathymetry mapping of Greenland from multibeam echo sounding combined with mass conservation. Geophysical Research Letters, 44, 11051-11061. https://doi.org/10.1002/2017GL074954']],
+  [/bedmachine-antarctica/, ['Morlighem, M. MEaSUREs BedMachine Antarctica, Version 4 [Dataset]. NASA National Snow and Ice Data Center Distributed Active Archive Center. https://doi.org/10.5067/POJQI54A45HX',
+    'Morlighem, M., et al. (2020). Deep glacial troughs and stabilizing ridges unveiled beneath the margins of the Antarctic ice sheet. Nature Geoscience, 13, 132-137. https://doi.org/10.1038/s41561-019-0510-8']],
+  [/mar-smb\//, ['Fettweis, X. MARv3.14 ERA5 monthly outputs on the 1 km ISMIP6 Greenland grid. University of Li\u00e8ge. http://ftp.climato.be/fettweis/MARv3.14/Greenland/ERA5-1km-monthly/ (summed by calendar year for the viewer)',
+    'Fettweis, X., et al. (2017). Reconstructions of the 1900-2015 Greenland ice sheet surface mass balance using the regional climate MAR model. The Cryosphere, 11, 1015-1033. https://doi.org/10.5194/tc-11-1015-2017']],
+  [/atl15-/, ['Smith, B., et al. ATLAS/ICESat-2 L3B Gridded Antarctic and Arctic Land Ice Height Change (ATL15) [Dataset]. NASA National Snow and Ice Data Center Distributed Active Archive Center. https://doi.org/10.5067/ATLAS/ATL15.004 (the viewer shows release 006, provided by B. Smith, University of Washington)']],
+];
 const citeSources = [[/\/pig\//, 'Copernicus Sentinel-1 data processed by ESA, archived at the ASF DAAC'], [/nisar/i, 'NISAR data processed by NASA/JPL-Caltech, archived at the ASF DAAC']];
 
-function citation(href = localCatalog ? '' : $('href').value) {  // the collection on the map, or another by its catalog URL
+function citation(href = localCatalog ? '' : catalogHref) {  // the collection on the map, or another by its catalog URL
   const m = href.match(/nsidc-(\d{4})\/v0*(\d+)\//), c = m && citeNsidc[m[1]];
   const lines = [];
-  if (c) {
+  const other = citeOthers.find(([re]) => re.test(href));
+  if (other) lines.push(...other[1]);
+  else if (c) {
     lines.push(`${c[1]}. NASA National Snow and Ice Data Center Distributed Active Archive Center. https://doi.org/10.5067/${c[2]}`);
     if (+m[2] !== c[0]) lines.push(`The viewer shows version ${m[2]}, which NSIDC has not yet archived; version ${c[0]} above is the latest archived version.`);
   } else {
@@ -25,7 +37,7 @@ function citation(href = localCatalog ? '' : $('href').value) {  // the collecti
     const title = presets.find(p => p[1] === href)?.[0] || $('title').firstChild.textContent;
     lines.push(`Greenland Ice Mapping Project (GrIMP), University of Washington: ${title}. Not yet archived (no DOI). Made from ${src[1]}.`);
   }
-  if (selected && href === $('href').value) lines.push(`Shown: ${selected.assets[$('asset').value]?.href.split('/').pop() ?? selected.id} (${itemDates(selected)}).`);
+  if (selected && href === catalogHref) lines.push(`Shown: ${selected.assets[$('asset').value]?.href.split('/').pop() ?? selected.id} (${itemDates(selected)}).`);
   return lines;
 }
 $('cite').onclick = () => {

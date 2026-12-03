@@ -124,8 +124,6 @@ function pfLinesUi() {
 // (Re)start a line on a path; the products already on the plot are read again along it.
 function setProfileLine(line, off, pl = pfA) {
   pl.token++; pl.itsToken++;
-  pl.gate = !pl.flow && !pl.point ? snapGate(line) : null;  // a gate snapped to a basin outline (fluxGate.js)
-  if (pl.gate) line = pl.gate.line;
   pl.line = line; pl.cum = cumDist(line); pl.off = off; pl.vals = new Map(); pl.its = null; pl.ax.typed = null;
   for (const f of pfSource.getFeatures()) if (f.get('pl') === pl && f !== pl.point && f.get('yr') === undefined) pfSource.removeFeature(f);
   pfSource.addFeature(new ol.Feature({ geometry: new ol.geom.LineString(line), pl }));

@@ -42,7 +42,7 @@ check('a trend for each point', r.length === 2 && r.every(x => Number.isFinite(x
 check('rates match an independent least-squares fit', r.every(x => Math.abs(x.rate - x.ref) <= 1e-6 * Math.max(1, Math.abs(x.ref))), r);
 check('r2 matches the independent fit', r.every(x => Math.abs(x.r2 - x.r2ref) < 1e-9), r.map(x => [x.r2, x.r2ref]));
 check('p is the two-sided t-test value', r.every(x => x.p > 0 && x.p < 1 && Math.abs(x.p - pRef(x.tStat, x.dates - 2)) < 1e-6), r.map(x => [x.tStat, x.p, pRef(x.tStat, x.dates - 2)]));
-check('box text gives rate, error, unit, r2 and p', r.every(x => /^\d: [+\u2212][\d.]+ \u00b1 [\d.]+ m\/yr per year, r\u00b2 [\d.]+, p (< 0\.001|[\d.e-]+)$/.test(x.text)), r.map(x => x.text));
+check('box text gives rate, error, unit, r2 and p', r.every(x => /^\d: [+\u2212][\d.]+ \u00b1 [\d.]+ m\/yr\u00b2, r\u00b2 [\d.]+, p (< 0\.001|[\d.e-]+)$/.test(x.text)), r.map(x => x.text));
 await shot(p, 'trend');
 
 // The box: drag it, minimize it by its header, restore it by clicking 'Trend +'.

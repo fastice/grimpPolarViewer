@@ -42,10 +42,13 @@ function toItem(r) {
 }
 
 // file: the catalog from a folder on this computer (href is then its name; nothing goes in the page URL)
+// The catalog open (its URL; '' for one from a folder). Share links, Cite and Save for QGIS use this, not the Catalog
+// URL box, which a browser may refill with an older entry when the page is reloaded or reopened.
+let catalogHref = '';
 async function loadCatalog(href, push = true, file = null) {
   const prevCode = viewCode, prevName = tsCollectionName();
   if (!file) { localCatalog = null; localFiles.clear(); }
-  $('href').value = file ? '' : href;
+  $('href').value = catalogHref = file ? '' : href;
   $('href').placeholder = file ? `${href} (from this computer)` : '';
   const p = presets.findIndex(([, u]) => u === href);
   // Collections of other groups' data (BedMachine, RACMO) are display only: no downloads, QGIS projects, CSV or Python.

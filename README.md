@@ -255,7 +255,7 @@ Greenland glacier names set (Bjørk et al. 2015), plus 79 North Glacier (Nioghal
 set does not include.
 
 To see the ice and rock under the data, choose a radar image in **Background** (below the Blue Marble
-and Coastlines boxes), pick one of its dates under **Image**, and lower **Opacity**. The choice is kept
+and Coastlines boxes), pick one of its dates under **Image**, and lower **Opacity** (in the Color bar section). The choice is kept
 for each hemisphere while the browser tab is open:
 
 ![2024 Sentinel-1 radar backscatter under the annual speed at 60% opacity, Jakobshavn Isbræ](Documents/images/background.jpg)
@@ -386,23 +386,6 @@ the mosaic's speeds. The plot shows them as a time axis along its top, labeled i
 - In Greenland, tick **Elevation (GrIMP DEM) on a right axis** to plot the surface elevation along the
   line in brown, with its own scale on the right (m above the WGS84 ellipsoid). It is saved in the
   CSV and PNG, and share links keep it.
-- <a id="flux-gate"></a>With a velocity product, tick **Ice flux through the line** to turn each drawn line into a flux gate:
-  the ice discharge through it, in Gt/yr of ice (917 kg/m³), for every date on the plot. It is the velocity
-  across the line times the BedMachine ice thickness (Greenland v7, Antarctica v4.1), summed every 25 m over
-  the line's true length (corrected for the map's scale factor). Draw the line across the whole glacier, from
-  rock to rock, a little upstream of the front. The note says which side of A to B the ice flows to and how
-  much of the ice width has velocity (gaps are filled along the line). The **±** adds the BedMachine
-  thickness error and the velocity error, each summed along the line as if fully correlated, so it is an
-  upper bound. With two or more dates (for example with **Add dates every**) the fluxes are plotted over
-  time; click the plot to show that date. Flow lines have no flux across them. The fluxes are shown, not
-  saved: BedMachine is not a GrIMP product.
-- In Greenland, tick **Extend the line to the basin outline; plot the SMB (MAR) upstream** to close a basin with
-  the gate: each drawn line is extended along itself, both ways, to the outline of the Mouginot and Rignot (2019)
-  basin it lies in, and the part of the basin upstream of it (shaded on the map) is totalled. The flux table
-  and plot then add the MAR surface mass balance and ablation (runoff plus evaporation and sublimation) over
-  that area (Gt/yr, for the calendar year holding each date's middle; SMB and areas use the true cell areas)
-  and **SMB − flux**, the mass balance of the ice upstream (basal melt left out). **Mass budget** plots them over
-  time, with ICESat-2 volume change over the same area.
 - With **Glacier fronts** (Greenland) or **Dated grounding lines** (Amundsen Sea) on, **Fronts along the
   line** plots where each front or grounding line drawn crosses the line, as distance along the line
   against date, so a retreat reads as a falling trend; the year sliders on their color bars pick the
@@ -452,12 +435,26 @@ mask. It is display only.
 
 **Mass budget** (in Greenland, whatever collection is on the map) plots the mass budget over time in a plot that
 floats over the map like the others (move it by its grip, resize it by its corner; **Show plot** brings it back).
+<a id="flux-gate"></a>**Draw gate** draws a flux gate: click points across a glacier (the line may bend), and double-click (or
+click the last point again) to end it. Its parts are extended along their end segments to the outline of the Mouginot
+and Rignot (2019) basin the gate lies in. **+part** in the gate's row adds another line to the same gate, for example
+across a second outlet of that basin; drag a gate's points to move them, and × deletes it. Every part together cuts
+the basin, and what is upstream of all of them (shaded on the map) is the gate's area. The discharge through the
+gate is computed for every product of the velocity collection on the map in the time-bar range (at most the newest
+150; narrow the range for monthly or 6/12-day products): the velocity across each part times the BedMachine ice
+thickness (Greenland v7, Antarctica v4.1), summed every 25 m over the true length (corrected for the map's scale
+factor), in Gt/yr of ice (917 kg/m³). The ± (pointing at the plot) adds the BedMachine thickness error and the
+velocity error, each summed along the line as if fully correlated, an upper bound. For Jakobshavn in 2025, a gate
+across the trunk at 49.55° W carries 44.6 Gt/yr.
+
 Its table lists the areas: all of Greenland, the seven regions of Mouginot and Rignot (2019), basins you add with
-**Pick basins** (click them on the map; again to remove), and for each flux gate (below) the area upstream of it
+**Pick basins** (click them on the map; again to remove), and for each flux gate (above) the area upstream of it
 and, separately, its whole basin. Tick an area to plot it and outline it on the map in its color (a region as its
 basins). Tick the variables: **discharge** through the gate and the **mass balance** (SMB − discharge, at the
 discharge dates; gates only), the MAR **SMB** and **ablation** by calendar year, in Gt/yr on the left axis, and the
-**ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis. The table gives, for each area,
+**ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis; the menu beside it switches to its
+rate (km³/yr) over a window of 3 to 36 months centered on each date, the change across the window divided by its
+length (12 months removes the seasonal cycle; dates closer than half the window to either end are left out). The table gives, for each area,
 the first ticked of SMB, ablation, mass balance and discharge in the year shown on the map and its mean over the
 plotted years. Totals for basins, regions and all of Greenland were summed beforehand at full resolution; the area
 upstream of a gate is summed in the viewer. Every total uses the true cell areas (the map area corrected for
@@ -710,16 +707,20 @@ These are display-only: the viewer does not download them. Get them from their d
   <https://doi.org/10.5067/JQ6337239C96>. Gardner, A. S., et al. (2018), Increased West Antarctic and
   unchanged East Antarctic ice discharge over the last 7 years, *The Cryosphere*, 12, 521-547,
   <https://doi.org/10.5194/tc-12-521-2018>.
-- Surface mass balance (MAR): Fettweis, X., MARv3.14 ERA5 monthly outputs on the 1 km ISMIP6 Greenland grid,
-  University of Liège, <http://ftp.climato.be/fettweis/MARv3.14/Greenland/>; Fettweis, X., et al. (2017),
+- Surface mass balance and ablation (MAR): Fettweis, X., MARv3.14 ERA5 monthly outputs on the 1 km ISMIP6 Greenland grid,
+  University of Liège, <http://ftp.climato.be/fettweis/MARv3.14/Greenland/ERA5-1km-monthly/>; Fettweis, X., et al. (2017),
   Reconstructions of the 1900-2015 Greenland ice sheet surface mass balance using the regional climate MAR model,
   *The Cryosphere*, 11, 1015-1033, <https://doi.org/10.5194/tc-11-1015-2017>; summed by year for the viewer.
 - Height change: Smith, B., et al., ATLAS/ICESat-2 L3B Gridded Antarctic and Arctic Land Ice Height Change (ATL15),
   NSIDC, <https://doi.org/10.5067/ATLAS/ATL15.004>; the viewer shows release 006, provided by B. Smith
   (University of Washington).
-- Ice thickness, bed and surface: Morlighem, M., et al., IceBridge BedMachine Greenland, Version 7, NSIDC,
-  <https://doi.org/10.5067/7U2049INNRMP>, and MEaSUREs BedMachine Antarctica, Version 4, NSIDC,
-  <https://doi.org/10.5067/POJQI54A45HX>.
+- Ice thickness, bed and surface (also the thickness for the flux-gate discharge): Morlighem, M., et al., IceBridge
+  BedMachine Greenland, Version 7, NSIDC, <https://doi.org/10.5067/7U2049INNRMP>, and MEaSUREs BedMachine Antarctica,
+  Version 4, NSIDC, <https://doi.org/10.5067/POJQI54A45HX>. Morlighem, M., et al. (2017), BedMachine v3: Complete bed
+  topography and ocean bathymetry mapping of Greenland from multibeam echo sounding combined with mass conservation,
+  *Geophysical Research Letters*, 44, 11051-11061, <https://doi.org/10.1002/2017GL074954>. Morlighem, M., et al. (2020),
+  Deep glacial troughs and stabilizing ridges unveiled beneath the margins of the Antarctic ice sheet, *Nature
+  Geoscience*, 13, 132-137, <https://doi.org/10.1038/s41561-019-0510-8>.
 - Basemap (Blue Marble shaded relief and bathymetry, coastlines outside Antarctica; in Antarctica, Coastlines
   draws the NSIDC-0709 grounding line and the GrIMP ice-mask front instead): we acknowledge the use of imagery
   provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science

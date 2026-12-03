@@ -156,7 +156,7 @@ function tsPython() {
     lines: $('tsStyle').value !== 'points', markers: $('tsStyle').value !== 'lines',
     trend: $('tsTrend').checked && !r.seasonal ? $('tsTrendFit').value : '' };
   const style = { ...pyStyle($('tsCanvas'), 'ts'), title: plotSt.tsTitle.trim() || `GrIMP: ${info.key}${info.unit ? ` (${info.unit})` : ''}`,
-    xLabel: plotLabel('tsX', r.seasonal ? 'Month' : 'Date'), yLabel: plotLabel('tsY', `${info.key}${info.unit ? ` (${info.unit})` : ''}`) };
+    xLabel: plotLabel('tsX', r.seasonal ? 'Month' : 'Date'), yLabel: plotLabel('tsY', `${info.key}${info.unit ? ` (${info.unit})` : ''}`, info.key) };
   return { data, style, body: pyTs, what: `Time series at ${tsVisible().length} point${tsVisible().length > 1 ? 's' : ''}, ${info.name}` };
 }
 
@@ -176,7 +176,7 @@ function pfPython() {
   const anyElev = lines.some(l => l.elev);
   const style = { ...pyStyle($('pfCanvas'), 'pf'),
     title: plotLabel('pfTitle', `${multi ? 'Profiles' : shown[0]?.flow ? 'Flow line' : 'Profile A to B'}: ${label}` + (anyElev ? '; elevation (brown, right axis)' : '')),
-    xLabel: plotLabel('pfX', multi ? 'Distance (km)' : shown[0]?.flow ? 'Distance downstream of the point (km)' : 'Distance from A (km)'), yLabel: plotLabel('pfY', label) };
+    xLabel: plotLabel('pfX', multi ? 'Distance (km)' : shown[0]?.flow ? 'Distance downstream of the point (km)' : 'Distance from A (km)'), yLabel: plotLabel('pfY', label, pfKey) };
   style.legend = style.legend && !pfLegendMin;  // a minimized legend is left out of saved plots
   return { data: { lines, legendPos: [...pfLegendPos] }, style, body: pyPf, what: `Profile${multi ? `s along ${lines.length} lines` : ''}, ${pfCurves[0]?.name || ''}` };
 }

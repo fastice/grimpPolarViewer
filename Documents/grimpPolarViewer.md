@@ -387,15 +387,19 @@ near the top of the map, clear of the time-series plot).
 Checked against GDAL: the middle sample of the 2024-25 annual speed line (x -176.123 km,
 y -2277.678 km) is 294.27005 m/yr in the viewer and from `gdallocationinfo`.
 
-**Ice flux through the line** (`fluxGate.js`; velocity products, polar views): for each drawn line (not flow
-lines) and each date on the plot, samples every 25 m (at most 4000), each the full-resolution pixel under it, of
-vx, vy, ex, ey and BedMachine thickness and errbed; Q = sum H (v . n) dl / k (n to the right of A to B, k the
-polar stereographic scale factor, H = 0 where thickness is no data), times 917 kg/m3. Velocity gaps on the ice
-are filled linearly along the line and the covered share of the ice reported; the error is the quadrature sum
-of the thickness and velocity terms, each summed as fully correlated. Cached per line and vx href; redone
-300 ms after the profile plot redraws. Checked: Jakobshavn gate (-49.55 E, 69.10 N to 69.26 N), 2024-25 annual:
-41.35 Gt/yr in the viewer, 41.25 from an independent GDAL sum every 20 m (0.25%); 17.8 km of ice, error 3.3.
-Display only (not saved): BedMachine is not a GrIMP product.
+**Flux gates** (Mass budget, `massBudget.js`; the flux and polygon helpers in `fluxGate.js`): Draw gate uses an OL
+Draw LineString (map clicks are ignored while drawing); +part adds a line to the gate; a Modify on the parts edits
+them. Each part is extended along its end segments (`extendPart`) to the outer ring of the basin holding the first
+part's middle; each date's flux (`gateFlux`) samples every 25 m (at most 4000), each the full-resolution pixel under it, of
+vx, vy, ex, ey and BedMachine thickness and errbed (thickness and errbed read once per line, `bmLineCache`); Q = sum
+H (v . n) dl / k (n to the right of the part, k the polar stereographic scale factor, H = 0 where thickness is no
+data), times 917 kg/m3. A part's direction is the sign of its flux summed over the dates; the gate's discharge is the
+sum of the parts' outflows and its error the sum of theirs (each the quadrature sum of the thickness and velocity
+terms summed as fully correlated). The upstream area: the ring cut by every part in turn (`cutPolygon`), keeping the
+piece without a point 200 m downstream of the part's middle segment. Discharge is computed for the collection's
+products in the time-bar range (the newest 150), and again when they change. Checked: a straight gate at -49.55 E,
+69.10 N to 69.26 N, drawn A to B, gave 41.35 Gt/yr for 2024-25 against 41.25 from an independent GDAL sum every 20 m
+(0.25%); extended to the basin outline it carries 44.6. Display only (not saved): BedMachine is not a GrIMP product.
 
 **Display-only collections:** a catalog under `public/display/bedmachine-`, `racmo-smb/`, `mar-smb/` or `atl15-`
 (`displayOnlyRe`) sets `body.displayOnly`, which hides Download, Save for QGIS, and the CSV and Python saves.

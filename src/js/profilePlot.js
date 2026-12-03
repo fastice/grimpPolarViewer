@@ -55,7 +55,6 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   const nc = pfCurves.length, nl = pfLines.length;  // dates on the plot, each drawn on every line
   $('pfCount').textContent = !nc ? '' : nl > 1 ? `(${nc} date${nc > 1 ? 's' : ''} on ${nl} lines)` : `(${nc} curve${nc > 1 ? 's' : ''})`;
   const lines = pfShownLines(), scr = canvas === $('pfCanvas');
-  if (scr) fluxSoon();  // the gate fluxes follow the lines and dates on the plot
   const sp = startPlot;  // a shared plot's typed ranges, once its lines and a curve are there
   if (sp && (sp.pfy || sp.pfax) && pfKey && pfCurves.length && pfLines.length >= sp.nLines && pfLines.every(pl => pl.line)) {
     if (sp.pfy) pfAx.y.typed = sp.pfy;
@@ -150,7 +149,7 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   ctx.restore();
   // the y title, down the left across all the panels
   ctx.save(); ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  ctx.translate(12 * k, (top0 + y - below) / 2 + (multi ? 0 : 4 * k)); ctx.rotate(-Math.PI / 2); ctx.fillText(plotLabel('pfY', label), 0, 0); ctx.restore();
+  ctx.translate(12 * k, (top0 + y - below) / 2 + (multi ? 0 : 4 * k)); ctx.rotate(-Math.PI / 2); ctx.fillText(plotLabel('pfY', label, pfKey), 0, 0); ctx.restore();
   if (first.ok && (scr || plotSt.pfLegend)) pfLegend(ctx, canvas, { L, T: first.T, pw, ph, fg, muted, halo, k });
 }
 // One line's panel: grid, curves, ITS_LIVE, elevation (right axis), front crossings, travel-time marks.

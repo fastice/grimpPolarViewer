@@ -1,5 +1,5 @@
-// Ice flux through a drawn profile line (a flux gate), for velocity products (vx and vy): for every date on the
-// profile plot and every drawn line (not flow lines), Q = sum over the line of H (v . n) dl, with v the
+// Flux-gate helpers for Mass budget (massBudget.js). Ice flux through a line (one part of a gate) for one velocity
+// product (vx and vy): Q = sum over the line of H (v . n) dl, with v the
 // velocity, n the line's normal, H the BedMachine ice thickness (Greenland v7, Antarctica v4.1; no data off
 // the ice counts as no ice) and dl the true length (the map length over the polar stereographic scale factor),
 // in Gt/yr of ice (917 kg/m3). Velocity gaps on the ice are filled linearly along the line; the share of the
@@ -13,21 +13,20 @@ const bmItems = {
 for (const b of Object.values(bmItems))
   b.assets = Object.fromEntries(['thickness', 'errbed'].map(k => [k, { href: `${b.base}_${k}.tif`, 'raster:bands': [{ nodata: -9999 }] }]));
 const iceDensity = 917;  // kg/m3
-const fluxCache = new Map();  // `${line}|${href of vx}` -> promise of { q, e, cover, side }
-let fluxRows = [], fluxTimer = 0;
-
-const fluxLines = () => pfShownLines().filter(pl => !pl.flow);
-const fluxCurves = () => pfCurves.filter(c => c.it.assets.vx && c.it.assets.vy).sort((a, b) => a.it.start - b.it.start);
+const fluxCache = new Map();  // `${line}|${href of vx}` -> promise of { q, e, cover, ice }
+const bmLineCache = new Map();  // `${line}|${projection}` -> promise of [thickness, errbed] along it (the same for every date)
 const midYear = it => { const t = new Date((+it.start + +it.end) / 2), y = t.getUTCFullYear(); return y + (t - Date.UTC(y, 0, 1)) / (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)); };
 
-// One asset's full-resolution pixels at map points (physical units, NaN = no data), read in windows of 256 points.
+// One asset's full-resolution pixels at map points (physical units, NaN = no data): one window around all of them
+// when it is at most 4 million pixels (each tile is then read and decoded once, not once per piece of the line),
+// else in windows of 256 points.
 async function pixelsAt(a, pts) {
   const b = a['raster:bands']?.[0] || {}, { levels: lv, origin: org } = await assetLevels(a.href), img = lv[0].img, r = lv[0].res;
   const n = pts.length, v = new Float64Array(n).fill(NaN), cols = pts.map(p => Math.floor((p[0] - org[0]) / r)), rows = pts.map(p => Math.floor((org[1] - p[1]) / r));
-  const tasks = [];
-  for (let s = 0; s < n; s += 256) tasks.push(async () => {
-    const e = Math.min(n, s + 256), cs = cols.slice(s, e), rs = rows.slice(s, e);
-    const c0 = Math.max(0, Math.min(...cs)), c1 = Math.min(img.getWidth(), Math.max(...cs) + 1), r0 = Math.max(0, Math.min(...rs)), r1 = Math.min(img.getHeight(), Math.max(...rs) + 1);
+  const bbox = (s, e) => { const cs = cols.slice(s, e), rs = rows.slice(s, e); return [Math.max(0, Math.min(...cs)), Math.max(0, Math.min(...rs)), Math.min(img.getWidth(), Math.max(...cs) + 1), Math.min(img.getHeight(), Math.max(...rs) + 1)]; };
+  const all = bbox(0, n), step = (all[2] - all[0]) * (all[3] - all[1]) <= 4e6 ? n : 256, tasks = [];
+  for (let s = 0; s < n; s += step) tasks.push(async () => {
+    const e = Math.min(n, s + step), [c0, r0, c1, r1] = step === n ? all : bbox(s, e);
     if (c1 <= c0 || r1 <= r0) return;
     const raw = (await img.readRasters({ window: [c0, r0, c1, r1], samples: [0] }))[0], w = c1 - c0;
     for (let k = s; k < e; k++) {
@@ -40,12 +39,14 @@ async function pixelsAt(a, pts) {
   return v;
 }
 
-// Samples every 25 m (at most 4000 along the line), each the pixel under it.
+// The flux through a line (pl: { line (map points), cum (m along it) }) for one product: samples every 25 m (at most
+// 4000 along the line), each the pixel under it. q > 0 when the ice crosses to the right of the line's direction.
 async function gateFlux(pl, it) {
   const bm = bmItems[viewCode], len = pfLen(pl), n = Math.min(4000, Math.ceil(len / 25)) + 1, dl = len / (n - 1);
   const d = Array.from({ length: n }, (_, k) => k * dl), pts = d.map(x => pfAt(x, pl));
-  const read = (item, k) => item.assets[k] ? pixelsAt(item.assets[k], pts) : null;
-  const [vx, vy, h, eh, ex, ey] = await Promise.all([read(it, 'vx'), read(it, 'vy'), read(bm, 'thickness'), read(bm, 'errbed'), read(it, 'ex'), read(it, 'ey')]);
+  const read = (item, k) => item.assets[k] ? pixelsAt(item.assets[k], pts) : null, bk = `${pl.line.flat().join(',')}|${viewCode}`;
+  if (!bmLineCache.has(bk)) bmLineCache.set(bk, Promise.all([read(bm, 'thickness'), read(bm, 'errbed')]).catch(e => { bmLineCache.delete(bk); throw e; }));
+  const [[h, eh], vx, vy, ex, ey] = await Promise.all([bmLineCache.get(bk), read(it, 'vx'), read(it, 'vy'), read(it, 'ex'), read(it, 'ey')]);
   const nx = new Float64Array(n), ny = new Float64Array(n), w = new Float64Array(n), H = new Float64Array(n), vn = new Float64Array(n).fill(NaN);
   for (let k = 0; k < n; k++) {
     const a = pfAt(Math.max(0, d[k] - dl / 2), pl), b = pfAt(Math.min(len, d[k] + dl / 2), pl), s = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -77,23 +78,17 @@ async function gateFlux(pl, it) {
   return { q: q * gt, e: Math.hypot(sh, sv) * gt, cover: iceLen ? readLen / iceLen : NaN, ice: iceLen };
 }
 
-// Gates closed by a basin (Greenland, Snap ticked): a drawn line is extended both ways along itself to the outer
-// ring of the Mouginot and Rignot basin holding the line's middle (or an end). The ring between its ends on the
-// upstream side (opposite the flow across the line; the larger part until the flux is known) and the line close
-// a polygon, over which each year's SMB (the MAR 1 km collection) is summed at full resolution with
-// true cell areas, in Gt/yr, and so is the ablation (runoff + evaporation/sublimation). The table and plot then add the SMB and ablation upstream and SMB minus the flux (the mass
-// balance of the ice upstream, without basal melt) for each date, with the SMB of the calendar year holding
-// the date's middle (GrIMP annual mosaics run December to November).
+// Gates are closed by a basin (Greenland): each part is extended along its end segments to the outer ring of the
+// Mouginot and Rignot basin it lies in, and the parts cut the basin; the upstream area (opposite the flow across
+// each part) keeps, over which each year's SMB and ablation (the MAR 1 km collection) and the ICESat-2 volume
+// change are summed at full resolution with true cell areas.
 const smbModel = { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/MARv3.14_ERA5_', name: 'MAR v3.14 ERA5, 1 km' },  // <base><SMB or ablation>_1km_<year>.tif
   smbYears = [1940, 2025];
 const smbCache = new Map(), smbWeights = new Map();  // `${polygon}|${href}` -> promise of the sum; polygon and window -> its pixel areas
-const gateSource = new ol.source.Vector();
-map.addLayer(new ol.layer.Vector({ source: gateSource, zIndex: 4, style: f => new ol.style.Style({
-  stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }), fill: new ol.style.Fill({ color: f.get('color') + '30' }) }) }));
 const shoelace = r => r.reduce((s, p, k) => { const q = r[(k + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 
-// Where the straight line through A and B (A + t u, u the unit vector A -> B) crosses a ring: [{ k: segment
-// ring[k] -> ring[k + 1], pt, t }].
+// Where the straight line through A along u (A + t u, u a unit vector) crosses a ring: [{ k: segment ring[k] ->
+// ring[k + 1], pt, t }].
 function gateCrossings(ring, A, u) {
   const out = [], cr = (p, q) => p[0] * q[1] - p[1] * q[0];
   for (let k = 0; k < ring.length; k++) {
@@ -104,31 +99,51 @@ function gateCrossings(ring, A, u) {
   }
   return out;
 }
-// The snapped gate of a drawn line: the line extended both ways to the outer ring of the basin holding its
-// middle (or an end), { line, idx (basin), polys: the two parts of the basin it cuts }, or null.
-function snapGate(line) {
-  if (viewCode !== 'EPSG:3413' || !$('pfSnap').checked || line.length !== 2) return null;
-  const [A, B] = line, L = Math.hypot(B[0] - A[0], B[1] - A[1]), u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
-  const inside = [[0.5, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]], [0, A], [1, B]].map(([f, p]) => [f * L, mbBasinAt(p)]).find(([, f]) => f);
-  if (!inside) { $('pfNote').textContent = 'Snap: the line is not inside a basin; it was left as drawn.'; return null; }
-  const [tIn, f] = inside;
+// A basin's outer ring (open), from its feature.
+function basinRing(f) {
   let ring = f.getGeometry().getCoordinates().reduce((a, b) => Math.abs(shoelace(b)) > Math.abs(shoelace(a)) ? b : a);
   const last = ring[ring.length - 1];
-  if (last[0] === ring[0][0] && last[1] === ring[0][1]) ring = ring.slice(0, -1);
-  const xs = gateCrossings(ring, A, u), n = ring.length;
-  const a = xs.filter(x => x.t < tIn).reduce((p, x) => !p || x.t > p.t ? x : p, null), b = xs.filter(x => x.t > tIn).reduce((p, x) => !p || x.t < p.t ? x : p, null);
-  if (!a || !b || a.k === b.k) { $('pfNote').textContent = 'Snap: the line does not cross the basin from side to side; it was left as drawn.'; return null; }
-  const walk = (s, e) => { const out = [s.pt]; for (let k = (s.k + 1) % n; ; k = (k + 1) % n) { out.push(ring[k]); if (k === e.k) break; } out.push(e.pt); return out; };
-  return { line: [a.pt, b.pt], idx: f.get('idx'), polys: [walk(a, b), walk(b, a)] };
+  return last[0] === ring[0][0] && last[1] === ring[0][1] ? ring.slice(0, -1) : ring;
 }
-// The upstream part: the one holding a point 200 m off the line's middle against the flow (flowRight: the ice
-// crosses to the right of A -> B), else the larger.
-function gatePoly(pl, flowRight) {
-  const [P1, P2] = pl.gate.polys, larger = Math.abs(shoelace(P1)) >= Math.abs(shoelace(P2)) ? P1 : P2;
-  if (flowRight == null) return larger;
-  const [A, B] = pl.line, L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, s = flowRight ? -200 : 200;
-  const T = [(A[0] + B[0]) / 2 + s * (B[1] - A[1]) / L, (A[1] + B[1]) / 2 - s * (B[0] - A[0]) / L];
-  return [P1, P2].find(P => inRing(P, T)) || larger;
+// A part (map points) extended at both ends to the ring: each end moves along its end segment, outward from the
+// segment's inner point (the next vertex, or the middle of a one-segment part), to the first crossing of the ring.
+// Null if an end has no crossing.
+function extendPart(ring, pts) {
+  const end = (p, q) => {  // p the end, q the inner neighbor
+    const one = pts.length === 2, o = one ? [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] : q, L = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1;
+    const c = gateCrossings(ring, o, [(p[0] - o[0]) / L, (p[1] - o[1]) / L]).filter(x => x.t > 0);
+    return c.length ? c.reduce((a, b) => b.t < a.t ? b : a).pt : null;
+  };
+  const a = end(pts[0], pts[1]), b = end(pts[pts.length - 1], pts[pts.length - 2]);
+  return a && b ? [a, ...pts.slice(1, -1), b] : null;
+}
+// The nearest point of a ring to p: { k: segment ring[k] -> ring[k + 1], pt }.
+function nearestOnRing(ring, p) {
+  let best = { d: Infinity };
+  for (let k = 0; k < ring.length; k++) {
+    const a = ring[k], b = ring[(k + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), pt = [a[0] + t * dx, a[1] + t * dy];
+    const d = Math.hypot(p[0] - pt[0], p[1] - pt[1]);
+    if (d < best.d) best = { k, pt, d };
+  }
+  return best;
+}
+// Cut a polygon (open ring) by a part whose ends lie on it: the two pieces, each the ring between the ends plus the
+// part's inner vertices back. Keeps the piece without the point down (a point just across the part, where the ice
+// goes), or the larger when down is null or in neither.
+function cutPolygon(poly, part, down) {
+  const n = poly.length, a = nearestOnRing(poly, part[0]), b = nearestOnRing(poly, part[part.length - 1]), inner = part.slice(1, -1);
+  const walk = (s, e) => { const out = [s.pt]; if (s.k !== e.k || nearerOnSegment(poly, s, e)) for (let k = (s.k + 1) % n; ; k = (k + 1) % n) { out.push(poly[k]); if (k === e.k) break; } out.push(e.pt); return out; };
+  const p1 = [...walk(a, b), ...[...inner].reverse()], p2 = [...walk(b, a), ...inner];
+  const larger = Math.abs(shoelace(p1)) >= Math.abs(shoelace(p2)) ? p1 : p2;
+  if (!down) return larger;
+  const in1 = inRing(p1, down), in2 = inRing(p2, down);
+  return in1 && !in2 ? p2 : in2 && !in1 ? p1 : larger;
+}
+// Whether walking from s to e (both on segment k) must go all the way round (e lies behind s on the segment).
+function nearerOnSegment(poly, s, e) {
+  const a = poly[s.k];
+  return Math.hypot(e.pt[0] - a[0], e.pt[1] - a[1]) < Math.hypot(s.pt[0] - a[0], s.pt[1] - a[1]);
 }
 // Total SMB (kind 'SMB') or ablation ('ablation'), Gt/yr, of one year over a polygon (open ring of map points); NaN
 // outside the years held.
@@ -157,78 +172,3 @@ function polySum(href, poly) {
   })().catch(e => { smbCache.delete(key); throw e; }));
   return smbCache.get(key);
 }
-
-// Redo the fluxes shortly after the profile plot changes (lines, dates).
-function fluxSoon() { clearTimeout(fluxTimer); fluxTimer = setTimeout(refreshFlux, 300); }
-async function refreshFlux() {
-  const bm = bmItems[viewCode], curves = fluxCurves(), lines = fluxLines();
-  $('pfSnapRow').hidden = viewCode !== 'EPSG:3413';
-  gateSource.clear();
-  for (const pl of lines) if (pl.gate) gateSource.addFeature(new ol.Feature({ geometry: new ol.geom.Polygon([gatePoly(pl, pl.gate.flowRight)]), color: pl.color }));
-  $('pfFluxRow').hidden = !bm || !curves.length;
-  $('pfFluxRow').querySelector('.note').textContent = bm ? `(${bm.name} thickness)` : '';
-  const on = !$('pfFluxRow').hidden && $('pfFluxOn').checked;
-  $('pfFluxBox').hidden = !on;
-  if (!on) return;
-  if (!lines.length) { fluxRows = []; $('pfFluxNote').textContent = 'Draw a line across the glacier (flow lines have no flux across them).'; $('pfFluxTable').tBodies[0].replaceChildren(); mbRefresh(); return; }
-  $('pfFluxNote').textContent = 'Reading thickness and velocity along the line...';
-  const jobs = lines.flatMap(pl => curves.map(c => {
-    const key = `${pl.line.flat().join(',')}|${c.it.assets.vx.href}`;
-    if (!fluxCache.has(key)) fluxCache.set(key, gateFlux(pl, c.it).catch(e => { fluxCache.delete(key); throw e; }));
-    return fluxCache.get(key).then(r => ({ pl, c, ...r }));
-  }));
-  let res;
-  try { res = await Promise.all(jobs); } catch (e) { $('pfFluxNote').textContent = `Could not compute the flux: ${e.message}`; return; }
-  if (fluxCurves().length !== curves.length || fluxLines().length !== lines.length) return;  // changed meanwhile; a newer call follows
-  // the gates' upstream polygons, now that the flow direction is known, and their SMB for the dates' years
-  const span = curves.map(c => Math.floor(midYear(c.it))), years = [];
-  for (let y = Math.min(...span); y <= Math.max(...span); y++) years.push(y);
-  try {
-    for (const pl of lines) {
-      if (!pl.gate) continue;
-      pl.gate.flowRight = res.filter(r => r.pl === pl).reduce((s, r) => s + r.q, 0) >= 0;
-      const poly = gatePoly(pl, pl.gate.flowRight);
-      const [v, r] = await Promise.all(['SMB', 'ablation'].map(kind => Promise.all(years.map(y => smbOver(poly, y, kind)))));
-      pl.gate.smb = new Map(years.map((y, k) => [y, v[k]]));
-      pl.gate.ablation = new Map(years.map((y, k) => [y, r[k]]));
-      pl.gate.poly = poly;
-      pl.gate.km2 = Math.abs(shoelace(poly)) / 1e6;
-    }
-  } catch (e) { $('pfFluxNote').textContent = `Could not read the SMB: ${e.message}`; }
-  if (fluxCurves().length !== curves.length || fluxLines().length !== lines.length) return;
-  gateSource.clear();
-  for (const pl of lines) if (pl.gate) gateSource.addFeature(new ol.Feature({ geometry: new ol.geom.Polygon([gatePoly(pl, pl.gate.flowRight)]), color: pl.color }));
-  fluxRows = res;
-  const smbAt = (pl, c, what = 'smb') => pl.gate?.[what]?.get(Math.floor(midYear(c.it))) ?? NaN;
-  const fmt = (v, e) => `${v.toFixed(Math.abs(v) < 1 ? 3 : 2)} ± ${e.toFixed(Math.abs(e) < 1 ? 3 : 2)}`;
-  const multi = lines.length > 1;
-  $('pfFluxHead').replaceChildren(...['Date', ...lines.flatMap(pl => [`flux${multi ? ` ${pl.n}` : ''}`, ...(pl.gate ? [`SMB up${multi ? ` ${pl.n}` : ''}`, `ablation up${multi ? ` ${pl.n}` : ''}`, `SMB \u2212 flux${multi ? ` ${pl.n}` : ''}`] : [])])]
-    .map(t => { const th = document.createElement('th'); th.textContent = t; if (t !== 'Date') th.className = 'num'; return th; }));
-  $('pfFluxTable').tBodies[0].replaceChildren(...curves.map(c => {
-    const tr = document.createElement('tr'), td = t => { const x = document.createElement('td'); x.textContent = t; tr.append(x); return x; };
-    td(periodLabel(c.it));
-    for (const pl of lines) {
-      const r = res.find(r => r.pl === pl && r.c === c), s = smbAt(pl, c);
-      td(fmt(Math.abs(r.q), r.e)).className = 'num';
-      const ro = smbAt(pl, c, 'ablation');
-      if (pl.gate) { td(Number.isFinite(s) ? s.toFixed(2) : '').className = 'num'; td(Number.isFinite(ro) ? ro.toFixed(2) : '').className = 'num'; td(Number.isFinite(s) ? fmt(s - Math.abs(r.q), r.e) : '').className = 'num'; }
-    }
-    if (c.it === selected) tr.className = 'sel';
-    return tr;
-  }));
-  const low = res.filter(r => r.cover < 0.9), sides = lines.map(pl => {
-    const qs = res.filter(r => r.pl === pl).map(r => r.q), side = qs.reduce((s, q) => s + q, 0) >= 0 ? 'right' : 'left';
-    return `${pfName(pl)}: ice flows to the ${side} of ${pfTag(pl, 'A')} to ${pfTag(pl, 'B')}, ${(Math.max(...res.filter(r => r.pl === pl).map(r => r.ice)) / 1e3).toFixed(1)} km of ice`;
-  });
-  const gates = lines.filter(pl => pl.gate).map(pl => `${pfName(pl)} closes ${Math.round(pl.gate.km2).toLocaleString('en-US')} km\u00b2 (map area) of its basin upstream`);
-  $('pfFluxNote').textContent = `${sides.join('; ')}. ${gates.length ? `${gates.join('; ')}: SMB and ablation (runoff + sublimation; ${smbModel.name}) of the calendar year holding each date's middle, Gt/yr; plotted over time in Mass budget. ` : 'Plotted over time in Mass budget. '}Error: thickness and velocity errors, each summed as correlated along the line.`
-    + (low.length ? ` Velocity covers less than 90% of the ice on ${low.length} of ${res.length} (gaps filled along the line; lowest ${Math.round(100 * Math.min(...low.map(r => r.cover)))}%).` : '');
-  mbRefresh();  // the Mass budget plot shows the fluxes over time
-}
-$('pfFluxOn').onchange = () => refreshFlux();
-$('pfSnap').onchange = async () => {  // snap the drawn lines now (or leave them where they are)
-  if ($('pfSnap').checked && !$('boundsOn').checked) { $('boundsOn').checked = true; await refreshBounds(); }
-  if ($('pfSnap').checked && !$('pfFluxOn').checked) $('pfFluxOn').checked = true;
-  for (const pl of fluxLines()) if (pl.line.length === 2) setProfileLine(pl.line, 0, pl);
-  refreshFlux();
-};

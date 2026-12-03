@@ -100,7 +100,7 @@ async function qgCatalog(href) {
 const qgNarrowed = () => dates.length && (i0 > 0 || i1 < dates.length - 1);
 function qgCollections() {  // the ticked collections, the one on the map first
   return [...document.querySelectorAll('#qgColls input:checked')].map(b => {
-    const current = b.value === $('href').value, its = current ? selectionItems() : Array.isArray(qgCats.get(b.value))
+    const current = b.value === catalogHref, its = current ? selectionItems() : Array.isArray(qgCats.get(b.value))
       ? qgCats.get(b.value).filter(i => !qgNarrowed() || (+i.start >= dates[i0] && +i.start <= dates[i1])) : null;
     return { name: b.dataset.name, href: b.value, current, its };
   }).sort((a, b) => b.current - a.current);
@@ -110,7 +110,7 @@ function qgCollections() {  // the ticked collections, the one on the map first
 let qgKeys = '', qgCollsFor = '';
 function qgUi() {
   if (!$('qgSec').open || !selected) return;
-  const here = $('href').value, list = presets.filter(p => p[2] === hemi && !displayOnlyRe.test(p[1]));  // other groups' data are display only
+  const here = catalogHref, list = presets.filter(p => p[2] === hemi && !displayOnlyRe.test(p[1]));  // other groups' data are display only
   if (here && !list.some(p => p[1] === here)) list.unshift([items[0]?.raw?.collection || 'This catalog', here]);
   if (`${hemi} ${here}` !== qgCollsFor) {
     qgCollsFor = `${hemi} ${here}`;
@@ -153,7 +153,9 @@ function qgUi() {
 }
 $('qgSec').addEventListener('toggle', qgUi);
 $('qgSave').onclick = () => {
-  const colls = qgCollections().filter(c => c.its?.length), keys = [...document.querySelectorAll('#qgAssets input:checked')].map(i => i.value), qlr = $('qgFmt').value === 'qlr';
+  // the assets ticked: the one on the map first, then by name (not the catalog's order, which a rebuilt catalog can change)
+  const shown = $('asset').value, keys = [...document.querySelectorAll('#qgAssets input:checked')].map(i => i.value).sort((a, b) => (b === shown) - (a === shown) || a.localeCompare(b));
+  const colls = qgCollections().filter(c => c.its?.length), qlr = $('qgFmt').value === 'qlr';
   const { text, n } = qgisFile(colls, keys, qlr, $('qgTime').checked);
   const stem = `${colls.length > 1 ? `grimp_${colls.length}collections` : colls[0].its[0].raw?.collection || 'grimp'}_${keys.join('-')}_${colls.reduce((s, c) => s + c.its.length, 0)}`;
   saveBlob(new Blob([text], { type: 'application/xml' }), `${stem}.${qlr ? 'qlr' : 'qgs'}`);

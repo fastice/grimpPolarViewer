@@ -12,7 +12,7 @@ const mb = () => p.evaluate(() => window.grimpViewer.mb());
 const series = async (key, v) => (await mb()).series.find(s => s.key === key && s.v === v);
 const same = (pts, vals, x) => pts.length === vals.length && pts.every((q, i) => q[0] === x[i] && Math.abs(q[1] - vals[i]) < 1e-9);
 await p.waitForFunction(() => window.grimpViewer.mb().loaded, { timeout: 60000 });
-check('section shown in Greenland, with all of Greenland and 7 regions; columns for the year and the mean', /^SMB \d{4}$/.test(await p.$eval('#mbColYear', e => e.textContent)) && /^mean \d{4}/.test(await p.$eval('#mbColMean', e => e.textContent)) && !(await p.$eval('#mbSec', e => e.hidden))
+check('section shown in Greenland, with all of Greenland and 7 regions; columns for the year and the mean', /^SMB\n\d{4}$/.test(await p.$eval('#mbColYear', e => e.textContent)) && /^mean\n\d{4}/.test(await p.$eval('#mbColMean', e => e.textContent)) && !(await p.$eval('#mbSec', e => e.hidden))
   && (await p.$$eval('#mbAreas input', b => b.map(x => x.dataset.key))).join() === 'all,CE,CW,NE,NO,NW,SE,SW');
 await p.$eval('#mbSec', e => { e.open = true; });
 await p.click('#mbShow');
@@ -51,4 +51,21 @@ await p.evaluate(() => { for (const b of document.querySelectorAll('#mbVars inpu
 await sleep(500);
 s = await series('all', 'icesat');
 check('ICESat-2: all of Greenland volume change, every epoch, the ATL15 totals', s && s.pts.length === is2.times.length && s.pts.every((q, i) => Math.abs(q[1] - is2.all[i]) < 1e-9), s?.pts.length);
+// trends: the all-of-Greenland SMB rate over the plotted years (every year: no discharge) equals an ordinary least-squares fit
+await p.evaluate(() => { const b = document.getElementById('mbTrend'); if (!b.checked) b.click(); });
+await sleep(500);
+const tr = (await mb()).trends.find(x => x.id === 'all|smb');
+const xs0 = mar.years.map(y => y + 0.5), mx = xs0.reduce((a, b) => a + b) / xs0.length, my = mar.all.reduce((a, b) => a + b) / mar.all.length;
+const ols = xs0.reduce((a, x, i) => a + (x - mx) * (mar.all[i] - my), 0) / xs0.reduce((a, x) => a + (x - mx) ** 2, 0);
+check('Trends: all of Greenland SMB rate = the least-squares slope over 1940-2025, with its error', tr && Math.abs(tr.rate - ols) < 1e-3 * Math.abs(ols) + 1e-6 && tr.se > 0, [tr, ols]);
+await p.evaluate(() => document.getElementById('mbTrend').click());
+
+// ICESat-2 as a rate over 12 months: (V(t + 0.5) - V(t - 0.5)) / 1 yr, V interpolated between epochs
+await p.select('#mbIs2Mode', '12'); await sleep(500);
+s = await series('all', 'icesat');
+const xs = is2.times.map(t => { const d = new Date(t), y = d.getUTCFullYear(); return y + (d - Date.UTC(y, 0, 1)) / (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)); });
+const at = t => { const k = xs.findIndex(x => x >= t); return xs[k] === t ? is2.all[k] : is2.all[k - 1] + (is2.all[k] - is2.all[k - 1]) * (t - xs[k - 1]) / (xs[k] - xs[k - 1]); };
+const mid = s?.pts[Math.floor(s.pts.length / 2)], want = mid && at(mid[0] + 0.5) - at(mid[0] - 0.5);
+check('ICESat-2 rate over 12 months: centered differences, epochs within 6 months of the ends dropped', s && s.pts.length < is2.times.length && s.pts.length >= is2.times.length - 14
+  && Math.abs(mid[1] - want) < 1e-9 && s.pts[0][0] >= xs[0] + 0.5 - 1e-9, { n: s?.pts.length, mid, want });
 await finish(browser);

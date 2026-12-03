@@ -6,7 +6,7 @@
 // save as PNG (with its DPI recorded) or SVG (svgContext: a vector copy of what the canvas drawing does).
 // Kept in this browser between visits.
 const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme', py: 'ipynb',
-  tsTitle: '', tsX: '', tsY: '', tsGrid: true, tsLegend: true, tsTitleAlign: 'left',
+  tsTitle: '', tsX: '', tsY: '', tsYFor: '', pfYFor: '', tsGrid: true, tsLegend: true, tsTitleAlign: 'left',
   pfTitle: '', pfX: '', pfY: '', pfGrid: true, pfLegend: true, pfTitleAlign: 'left', pfDates: 'range' };
 const plotFonts = { atkinson: '"Atkinson Hyperlegible", sans-serif', helvetica: 'Helvetica, Arial, sans-serif', times: '"Times New Roman", Times, serif' };
 const plotSt = { ...plotStyleDefaults };
@@ -24,7 +24,12 @@ try {  // a plot's settings link (ps): its style in place of this browser's, kep
 const plotK = () => plotSt.pt * 4 / 3 / 12;  // text size and the room for it, relative to the default (9 pt = 12 px)
 const plotFont = (px, weight = 400) => `${weight} ${+(px * plotK()).toFixed(2)}px ${plotFonts[plotSt.font] || plotFonts.atkinson}`;
 const plotLw = w => w * plotSt.lw;  // line widths and marker sizes
-const plotLabel = (key, auto) => plotSt[key]?.trim() || auto;
+// A typed label, else the automatic one. A typed y-axis label belongs to the asset it was typed for (tsYFor,
+// pfYFor): another asset's plot (speed typed, SMB shown) gets its automatic label.
+const plotLabel = (key, auto, asset = null) => {
+  const v = plotSt[key]?.trim(), owner = plotSt[`${key}For`];
+  return v && !(asset != null && owner && owner !== asset) ? v : auto;
+};
 // fg, muted (ticks), line (grid), panel (background and halos); clear: leave a saved plot's background transparent
 function plotColors() {
   if (plotSt.bg === 'theme') {
@@ -167,6 +172,8 @@ for (const [id, k] of Object.entries(plotStyleFields)) {
   $(id).addEventListener(['checkbox', 'select-one'].includes($(id).type) ? 'change' : 'input', () => {
     const e = $(id), num = typeof plotStyleDefaults[k] === 'number';
     plotSt[k] = e.type === 'checkbox' ? e.checked : num ? (+e.value > 0 ? +e.value : plotStyleDefaults[k]) : e.value;
+    if (k === 'tsY') plotSt.tsYFor = tsPlotInfo?.key || '';  // the asset this y label is for
+    if (k === 'pfY') plotSt.pfYFor = pfKey || '';
     plotStyleChanged();
   });
 }

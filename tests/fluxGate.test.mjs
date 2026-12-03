@@ -1,60 +1,77 @@
-// Flux gate (Jakobshavn, Greenland annual): a line drawn across the trunk (A south, B north) with Ice flux ticked
-// gives the 2024-12..2025-11 discharge through it with BedMachine v7 thickness, matching an independent GDAL
-// computation (scratch gateFlux.py: 41.25 Gt/yr, flow to the left of A to B) within 1%, with an error and full
-// velocity coverage; a second date adds a row and the plot of flux over time. Snap: the line's ends move onto
-// the Jakobshavn basin outline (the line extended along itself; MAR SMB and ablation), the basin upstream is closed (most of the 78,000 km2 basin) and its SMB for both
-// years is in the table and on the plot with the ablation upstream and SMB minus flux.
+// Flux gates in Mass budget (Jakobshavn, Greenland annual): Draw gate (click, double-click) draws a gate, extended along
+// itself to the Jakobshavn basin outline; its discharge for every annual product in the time range matches an
+// independent GDAL sum along the same extended line (scratch gateFlux.py), the area upstream is most of the basin, and
+// the Mass budget series has discharge, SMB, ablation, mass balance (SMB - discharge) and ICESat-2 for it, with its
+// whole basin's totals. A bent gate across the same trunk carries nearly the same discharge. + part adds a second part.
+// Cutting a square by two chords keeps the middle (the multipart cut). Clicking a legend entry hides its curve.
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, sleep, finish } from './lib.mjs';
 import fs from 'fs';
 
-const { browser, page: p } = await openViewer(catalogs.glAnnual);
-const A = await toMap(p, -49.55, 69.10), B = await toMap(p, -49.55, 69.26);
-await zoomTo(p, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], 20e3);
-await p.$eval('#pfSec', e => { e.open = true; });
-await p.click('#pfDraw');
-for (const c of [A, B]) { const px = await toPixel(p, c); await p.mouse.click(px[0], px[1]); await sleep(400); }
-await p.waitForFunction(() => { const q = window.grimpViewer.pf(); return q.pfCurves.length === 1 && q.pfCurves.every(c => c.v); }, { timeout: 120000 });
-await p.waitForFunction(() => !document.getElementById('pfFluxRow').hidden, { timeout: 10000 }).catch(() => {});
-check('Ice flux offered for a velocity product', !(await p.$eval('#pfFluxRow', e => e.hidden)) && /BedMachine Greenland v7/.test(await p.$eval('#pfFluxRow', e => e.textContent)));
-await p.click('#pfFluxOn');
-await p.waitForFunction(() => window.grimpViewer.flux().length === 1, { timeout: 120000 });
-let f = await p.evaluate(() => window.grimpViewer.flux());
-check('Jakobshavn gate: 41.25 Gt/yr within 1%, flow to the left of A to B', Math.abs(f[0].q + 41.25) / 41.25 < 0.01, f[0]);
-check('error given and plausible, full velocity coverage, ~17.8 km of ice', f[0].e > 0.5 && f[0].e < 15 && f[0].cover > 0.99 && Math.abs(f[0].ice / 1e3 - 17.8) < 0.3, f[0]);
-const note = await p.$eval('#pfFluxNote', e => e.textContent), rows = await p.$$eval('#pfFluxTable tbody tr', r => r.map(x => x.textContent));
-check('table row and note', rows.length === 1 && /^2025-annual/.test(rows[0]) && /flows to the left of A to B/.test(note), [rows, note]);
-await p.evaluate(() => { const t = document.querySelectorAll('#tticks .tick'); t[t.length - 4].click(); });
-await p.waitForFunction(() => window.grimpViewer.flux().length === 2, { timeout: 120000 });
-f = await p.evaluate(() => window.grimpViewer.flux());
-check('second date: a row in the table', (await p.$$eval('#pfFluxTable tbody tr', r => r.length)) === 2 && f.every(r => r.q < -20), f.map(r => [r.id, r.q.toFixed(2)]));
+// wait for a condition by polling from here: puppeteer's waitForFunction is one protocol call, limited to 180 s
+const until = async (fn, secs = 600) => { for (let i = 0; i < secs; i++) { if (await p.evaluate(fn).catch(() => false)) return true; await sleep(1000); } return false; };
 
-await p.click('#pfSnap');
-await p.waitForFunction(() => window.grimpViewer.gates().length === 1 && window.grimpViewer.gates()[0].smb.length && window.grimpViewer.flux().length === 2, { timeout: 120000 });
-await sleep(1000);
-const g = (await p.evaluate(() => window.grimpViewer.gates()))[0];
-const moved = [0, 1].map(k => Math.hypot(g.line[k][0] - [A, B][k][0], g.line[k][1] - [A, B][k][1]));
-const along = [0, 1].map(k => Math.abs((g.line[k][0] - A[0]) * (B[1] - A[1]) - (g.line[k][1] - A[1]) * (B[0] - A[0])) / Math.hypot(B[0] - A[0], B[1] - A[1]));  // off the drawn line (m)
-check('extended: both ends moved outward along the line', moved.every(d => d > 0) && along.every(d => d < 1), [moved.map(Math.round), along]);
-check('upstream polygon: 60,000-80,000 km2, flow to the left of A to B', g.km2 > 60000 && g.km2 < 80000 && g.flowRight === false, g.km2);
-const smb = Object.fromEntries(g.smb);
-const mar = await (await fetch('https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb-basinTotals.json')).json(), jb = mar.basins.find(b => /JAKOBSHAVN/.test(b.name));
-check('MAR SMB upstream for 2022 and 2025, near the Jakobshavn basin total', Math.abs(smb[2025] - jb.total[mar.years.indexOf(2025)]) < 5 && Number.isFinite(smb[2022]), [smb, jb.total[mar.years.indexOf(2025)]]);
-const hd = await p.$$eval('#pfFluxHead th', t => t.map(x => x.textContent)), rws = await p.$$eval('#pfFluxTable tbody tr', r => r.map(x => [...x.cells].map(c => c.textContent)));
-const fl = await p.evaluate(() => window.grimpViewer.flux()), q25 = Math.abs(fl.find(r => /Dec24/.test(r.id)).q);
-check('table: flux, SMB up, ablation up, SMB - flux; balance = SMB - flux', hd.length === 5 && /SMB up/.test(hd[2]) && /ablation up/.test(hd[3]) && +rws[1][3] > 0 && Math.abs(parseFloat(rws[1][4]) - (smb[2025] - q25)) < 0.02, [hd, rws]);
-// Mass budget: the gate's upstream area and its whole basin, every variable
+const { browser, page: p } = await openViewer(catalogs.glAnnual);
+const gates = () => p.evaluate(() => window.grimpViewer.gates());
+const draw = async (lls, start = true) => {  // start: click Draw gate first (not after + part, which has started drawing)
+  if (start) { await p.click('#mbDrawBtn'); await sleep(300); }
+  for (const ll of lls) { const px = await toPixel(p, await toMap(p, ...ll)); await p.mouse.click(px[0], px[1]); await sleep(350); }
+  const end = await toPixel(p, await toMap(p, ...lls[lls.length - 1])); await p.mouse.click(end[0], end[1]); await sleep(500);  // clicking the last point again ends the line
+};
+await zoomTo(p, await toMap(p, -49.4, 69.18), 45e3);
 await p.$eval('#mbSec', e => { e.open = true; });
-const tick = sel => p.evaluate(sel => { const b = document.querySelector(sel); if (b && !b.checked) b.click(); }, sel);  // the table is rebuilt after each tick
-for (const v of ['discharge', 'smb', 'ablation', 'balance', 'icesat']) await tick(`#mbVars input[data-v="${v}"]`);
-for (const k of ['g1', 'w1']) await tick(`#mbAreas input[data-key="${k}"]`);
-await p.click('#mbShow');
-await p.waitForFunction(() => { const s = window.grimpViewer.mb().series; return ['discharge', 'smb', 'ablation', 'balance'].every(v => s.some(x => x.key === 'g1' && x.v === v)) && s.find(x => x.key === 'g1' && x.v === 'icesat')?.pts.length === 91; }, { timeout: 300000 });
-const mbs = (await p.evaluate(() => window.grimpViewer.mb())).series, gs = v => mbs.find(x => x.key === 'g1' && x.v === v);
-const ws = mbs.find(x => x.key === 'w1' && x.v === 'smb'), y25 = ws?.pts.find(p => p[0] === 2025.5)?.[1];
-check('Mass budget, gate 1: discharge and balance at both dates, SMB 2025 as in the table, ICESat-2 every epoch',
-  gs('discharge').pts.length === 2 && gs('balance').pts.length === 2 && Math.abs(gs('smb').pts.find(p => p[0] === 2025.5)[1] - smb[2025]) < 1e-6 && gs('icesat').pts.length === 91, [gs('icesat').pts.length]);
-check('whole basin of gate 1: the Jakobshavn basin total', Math.abs(y25 - jb.total[mar.years.indexOf(2025)]) < 1e-6, [y25]);
-check('the plot floats outside the panel', await p.evaluate(() => !document.getElementById('panel').contains(document.getElementById('mbPlot')) && !document.getElementById('mbPlot').hidden));
+await until(() => window.grimpViewer.mb().loaded);
+check('Draw gate in Mass budget; Profile has no flux options', !(await p.$('#pfFluxOn')) && !!(await p.$('#mbDrawBtn')));
+await draw([[-49.55, 69.10], [-49.55, 69.26]]);
+await until(() => window.grimpViewer.gates()[0]?.flux.length === 11 && window.grimpViewer.gates()[0]?.poly);
+let g = (await gates())[0];
+const q25 = g.flux.find(r => /Dec24/.test(r.id));
+check('gate 1: one straight part, extended past both drawn ends, 11 annual dates', g.parts.length === 1 && g.ext[0].length === 2 && g.flux.length === 11, g.ext);
 fs.mkdirSync(new URL('./out/fluxGate/', import.meta.url).pathname, { recursive: true });
 fs.writeFileSync(new URL('./out/fluxGate/gate.json', import.meta.url).pathname, JSON.stringify(g));
+check('2024-25 discharge 44.6 Gt/yr (GDAL along the same line: see out/fluxGate/gate.json), with an error, full coverage',
+  Math.abs(q25.q - 44.6) / 44.6 < 0.01 && q25.e > 0.5 && q25.cover > 0.99, q25);
+check('upstream area: most of the 78,000 km2 Jakobshavn basin', g.km2 > 60000 && g.km2 < 80000, g.km2);
+
+// every variable for gate 1 and its whole basin
+const tick = sel => p.evaluate(sel => { const b = document.querySelector(sel); if (b && !b.checked) b.click(); }, sel);
+for (const v of ['discharge', 'smb', 'ablation', 'balance', 'icesat']) await tick(`#mbVars input[data-v="${v}"]`);
+await tick('#mbAreas input[data-key="w1"]');
+await p.click('#mbShow');
+await until(() => { const s = window.grimpViewer.mb().series; return ['discharge', 'smb', 'ablation', 'balance'].every(v => s.some(x => x.key === 'g1' && x.v === v)) && s.find(x => x.key === 'g1' && x.v === 'icesat')?.pts.length === 91; });
+const mar = await (await fetch('https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb-basinTotals.json')).json();
+let mb = await p.evaluate(() => window.grimpViewer.mb());
+const gs = v => mb.series.find(x => x.key === 'g1' && x.v === v), d = gs('discharge'), bal = gs('balance'), smb = gs('smb');
+const i25 = d.pts.findIndex(q => q[0] > 2025 && q[0] < 2026), s25 = smb.pts.find(q => q[0] === 2025.5)[1];
+const ws = mb.series.find(x => x.key === 'w1' && x.v === 'smb'), jb = mar.basins[g.idx];
+check('series: discharge and balance = SMB - discharge at the 11 dates, ICESat-2 every epoch', d.pts.length === 11 && bal.pts.length === 11 && Math.abs(bal.pts[i25][1] - (s25 - d.pts[i25][1])) < 1e-9, [d.pts[i25], bal.pts[i25], s25]);
+check('whole basin of gate 1: the Jakobshavn basin\'s MAR SMB', /JAKOBSHAVN/.test(jb.name) && Math.abs(ws.pts.find(q => q[0] === 2025.5)[1] - jb.total[mar.years.indexOf(2025)]) < 1e-9);
+check('the x range covers the discharge dates only (SMB back to 1940 is clipped)', /^mean\n2015/.test(await p.$eval('#mbColMean', e => e.textContent)), await p.$eval('#mbColMean', e => e.textContent));
+
+// legend: click gate 1's SMB entry to hide it
+const hit = mb.legend.find(h => h.id === 'g1|smb'), r = await p.$eval('#mbCanvas', e => { const b = e.getBoundingClientRect(); return [b.left, b.top]; });
+await p.mouse.click(r[0] + hit.x + 10, r[1] + hit.y + hit.h / 2); await sleep(300);
+mb = await p.evaluate(() => window.grimpViewer.mb());
+check('a legend click hides the curve', mb.off.includes('g1|smb') && !mb.series.some(x => x.key === 'g1' && x.v === 'smb'));
+await p.mouse.click(r[0] + hit.x + 10, r[1] + hit.y + hit.h / 2); await sleep(300);
+check('and shows it again', !(await p.evaluate(() => window.grimpViewer.mb())).off.length);
+
+// a bent gate across the same trunk (the plot hidden: it floats over the map, where the clicks go)
+await p.click('#mbHide'); await sleep(300);
+await draw([[-49.56, 69.11], [-49.50, 69.18], [-49.56, 69.25]]);
+await until(() => window.grimpViewer.gates()[1]?.flux.length === 11);
+g = (await gates())[1];
+const b25 = g.flux.find(r => /Dec24/.test(r.id)).q;
+check('a bent gate (3 points) across the same trunk: discharge within 3% of the straight one', g.ext[0].length === 3 && Math.abs(b25 - q25.q) / q25.q < 0.03, [b25, q25.q]);
+
+// + part on gate 2
+await p.evaluate(() => [...document.querySelectorAll('#mbAreas button')].find(b => b.textContent === '+part' && b.closest('tr').querySelector('input').dataset.key === 'g2').click());
+await sleep(300);
+await draw([[-49.20, 69.05], [-49.20, 69.10]], false);
+await until(() => window.grimpViewer.gates()[1]?.parts.length === 2 && window.grimpViewer.gates()[1]?.flux.length === 11);
+check('+ part: gate 2 has two parts', (await gates())[1].parts.length === 2);
+
+// the multipart cut: a 10 x 10 square cut by chords at x = 2 (flow to -x) and x = 8 (flow to +x) keeps the middle
+const area = await p.evaluate(() => { const { cutPolygon, shoelace } = window.grimpViewer.geo, sq = [[0, 0], [10, 0], [10, 10], [0, 10]];
+  let poly = cutPolygon(sq, [[2, 0], [2, 10]], [1, 5]); poly = cutPolygon(poly, [[8, 0], [8, 10]], [9, 5]); return Math.abs(shoelace(poly)); });
+check('two chords cut a 10 x 10 square to its 6 x 10 middle', Math.abs(area - 60) < 1e-9, area);
 await finish(browser);

@@ -57,7 +57,7 @@ const tips = {
   shareEmbed: 'Copy HTML for an iframe that shows this view, map only, in a web page or slide',
   animShareQr: 'Show the Share this animation link as a QR code',
   asset: 'Which file of the item to show (e.g. vv speed, vx/vy components, browse image)',
-  opacity: 'Transparency of the image over the basemap',
+  opacity: 'Transparency over the basemap of the product shown, and of its anomaly or stack, animation frames, swipe and strain rates',
   baseOn: 'NASA GIBS Blue Marble basemap',
   bgColl: 'Show an image (backscatter) product in gray under the main layer; kept for this hemisphere until you change it',
   bgItem: 'Which image of the background collection to show',
@@ -65,7 +65,7 @@ const tips = {
   footOn: 'Outlines of the items in the time range; click one to show it',
   arrowsOn: 'Flow direction of the shown velocity product (its vx and vy), averaged over each arrow\'s cell; longer arrows are faster (log scale up to the fastest 5% in view); none below 5 m/yr',
   olAdd: 'Draw your own GeoJSON, KML or GPX outlines on the map (they stay in this browser tab, nothing is uploaded)',
-  pfFluxOn: 'Ice discharge through each drawn line for every date on the plot: velocity across the line times BedMachine ice thickness, summed over the true length, in Gt/yr of ice',
+  mbDrawBtn: 'Draw a flux gate across a glacier: click points (it may bend), double-click to end; + part in the table adds another line to the gate',
   mbShow: 'Show the mass budget of the ticked areas over time, in a plot you can move and resize',
   mbPickBtn: 'Click basins on the map to list their totals and plot them over the years (click a picked basin again to remove it)',
   boundsOn: 'Drainage basins from UC Irvine: IMBIE (NSIDC-0709 v2, UCI AIV) in Antarctica, Mouginot and Rignot (2019, UCI) glacier basins in Greenland; point at a basin for its area in km2: the true area on the ground, corrected for the polar stereographic map\'s scale distortion',
@@ -240,7 +240,9 @@ $('preset').onchange = e => { if (e.target.value !== '') loadCatalog(presets[+e.
 $('load').onclick = () => $('href').value.trim() && loadCatalog($('href').value.trim());
 $('href').onkeydown = e => { if (e.key === 'Enter') $('load').click(); };
 $('asset').onchange = e => showAsset(e.target.value);
-$('opacity').oninput = e => { rasterLayer.setOpacity(+e.target.value); nextLayer.setOpacity(+e.target.value); };
+// Opacity: the product and everything drawn in its place (anomaly or stack, animation frames, swipe, strain rates)
+const setMapOpacity = v => { for (const l of [rasterLayer, nextLayer, staticLayer, animLayer, compareLayer, srLayer]) l.setOpacity(v); };
+$('opacity').oninput = e => setMapOpacity(+e.target.value);
 $('baseOn').onchange = e => baseLayer.setVisible(e.target.checked);
 $('coastOn').onchange = e => coastLayer.setVisible(e.target.checked);
 $('bgColl').onchange = e => { bgSave(hemi, e.target.value ? { href: e.target.value } : null); loadBackground(e.target.value); };
@@ -280,6 +282,7 @@ if (startParams.get('embed') === '1') {
 map.on('singleclick', e => {
   // singleclick arrives at least 250 ms late, so skip the click that ended a line (it happened by then)
   if (draw || e.originalEvent.timeStamp <= pfDrawnAt + 100) return;
+  if (mbDrawI) return;  // drawing a gate (Mass budget)
   if (tsMode) { addTsPoint(e.coordinate); return; }
   if (mbPick) { mbPickAt(e.coordinate); return; }
   // Touch screens have no hover, so a tap shows the readout.
@@ -412,7 +415,7 @@ async function shareView(anim, note, qr = false, embed = false) {
 // the link to this view (with the animation's settings when anim, the plot style when plot)
 function shareUrl(anim, plot = false) {
   const u = new URL(location.origin + location.pathname), q = u.searchParams, v = map.getView();
-  q.set('href', $('href').value);
+  q.set('href', catalogHref);
   if (selected) { q.set('item', selected.id); q.set('asset', $('asset').value); }
   const [x, y] = v.getCenter();
   q.set('x', Math.round(x)); q.set('y', Math.round(y)); q.set('z', +v.getZoom().toFixed(2));
@@ -500,7 +503,7 @@ $('qrSave').onclick = () => $('qrCanvas').toBlob(b => saveBlob(b, 'grimp-viewer-
   const c = startParams.get('cmap'), op = startParams.get('op');
   if (c in cmaps && c !== 'blue-white-red') { $('cmap').value = c; lastSeqCmap = c; cmapChosen = true; }
   if (startParams.has('log')) logChosen = startParams.get('log') === '1';
-  if (op) { $('opacity').value = op; rasterLayer.setOpacity(+op); }
+  if (op) { $('opacity').value = op; setMapOpacity(+op); }
   if (startParams.get('anim') === '1') {
     $('animStep').value = startParams.get('astep') || '';
     $('animAnom').checked = startParams.get('aanom') === '1';

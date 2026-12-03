@@ -305,6 +305,8 @@ body.embed #panelToggle { display: none; }
 #rgbNote .classKey i { width: 0.9em; height: 0.9em; border: 1px solid var(--line, #888); border-radius: 2px; }
 /* Gate flux table; Mass budget table and area keys */
 #mbAreas td:first-child { width: 1.6em; }
+#mbTable th.num { white-space: pre-line; line-height: 1.2; vertical-align: bottom; }
+#mbTable .num { padding-left: 10px; white-space: nowrap; }
 .numTable { width: 100%; border-collapse: collapse; font-size: 12px; }
 .numTable th { text-align: left; font-weight: 600; color: var(--muted); }
 .numTable td, .numTable th { padding: 1px 4px; }
