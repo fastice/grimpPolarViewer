@@ -303,15 +303,13 @@ body.embed #panelToggle { display: none; }
 #dgName { width: 100%; box-sizing: border-box; font-size: 12px; }
 #rgbNote .classKey { display: inline-flex; align-items: center; gap: 0.35em; margin-right: 1em; }
 #rgbNote .classKey i { width: 0.9em; height: 0.9em; border: 1px solid var(--line, #888); border-radius: 2px; }
-/* Basin totals and gate fluxes: number tables and small line plots */
+/* Gate flux table; Mass budget table and area keys */
+#mbAreas td:first-child { width: 1.6em; }
 .numTable { width: 100%; border-collapse: collapse; font-size: 12px; }
 .numTable th { text-align: left; font-weight: 600; color: var(--muted); }
 .numTable td, .numTable th { padding: 1px 4px; }
 .numTable .num { text-align: right; font-variant-numeric: tabular-nums; }
 .numTable tr.sel td { background: var(--accent-soft); }
-#btTable td:first-child, #btTable th:first-child { width: 1.6em; }
 .btKey { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.miniPlot { width: 100%; height: 190px; color: var(--fg); font-size: 10px; cursor: pointer; }
-.miniPlot text { fill: var(--muted); }
 /* display-only collections (not GrIMP products): nothing to download or export */
 .displayOnly #cropSec, .displayOnly #qgSec, .displayOnly #tsCsv, .displayOnly #tsPy, .displayOnly #pfCsv, .displayOnly #pfPy { display: none !important; }

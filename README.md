@@ -51,7 +51,7 @@ Each row links to that part of the guide below, and to that part of the video tu
 | Save a plot as PNG, SVG, settings or Python (Jupyter or script) | [read](#save-a-plot) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
 | See what changed: anomalies, stacks and swipe | [read](#6-see-what-changed) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#backscatter) |
 | Measure ice discharge through a gate (BedMachine thickness) | [read](#flux-gate) |  |
-| Total the surface mass balance over basins and regions | [read](#surface-mass-balance-and-basin-totals) |  |
+| Plot a basin's or gate's mass budget: discharge, SMB, ablation, ICESat-2 | [read](#surface-mass-balance-and-basin-totals) |  |
 | See ICESat-2 height change, or a basin's volume change | [read](#icesat-2-height-change) |  |
 | Map strain rates | [read](#strain-rates) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#strain) |
 | Save the map as a figure | [read](#save-a-figure) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#figure) |
@@ -401,7 +401,8 @@ the mosaic's speeds. The plot shows them as a time axis along its top, labeled i
   basin it lies in, and the part of the basin upstream of it (shaded on the map) is totalled. The flux table
   and plot then add the MAR surface mass balance and ablation (runoff plus evaporation and sublimation) over
   that area (Gt/yr, for the calendar year holding each date's middle; SMB and areas use the true cell areas)
-  and **SMB − flux**, the mass balance of the ice upstream (basal melt left out).
+  and **SMB − flux**, the mass balance of the ice upstream (basal melt left out). **Mass budget** plots them over
+  time, with ICESat-2 volume change over the same area.
 - With **Glacier fronts** (Greenland) or **Dated grounding lines** (Amundsen Sea) on, **Fronts along the
   line** plots where each front or grounding line drawn crosses the line, as distance along the line
   against date, so a retreat reads as a falling trend; the year sliders on their color bars pick the
@@ -449,12 +450,18 @@ ablation (**ablation**: meltwater runoff plus evaporation and sublimation, the s
 climate model (Fettweis et al.), summed from its monthly 1 km product (SMBcorr, RUcorr and EE), on the GIMP ice
 mask. It is display only.
 
-With it shown, **Basin totals** lists the year's total mass balance, or ablation when that asset is shown (Gt/yr, over the true area), of all of
-Greenland and of the seven regions of Mouginot and Rignot (2019). Click **Pick basins**, then click basins on
-the map to add them (again to remove them); their names come from the same basin set. Tick a row to plot it
-over every year; click the plot to show that year on the map. Pointing at a basin with **Basins** on also gives its
-name and that year's total in the readout. The totals were summed at full resolution beforehand, so they
-appear at once; ice caps outside the basins count in all of Greenland only.
+**Mass budget** (in Greenland, whatever collection is on the map) plots the mass budget over time in a plot that
+floats over the map like the others (move it by its grip, resize it by its corner; **Show plot** brings it back).
+Its table lists the areas: all of Greenland, the seven regions of Mouginot and Rignot (2019), basins you add with
+**Pick basins** (click them on the map; again to remove), and for each flux gate (below) the area upstream of it
+and, separately, its whole basin. Tick an area to plot it and outline it on the map in its color (a region as its
+basins). Tick the variables: **discharge** through the gate and the **mass balance** (SMB − discharge, at the
+discharge dates; gates only), the MAR **SMB** and **ablation** by calendar year, in Gt/yr on the left axis, and the
+**ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis. The table gives, for each area,
+the first ticked of SMB, ablation, mass balance and discharge in the year shown on the map and its mean over the
+plotted years. Totals for basins, regions and all of Greenland were summed beforehand at full resolution; the area
+upstream of a gate is summed in the viewer. Every total uses the true cell areas (the map area corrected for
+the polar stereographic scale); ice caps outside the basins count in all of Greenland only.
 
 ### ICESat-2 height change
 

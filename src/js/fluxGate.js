@@ -14,7 +14,7 @@ for (const b of Object.values(bmItems))
   b.assets = Object.fromEntries(['thickness', 'errbed'].map(k => [k, { href: `${b.base}_${k}.tif`, 'raster:bands': [{ nodata: -9999 }] }]));
 const iceDensity = 917;  // kg/m3
 const fluxCache = new Map();  // `${line}|${href of vx}` -> promise of { q, e, cover, side }
-let fluxRows = [], fluxGeom = null, fluxTimer = 0;
+let fluxRows = [], fluxTimer = 0;
 
 const fluxLines = () => pfShownLines().filter(pl => !pl.flow);
 const fluxCurves = () => pfCurves.filter(c => c.it.assets.vx && c.it.assets.vy).sort((a, b) => a.it.start - b.it.start);
@@ -86,7 +86,7 @@ async function gateFlux(pl, it) {
 // the date's middle (GrIMP annual mosaics run December to November).
 const smbModel = { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/MARv3.14_ERA5_', name: 'MAR v3.14 ERA5, 1 km' },  // <base><SMB or ablation>_1km_<year>.tif
   smbYears = [1940, 2025];
-const smbCache = new Map(), smbWeights = new Map();  // `${polygon}|${year}|${kind}` -> promise of Gt/yr; polygon -> its pixel areas
+const smbCache = new Map(), smbWeights = new Map();  // `${polygon}|${href}` -> promise of the sum; polygon and window -> its pixel areas
 const gateSource = new ol.source.Vector();
 map.addLayer(new ol.layer.Vector({ source: gateSource, zIndex: 4, style: f => new ol.style.Style({
   stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }), fill: new ol.style.Fill({ color: f.get('color') + '30' }) }) }));
@@ -109,7 +109,7 @@ function gateCrossings(ring, A, u) {
 function snapGate(line) {
   if (viewCode !== 'EPSG:3413' || !$('pfSnap').checked || line.length !== 2) return null;
   const [A, B] = line, L = Math.hypot(B[0] - A[0], B[1] - A[1]), u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
-  const inside = [[0.5, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]], [0, A], [1, B]].map(([f, p]) => [f * L, btBasinAt(p)]).find(([, f]) => f);
+  const inside = [[0.5, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]], [0, A], [1, B]].map(([f, p]) => [f * L, mbBasinAt(p)]).find(([, f]) => f);
   if (!inside) { $('pfNote').textContent = 'Snap: the line is not inside a basin; it was left as drawn.'; return null; }
   const [tIn, f] = inside;
   let ring = f.getGeometry().getCoordinates().reduce((a, b) => Math.abs(shoelace(b)) > Math.abs(shoelace(a)) ? b : a);
@@ -134,21 +134,26 @@ function gatePoly(pl, flowRight) {
 // outside the years held.
 function smbOver(poly, year, kind = 'SMB') {
   if (year < smbYears[0] || year > smbYears[1]) return Promise.resolve(NaN);
-  const pk = poly.flat().map(Math.round).join(','), key = `${pk}|${year}|${kind}`;
+  return polySum(`${smbModel.base}${kind}_1km_${year}.tif`, poly).then(s => s * 1e-9);  // m w.e. x m2 = 1000 kg
+}
+// The sum over a polygon (open ring of map points) of a COG's full-resolution values times each cell's true area
+// (the map cell area over the scale factor squared), cells inside by their centers; no data counts as 0. Cached.
+function polySum(href, poly) {
+  const pk = poly.flat().map(Math.round).join(','), key = `${pk}|${href}`;
   if (!smbCache.has(key)) smbCache.set(key, (async () => {
-    const href = `${smbModel.base}${kind}_1km_${year}.tif`, { levels: lv, origin: org } = await assetLevels(href), img = lv[0].img, r = lv[0].res;
-    const ext = ol.extent.boundingExtent(poly);
+    const { levels: lv, origin: org } = await assetLevels(href), img = lv[0].img, r = lv[0].res, ext = ol.extent.boundingExtent(poly);
     const win = [Math.max(0, Math.floor((ext[0] - org[0]) / r)), Math.max(0, Math.floor((org[1] - ext[3]) / r)),
       Math.min(img.getWidth(), Math.ceil((ext[2] - org[0]) / r)), Math.min(img.getHeight(), Math.ceil((org[1] - ext[1]) / r))];
-    if (!smbWeights.has(pk)) {  // each pixel inside: its true area (m2)
+    const wk = `${pk}|${org}|${r}|${win}`;
+    if (!smbWeights.has(wk)) {  // each pixel inside: its true area (m2)
       const m = polyMask([[...poly, poly[0]]], org, r, win), w = new Float64Array(m.length), W = win[2] - win[0];
       for (let k = 0; k < m.length; k++) if (m[k]) w[k] = r * r / psScale([org[0] + (win[0] + k % W + 0.5) * r, org[1] - (win[1] + Math.floor(k / W) + 0.5) * r]) ** 2;
-      smbWeights.set(pk, w);
+      smbWeights.set(wk, w);
     }
-    const w = smbWeights.get(pk), raw = (await img.readRasters({ window: win, samples: [0] }))[0];
+    const w = smbWeights.get(wk), raw = (await img.readRasters({ window: win, samples: [0] }))[0];
     let s = 0;
-    for (let k = 0; k < w.length; k++) if (w[k] && raw[k] !== -9999 && Number.isFinite(raw[k])) s += raw[k] * w[k];
-    return s * 1e-9;  // m w.e. x m2 = 1000 kg
+    for (let k = 0; k < w.length; k++) if (w[k] && raw[k] !== -9999 && Number.isFinite(raw[k]) && Math.abs(raw[k]) < 1e30) s += raw[k] * w[k];
+    return s;
   })().catch(e => { smbCache.delete(key); throw e; }));
   return smbCache.get(key);
 }
@@ -165,7 +170,7 @@ async function refreshFlux() {
   const on = !$('pfFluxRow').hidden && $('pfFluxOn').checked;
   $('pfFluxBox').hidden = !on;
   if (!on) return;
-  if (!lines.length) { fluxRows = []; $('pfFluxNote').textContent = 'Draw a line across the glacier (flow lines have no flux across them).'; $('pfFluxTable').tBodies[0].replaceChildren(); $('pfFluxPlot').innerHTML = ''; return; }
+  if (!lines.length) { fluxRows = []; $('pfFluxNote').textContent = 'Draw a line across the glacier (flow lines have no flux across them).'; $('pfFluxTable').tBodies[0].replaceChildren(); mbRefresh(); return; }
   $('pfFluxNote').textContent = 'Reading thickness and velocity along the line...';
   const jobs = lines.flatMap(pl => curves.map(c => {
     const key = `${pl.line.flat().join(',')}|${c.it.assets.vx.href}`;
@@ -216,20 +221,9 @@ async function refreshFlux() {
     return `${pfName(pl)}: ice flows to the ${side} of ${pfTag(pl, 'A')} to ${pfTag(pl, 'B')}, ${(Math.max(...res.filter(r => r.pl === pl).map(r => r.ice)) / 1e3).toFixed(1)} km of ice`;
   });
   const gates = lines.filter(pl => pl.gate).map(pl => `${pfName(pl)} closes ${Math.round(pl.gate.km2).toLocaleString('en-US')} km\u00b2 (map area) of its basin upstream`);
-  $('pfFluxNote').textContent = `${sides.join('; ')}. ${gates.length ? `${gates.join('; ')}: SMB and ablation (runoff + sublimation; ${smbModel.name}) of the calendar year holding each date's middle, Gt/yr. ` : ''}Error: thickness and velocity errors, each summed as correlated along the line.`
+  $('pfFluxNote').textContent = `${sides.join('; ')}. ${gates.length ? `${gates.join('; ')}: SMB and ablation (runoff + sublimation; ${smbModel.name}) of the calendar year holding each date's middle, Gt/yr; plotted over time in Mass budget. ` : 'Plotted over time in Mass budget. '}Error: thickness and velocity errors, each summed as correlated along the line.`
     + (low.length ? ` Velocity covers less than 90% of the ice on ${low.length} of ${res.length} (gaps filled along the line; lowest ${Math.round(100 * Math.min(...low.map(r => r.cover)))}%).` : '');
-  const xs = curves.map(c => midYear(c.it));
-  const withGate = lines.some(pl => pl.gate), tag = pl => multi ? ` ${pl.n}` : '';
-  const rows = lines.flatMap(pl => {
-    const q = curves.map(c => Math.abs(res.find(r => r.pl === pl && r.c === c).q));
-    if (!pl.gate) return [{ color: pl.color, v: q, label: withGate ? `flux${tag(pl)}` : '' }];
-    return [{ color: pl.color, v: q, label: `flux${tag(pl)}` },
-      { color: '#2166ac', dash: '5 3', x: years.map(y => y + 0.5), v: years.map(y => pl.gate.smb.get(y)), label: `SMB upstream${tag(pl)}` },
-      { color: '#e08214', dash: '2 3', x: years.map(y => y + 0.5), v: years.map(y => pl.gate.ablation.get(y)), label: `ablation upstream${tag(pl)}` },
-      { color: 'currentColor', v: curves.map((c, k) => smbAt(pl, c) - q[k]), label: `SMB \u2212 flux${tag(pl)}` }];
-  });
-  fluxGeom = curves.length > 1 || withGate ? miniPlot($('pfFluxPlot'), xs, rows, selected ? midYear(selected) : NaN, 'Gt/yr') : null;
-  $('pfFluxPlot').hidden = !fluxGeom;
+  mbRefresh();  // the Mass budget plot shows the fluxes over time
 }
 $('pfFluxOn').onchange = () => refreshFlux();
 $('pfSnap').onchange = async () => {  // snap the drawn lines now (or leave them where they are)
@@ -237,8 +231,4 @@ $('pfSnap').onchange = async () => {  // snap the drawn lines now (or leave them
   if ($('pfSnap').checked && !$('pfFluxOn').checked) $('pfFluxOn').checked = true;
   for (const pl of fluxLines()) if (pl.line.length === 2) setProfileLine(pl.line, 0, pl);
   refreshFlux();
-};
-$('pfFluxPlot').onclick = e => {  // show that date on the map
-  const t = miniPlotX($('pfFluxPlot'), fluxGeom, e), c = t != null && fluxCurves().find(c => midYear(c.it) === t);
-  if (c && items.includes(c.it)) select(c.it);
 };

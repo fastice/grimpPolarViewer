@@ -105,14 +105,14 @@
     </div>
     </div>
   </details>
-  <details id="btSec" class="block" hidden>
-    <summary>Basin totals <span id="btYear" class="note"></span></summary>
+  <details id="mbSec" class="block" hidden>
+    <summary>Mass budget</summary>
     <div class="block-inner">
-      <div class="row"><button id="btPickBtn" type="button">Pick basins</button><button id="btClear" type="button" class="link" hidden>Clear basins</button></div>
-      <div id="btNote" class="note">Surface mass balance (or runoff, with runoff shown) summed over the true area, in Gt/yr, for the year shown. Tick a row to plot it over every year; click the plot to show that year.</div>
-      <table id="btTable" class="numTable"><thead><tr><th></th><th>Area</th><th class="num" id="btUnit">Gt/yr</th><th></th></tr></thead><tbody></tbody></table>
-      <svg id="btPlot" class="miniPlot" role="img" aria-label="Basin totals over the years"></svg>
-      <div id="btHover" class="note"></div>
+      <div class="row"><button id="mbShow" type="button">Show plot</button><button id="mbPickBtn" type="button" class="link">Pick basins</button><button id="mbClear" type="button" class="link" hidden>Clear basins</button></div>
+      <table class="numTable"><thead><tr><th></th><th>Area (Gt/yr)</th><th class="num" id="mbColYear"></th><th class="num" id="mbColMean"></th><th></th></tr></thead><tbody id="mbAreas"></tbody></table>
+      <label class="lab">Variables</label>
+      <div id="mbVars"></div>
+      <div id="mbNote" class="note"></div>
     </div>
   </details>
   <details id="srSec" class="block" hidden>
@@ -291,7 +291,6 @@
       <label class="optrow" id="pfSnapRow" hidden><input id="pfSnap" type="checkbox"> Extend the line to the basin outline; plot the SMB (MAR) upstream</label>
       <div id="pfFluxBox" class="block-inner" hidden>
         <table id="pfFluxTable" class="numTable"><thead><tr id="pfFluxHead"></tr></thead><tbody></tbody></table>
-        <svg id="pfFluxPlot" class="miniPlot" role="img" aria-label="Ice flux through the line over time" hidden></svg>
         <div id="pfFluxNote" class="note"></div>
       </div>
       <div id="pfAxRow" class="block-inner" hidden>
@@ -456,6 +455,12 @@
     <div id="fpSize" class="tssize" title="Drag to resize the plot; double-click the move grip to put it back"></div>
     <canvas id="fpCanvas"></canvas>
   </div>
+  <div id="mbPlot" class="tsplot" hidden>
+    <button id="mbHide" type="button" class="link tsclose" title="Hide the plot (Show plot in Mass budget brings it back)">&times;</button>
+    <div id="mbDrag" class="tsdrag" title="Drag to move the plot (resize it by its bottom-right corner); double-click to put it back">&#x2725;</div>
+    <div id="mbSize" class="tssize" title="Drag to resize the plot; double-click the move grip to put it back"></div>
+    <canvas id="mbCanvas"></canvas>
+  </div>
   <div id="timebar" hidden>
     <div id="ttrack">
       <div id="trange"></div>
@@ -505,7 +510,7 @@
 <!-- @include js/search.js -->
 <!-- @include js/fronts.js -->
 <!-- @include js/boundaries.js -->
-<!-- @include js/basinTotals.js -->
+<!-- @include js/massBudget.js -->
 <!-- @include js/measure.js -->
 <!-- @include js/digitize.js -->
 <!-- @include js/outlines.js -->

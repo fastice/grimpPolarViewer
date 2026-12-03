@@ -85,7 +85,7 @@ async function refreshBounds() {
     }
   }
   set.source.addFeatures(features);
-  if (btData) btRefresh();  // outline the picked basins
+  if (mbMar) mbOutline();  // outline the ticked areas
 }
 async function loadGroundingLines() {
   glLoading ||= fetch(glUrl).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
@@ -155,7 +155,7 @@ function basinNote(coord) {
     if (rings.filter(r => inRing(r, coord)).length % 2 === 0) continue;
     if (!f.get('area')) f.set('area', basinArea(rings), true);
     const t = f.get('area')[0];  // the true area (the map area, f.get('area')[1], is not shown)
-    return `<b>basin${f.get('name') ? ` ${esc(f.get('name'))}` : ''}${btNote(f)}</b> ${Math.round(t).toLocaleString('en-US')} km<sup>2</sup>`;
+    return `<b>basin${f.get('name') ? ` ${esc(f.get('name'))}` : ''}${mbNote(f)}</b> ${Math.round(t).toLocaleString('en-US')} km<sup>2</sup>`;
   }
   return '';
 }
