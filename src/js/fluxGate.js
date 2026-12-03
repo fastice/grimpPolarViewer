@@ -20,7 +20,8 @@ const midYear = it => { const t = new Date((+it.start + +it.end) / 2), y = t.get
 // One asset's full-resolution pixels at map points (physical units, NaN = no data): one window around all of them
 // when it is at most 4 million pixels (each tile is then read and decoded once, not once per piece of the line),
 // else in windows of 256 points.
-async function pixelsAt(a, pts) {
+const pixelsAt = (a, pts) => withFreshRetry(a.href, () => pixelsAtOnce(a, pts));
+async function pixelsAtOnce(a, pts) {
   const b = a['raster:bands']?.[0] || {}, { levels: lv, origin: org } = await assetLevels(a.href), img = lv[0].img, r = lv[0].res;
   const n = pts.length, v = new Float64Array(n).fill(NaN), cols = pts.map(p => Math.floor((p[0] - org[0]) / r)), rows = pts.map(p => Math.floor((org[1] - p[1]) / r));
   const bbox = (s, e) => { const cs = cols.slice(s, e), rs = rows.slice(s, e); return [Math.max(0, Math.min(...cs)), Math.max(0, Math.min(...rs)), Math.min(img.getWidth(), Math.max(...cs) + 1), Math.min(img.getHeight(), Math.max(...rs) + 1)]; };
@@ -159,7 +160,7 @@ function smbOver(poly, year, kind = 'SMB') {
 // (the map cell area over the scale factor squared), cells inside by their centers; no data counts as 0. Cached.
 function polySum(href, poly) {
   const pk = poly.flat().map(Math.round).join(','), key = `${pk}|${href}`;
-  if (!smbCache.has(key)) smbCache.set(key, (async () => {
+  if (!smbCache.has(key)) smbCache.set(key, withFreshRetry(href, async () => {
     const { levels: lv, origin: org } = await assetLevels(href), img = lv[0].img, r = lv[0].res, ext = ol.extent.boundingExtent(poly);
     const win = [Math.max(0, Math.floor((ext[0] - org[0]) / r)), Math.max(0, Math.floor((org[1] - ext[3]) / r)),
       Math.min(img.getWidth(), Math.ceil((ext[2] - org[0]) / r)), Math.min(img.getHeight(), Math.ceil((org[1] - ext[1]) / r))];
@@ -173,6 +174,6 @@ function polySum(href, poly) {
     let s = 0;
     for (let k = 0; k < w.length; k++) if (w[k] && raw[k] !== -9999 && Number.isFinite(raw[k]) && Math.abs(raw[k]) < 1e30) s += raw[k] * w[k];
     return s;
-  })().catch(e => { smbCache.delete(key); throw e; }));
+  }).catch(e => { smbCache.delete(key); throw e; }));
   return smbCache.get(key);
 }

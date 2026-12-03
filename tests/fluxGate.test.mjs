@@ -21,6 +21,15 @@ await zoomTo(p, await toMap(p, -49.4, 69.18), 45e3);
 await p.$eval('#mbSec', e => { e.open = true; });
 await until(() => window.grimpViewer.mb().loaded);
 check('Draw gate in Mass budget; Profile has no flux options', !(await p.$('#pfFluxOn')) && !!(await p.$('#mbDrawBtn')));
+// a stale browser cache (a file replaced in place) makes the first read of the 2024-25 vx fail to decode; the gate
+// reads it again past the cache (a Cache-Control request header) and still gets the right discharge
+await p.evaluate(() => {
+  const orig = GeoTIFF.fromUrl; window.freshReads = [];
+  GeoTIFF.fromUrl = (url, opts = {}, ...rest) => {
+    if (/01Dec24_30Nov25_vx/.test(url)) { if (!opts.headers?.['Cache-Control']) return Promise.reject(new Error('incorrect header check')); window.freshReads.push(url); }
+    return orig.call(GeoTIFF, url, opts, ...rest);
+  };
+});
 await draw([[-49.55, 69.10], [-49.55, 69.26]]);
 await until(() => window.grimpViewer.gates()[0]?.flux.length === 11 && window.grimpViewer.gates()[0]?.poly);
 let g = (await gates())[0];
@@ -30,6 +39,7 @@ fs.mkdirSync(new URL('./out/fluxGate/', import.meta.url).pathname, { recursive: 
 fs.writeFileSync(new URL('./out/fluxGate/gate.json', import.meta.url).pathname, JSON.stringify(g));
 check('2024-25 discharge 44.6 Gt/yr (GDAL along the same line: see out/fluxGate/gate.json), with an error, full coverage',
   Math.abs(q25.q - 44.6) / 44.6 < 0.01 && q25.e > 0.5 && q25.cover > 0.99, q25);
+check('a read that fails to decode (stale cache) is retried past the browser cache', (await p.evaluate(() => window.freshReads.length)) === 1);
 check('upstream area: most of the 78,000 km2 Jakobshavn basin', g.km2 > 60000 && g.km2 < 80000, g.km2);
 
 // every variable for gate 1 and its whole basin

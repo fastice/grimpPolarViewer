@@ -170,11 +170,13 @@ function setColormap(name) {
 // Percentile stretch: sort the valid pixels of a small overview (about 1000-1500 px across) once per image.
 // The same pass records every resolution level (full image + overviews) for the area download.
 let sample = null, sampleToken = 0, levels = null, origin = null;
-const tiffCache = new Map();
+const tiffCache = new Map(), tiffFresh = new Set();
 function assetLevels(href) {
-  // Every resolution level of one COG (full image first, then overviews), opened once per page.
+  // Every resolution level of one COG (full image first, then overviews), opened once per page. A file in tiffFresh
+  // is read past the browser cache (a request with a Cache-Control header is never served from it).
   if (!tiffCache.has(href)) tiffCache.set(href, (async () => {
-    const tiff = await (localFiles.has(href) ? GeoTIFF.fromBlob(localFiles.get(href)) : GeoTIFF.fromUrl(href));
+    const tiff = await (localFiles.has(href) ? GeoTIFF.fromBlob(localFiles.get(href))
+      : GeoTIFF.fromUrl(href, tiffFresh.has(href) ? { headers: { 'Cache-Control': 'no-cache' } } : {}));
     const n = await tiff.getImageCount();
     const base = await tiff.getImage(0), r0 = base.getResolution()[0];
     const found = [];
@@ -185,6 +187,16 @@ function assetLevels(href) {
     return { levels: found, origin: base.getOrigin() };
   })().catch(e => { tiffCache.delete(href); throw e; }));
   return tiffCache.get(href);
+}
+// fn() (reads of the COG href); if it fails, once more with href read past the browser cache. A file replaced in place
+// on the server can leave the browser holding pieces of the old one, which then fail to decode ("incorrect header check").
+async function withFreshRetry(href, fn) {
+  try { return await fn(); } catch (e) {
+    if (tiffFresh.has(href) || localFiles.has(href)) throw e;
+    console.warn(`${href}: ${e?.message || e}; reading it again past the browser cache`);
+    tiffFresh.add(href); tiffCache.delete(href);
+    return fn();
+  }
 }
 async function loadSample(href, nodata) {
   const token = ++sampleToken;
