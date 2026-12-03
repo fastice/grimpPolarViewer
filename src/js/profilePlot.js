@@ -47,6 +47,10 @@ function pfFit() {
 let pfPanelHits = [];  // the panels on screen: { pl, x, y, w, h }, for picking the active line
 // One panel per line (stacked by number), each with its own x axis (km along it); the y range is shared
 // unless 'Same y range on every line' is unticked. The legend is in the top panel.
+// a date in the profile legend, as set under Plot style: start to end, mid-date, or the time bar's label
+const pfDateText = it => plotSt.pfDates === 'mid' ? fmtDate(new Date((+it.start + +it.end) / 2)) : plotSt.pfDates === 'period' ? periodLabel(it)
+  : `${fmtDate(it.start)} to ${fmtDate(it.end)}`;
+let pfLastRanges = [];  // each panel's x, y (and elevation) range as last drawn on screen, for the Python export
 function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 1) {
   const nc = pfCurves.length, nl = pfLines.length;  // dates on the plot, each drawn on every line
   $('pfCount').textContent = !nc ? '' : nl > 1 ? `(${nc} date${nc > 1 ? 's' : ''} on ${nl} lines)` : `(${nc} curve${nc > 1 ? 's' : ''})`;
@@ -117,6 +121,7 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
     }
   }
   for (const q of P) { const t = same ? pfAx.y.typed : q.pl.ay.typed; if (t && q.y0 <= q.y1) [q.y0, q.y1] = t; }
+  if (scr) pfLastRanges = P.map(q => ({ n: q.pl.n, x: [q.xa, q.xb], y: [q.y0, q.y1], z: q.zOn ? [q.z0, q.z1] : null }));
   // margins that fit every panel's labels, so the panels line up
   const L = Math.max(...P.map(q => q.y0 <= q.y1 ? yAxisLeft(ctx, q.y0, q.y1) : 82));
   const R = Math.max(14, ...P.filter(q => q.zOn).map(q => yAxisLeft(ctx, q.z0, q.z1) - 8)), pw = W - L - R;
@@ -240,9 +245,7 @@ function pfLegend(ctx, canvas, { L, T, pw, ph, fg, muted, halo, k }) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   if (scr) pfLegendHits = [];
   if (pfLegendMin && !scr) return;
-  const date = it => plotSt.pfDates === 'mid' ? fmtDate(new Date((+it.start + +it.end) / 2)) : plotSt.pfDates === 'period' ? periodLabel(it)
-    : `${fmtDate(it.start)} to ${fmtDate(it.end)}`;  // Plot style: start to end, mid-date, or the time bar's label
-  const text = c => `${date(c.it)}${names.size > 1 ? `, ${c.name}` : ''}`;
+  const text = c => `${pfDateText(c.it)}${names.size > 1 ? `, ${c.name}` : ''}`;
   ctx.font = plotFont(11, 700);
   const lh = 15 * k, head = scr ? lh : 0, lw = pfLegendMin ? ctx.measureText('Legend +').width + 16 : Math.max(...rowsShown.map(c => ctx.measureText(text(c)).width)) + 50 * k;
   const extra = pfCurves.length - rowsShown.length, lhgt = pfLegendMin ? lh + 6 : head + lh * (rowsShown.length + (extra ? 1 : 0)) + 6;
@@ -256,13 +259,12 @@ function pfLegend(ctx, canvas, { L, T, pw, ph, fg, muted, halo, k }) {
     pfLegendHits.push({ x: lx, y: ly, w: lw, h: lhgt, toggle: true });
     return;
   }
-  if (scr) {  // the header: click to minimize
-    ctx.fillStyle = muted; ctx.font = plotFont(11); ctx.fillText('Legend', lx + 6, ly + 3 + lh / 2);
-    ctx.textAlign = 'center'; ctx.font = '700 13px sans-serif'; ctx.fillText('−', lx + lw - 9, ly + 3 + lh / 2); ctx.textAlign = 'left';
+  if (scr) {  // the header (no text; the − minimizes it)
+    ctx.fillStyle = muted; ctx.textAlign = 'center'; ctx.font = '700 13px sans-serif'; ctx.fillText('−', lx + lw - 9, ly + 3 + lh / 2); ctx.textAlign = 'left';
     pfLegendHits.push({ x: lx, y: ly, w: lw, h: head + 3, toggle: true });
   }
-  rowsShown.forEach((c, k) => {
-    const y = ly + 3 + head + lh * k + lh / 2;
+  rowsShown.forEach((c, i) => {
+    const y = ly + 3 + head + lh * i + lh / 2;
     ctx.globalAlpha = c.off ? 0.35 : 1;
     ctx.strokeStyle = c.color; ctx.lineWidth = plotLw(2.4); ctx.beginPath(); ctx.moveTo(lx + 6, y); ctx.lineTo(lx + 24 * k, y); ctx.stroke();
     ctx.font = plotFont(11, shown(c) && scr ? 700 : 400); ctx.fillStyle = fg; ctx.fillText(text(c), lx + 28 * k, y);
@@ -338,8 +340,9 @@ $('pfSerEarlier').onclick = () => { const { i0, i1 } = pfSer; if (i0 > 0) serWin
 $('pfSerLater').onclick = () => { const { i0, i1 } = pfSer; if (i1 < pfSer.cands.length - 1) serWindow(i1 - i0 + 1 >= pfSerMax ? i0 + 1 : i0, i1 + 1); };
 $('pfSerOn').onchange = $('pfSerDt').onchange = () => serStart();
 let pfLegendHits = [];  // legend entries on the plot: { x, y, w, h, c } in CSS px
-let pfLegendMin = false;  // legend minimized to its 'Legend +' box
+let pfLegendMin = !!startPlot?.pflm;  // legend minimized to its 'Legend +' box
 let pfLegendPos = [1, 0], pfLegendBox = null, pfLegendDrag = null, pfLegendDropped = -Infinity;  // top right at first
+if (Array.isArray(startPlot?.pflp)) pfLegendPos = startPlot.pflp;  // a shared plot's legend place
 const pfXY = e => { const r = $('pfCanvas').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const inBox = ([x, y], h) => h && x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h;
 const pfLegendAt = e => pfLegendHits.find(h => inBox(pfXY(e), h));
@@ -371,7 +374,7 @@ $('pfCanvas').addEventListener('click', e => {
   }
   if (h.toggle) pfLegendMin = !pfLegendMin;
   else if (h.remove) pfCurves.splice(pfCurves.indexOf(h.c), 1); else h.c.off = !h.c.off;
-  $('pfCsv').disabled = $('pfPng').disabled = $('pfSvg').disabled = $('pfJson').disabled = !pfCurves.length;
+  $('pfCsv').disabled = $('pfPng').disabled = $('pfSvg').disabled = $('pfJson').disabled = $('pfPy').disabled = !pfCurves.length;
   drawProfile();
 });
 function setPfPlot(show) {

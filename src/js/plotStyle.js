@@ -5,7 +5,7 @@
 // and legend in saved plots, and the profile legend's dates (start to end, mid-date, or the time bar's label). Plots
 // save as PNG (with its DPI recorded) or SVG (svgContext: a vector copy of what the canvas drawing does).
 // Kept in this browser between visits.
-const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme',
+const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme', py: 'ipynb',
   tsTitle: '', tsX: '', tsY: '', tsGrid: true, tsLegend: true, tsTitleAlign: 'left',
   pfTitle: '', pfX: '', pfY: '', pfGrid: true, pfLegend: true, pfTitleAlign: 'left', pfDates: 'range' };
 const plotFonts = { atkinson: '"Atkinson Hyperlegible", sans-serif', helvetica: 'Helvetica, Arial, sans-serif', times: '"Times New Roman", Times, serif' };
@@ -149,7 +149,7 @@ function svgContext(W, H) {
 }
 
 // The Plot style section: every field is kept as typed and redraws the plots.
-const plotStyleFields = { psW: 'w', psH: 'h', psUnit: 'unit', psDpi: 'dpi', psFont: 'font', psPt: 'pt', psLw: 'lw', psBg: 'bg', 
+const plotStyleFields = { psW: 'w', psH: 'h', psUnit: 'unit', psDpi: 'dpi', psFont: 'font', psPt: 'pt', psLw: 'lw', psBg: 'bg', psPy: 'py', 
   psTsTitle: 'tsTitle', psTsX: 'tsX', psTsY: 'tsY', psTsGrid: 'tsGrid', psTsLegend: 'tsLegend', psTsAlign: 'tsTitleAlign',
   psPfTitle: 'pfTitle', psPfX: 'pfX', psPfY: 'pfY', psPfGrid: 'pfGrid', psPfLegend: 'pfLegend', psPfAlign: 'pfTitleAlign', psPfDates: 'pfDates' };
 function plotStyleUi() {
@@ -195,6 +195,8 @@ function plotView() {
     const off = pfCurves.filter(c => c.off).map(c => c.it.id);
     if (off.length) v.pfoff = off;
     if (pfAx.y.typed) v.pfy = r(pfAx.y.typed);
+    if (pfLegendPos[0] !== 1 || pfLegendPos[1] !== 0) v.pflp = r(pfLegendPos);  // the legend's place, when moved
+    if (pfLegendMin) v.pflm = 1;
     const ax = pls.map(pl => ({ ...(pl.ax.typed ? { x: r(pl.ax.typed) } : {}), ...(pl.ay.typed ? { y: r(pl.ay.typed) } : {}) }));
     if (ax.some(a => a.x || a.y)) v.pfax = ax;
   }

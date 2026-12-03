@@ -124,14 +124,14 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
       const x0 = lx;
       ctx.globalAlpha = tsLayerOff.has(name) ? 0.35 : 1;
       const ry = 32 * k + hy;
-      if ($('tsStyle').value !== 'points') { ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(lx, ry); ctx.lineTo(lx + 18, ry); ctx.stroke(); ctx.setLineDash([]); }
-      if ($('tsStyle').value !== 'lines') tsMarker(ctx, shape, lx + 9, ry, plotLw(3.2), fill); ctx.fillText(text, lx + 23, ry); lx += 23 + ctx.measureText(text).width;
+      if ($('tsStyle').value !== 'points') { ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(lx, ry); ctx.lineTo(lx + 18 * k, ry); ctx.stroke(); ctx.setLineDash([]); }
+      if ($('tsStyle').value !== 'lines') tsMarker(ctx, shape, lx + 9 * k, ry, plotLw(3.2), fill); ctx.fillText(text, lx + 23 * k, ry); lx += 23 * k + ctx.measureText(text).width;
       ctx.globalAlpha = 1;
       if (scr) {
         tsLegendHits.push({ x: x0, y: ry - 8, w: lx - x0, h: 16, name });
         if (removable) { ctx.fillText('\u00d7', lx + 4, ry); tsLegendHits.push({ x: lx + 1, y: ry - 8, w: 11, h: 16, name, remove: true }); lx += 12; }
       }
-      lx += 14;
+      lx += 14 * k;
     };
     entry('circle', true, [], `${tsPlotInfo.name} (shown)`, tsPlotInfo.name, false);
     ovNames.forEach((n, k) => entry(ovStyles[k % ovStyles.length].shape, false, ovStyles[k % ovStyles.length].dash, n, n, true));
@@ -153,6 +153,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
   const tp = Math.max((t1 - t0) * 0.04, 86400e3 * 5); t0 -= tp; t1 += tp;
   const yearFrac = t => { const y = new Date(t).getUTCFullYear(), a = Date.UTC(y, 0, 1); return (t - a) / (Date.UTC(y + 1, 0, 1) - a); };
   const X = seasonal ? t => L + yearFrac(t) * pw : t => L + (t - t0) / (t1 - t0) * pw, Y = v => T + (1 - (v - y0) / (y1 - y0)) * ph;
+  if (canvas === $('tsCanvas')) tsPlotInfo.ranges = { t: [t0, t1], y: [y0, y1], seasonal };  // for the Python export
   // grid and y labels
   const ys = niceStep(y1 - y0, 5);
   ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right';
@@ -579,7 +580,7 @@ function clearTsPoints() {
   ++tsToken; tsPoints = []; tsNext = 1; $('tsAreaRow').hidden = true; tsLayerOff.clear(); tsKey = ''; tsPlotInfo = null; tsYTyped = null; $('tsYRow').hidden = true; $('tsLoadNote').textContent = ''; $('tsProg').hidden = true; $('tsItsNote').textContent = '';
   tsSource.clear(); tsCache.clear();
   $('tsPlot').hidden = true; $('tsClear').hidden = true; $('tsShow').hidden = true;
-  $('tsCsv').disabled = true; $('tsPng').disabled = $('tsSvg').disabled = $('tsJson').disabled = true; $('tsNote').textContent = ''; $('tsCount').textContent = '';
+  $('tsCsv').disabled = true; $('tsPng').disabled = $('tsSvg').disabled = $('tsJson').disabled = $('tsPy').disabled = true; $('tsNote').textContent = ''; $('tsCount').textContent = '';
 }
 function setTsMode(on) {
   tsMode = on;

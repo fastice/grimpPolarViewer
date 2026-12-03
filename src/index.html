@@ -229,6 +229,7 @@
         <button id="tsPng" type="button" disabled>Save plot (PNG)</button>
         <button id="tsSvg" type="button" disabled>SVG</button>
         <button id="tsJson" type="button" class="link" disabled>Save settings</button>
+        <button id="tsPy" type="button" class="link" disabled>Python</button>
       </div>
       <progress id="tsProg" max="1" value="0" hidden></progress>
       <div id="tsNote" class="note"></div>
@@ -295,6 +296,7 @@
         <button id="pfPng" type="button" disabled>Save plot (PNG)</button>
         <button id="pfSvg" type="button" disabled>SVG</button>
         <button id="pfJson" type="button" class="link" disabled>Save settings</button>
+        <button id="pfPy" type="button" class="link" disabled>Python</button>
       </div>
       <progress id="pfProg" max="1" value="0" hidden></progress>
       <div id="pfNote" class="note"></div>
@@ -314,6 +316,7 @@
         <input id="psPt" type="number" min="4" max="30" step="0.5" style="width:4em"> pt</div>
       <div class="optrow">Lines and markers x <input id="psLw" type="number" min="0.25" max="4" step="0.25" style="width:4.5em">
         <select id="psBg"><option value="theme">screen colors</option><option value="white">white</option><option value="clear">transparent when saved</option></select></div>
+      <div class="optrow">Python as <select id="psPy" style="flex:none;width:auto"><option value="ipynb">Jupyter notebook (.ipynb)</option><option value="py">script (.py)</option></select></div>
       <div class="psHead">Time-series plot</div>
       <div class="optrow">Title <input id="psTsTitle" type="text" placeholder="automatic" style="flex:1;min-width:6em">
         <select id="psTsAlign" style="flex:none;width:auto" aria-label="Time-series plot title position"><option value="left">at left</option><option value="center">centered</option></select></div>
@@ -465,6 +468,7 @@
 <!-- @include js/timeSeriesPlot.js -->
 <!-- @include js/profile.js -->
 <!-- @include js/profilePlot.js -->
+<!-- @include js/plotPython.js -->
 <!-- @include js/names.js -->
 <!-- @include js/search.js -->
 <!-- @include js/fronts.js -->

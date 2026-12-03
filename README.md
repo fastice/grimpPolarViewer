@@ -282,7 +282,10 @@ to the drawing do not change the series.
 - **Save CSV** writes the numbers (date, position, value, error, collection) for a spreadsheet or
   script, leaving out hidden points; **Save plot** writes the picture. **Save settings** writes a small
   `.json` with the plot style and a link that draws the same plot again in that style, so you can come
-  back to a figure later and save it again.
+  back to a figure later and save it again. **Python** writes the plot as a matplotlib Jupyter
+  notebook (`.ipynb`) or script (`.py`), chosen under **Plot style** (*Python as*): the values plotted,
+  the plot style and the axis ranges are in the file, and running it makes the same figure as a PNG
+  and a PDF, ready to edit (needs Python 3 with numpy and matplotlib).
 
 ![Ice speed at three points near Jakobshavn Isbræ, 2015-2025](Documents/images/timeseries.jpg)
 
@@ -321,7 +324,7 @@ the mosaic's speeds. The plot shows them as a time axis along its top, labeled i
   on the map is drawn thickest and in bold in the legend. Click an entry in the legend to hide its
   curve (the entry fades), and click it again to show it; click the **×** at the end of an entry to
   remove that curve (show its date again to bring it back). Drag the legend to move it off the data,
-  or click its top row (**Legend −**) to shrink it to a small **Legend +** box, and click that to
+  or click the **−** at its top to shrink it to a small **Legend +** box, and click that to
   bring it back. A shrunk legend is left out of the saved PNG.
 - Tick **Dates every** to add curves at regular steps from the product on the map: choose the step
   (6 days to 5 years; steps shorter than the product are not offered), and each step adds the
@@ -355,7 +358,8 @@ the mosaic's speeds. The plot shows them as a time axis along its top, labeled i
   the newest front (where the mosaic ends), so draw a line down the fjord for the older fronts.
 - The plot moves and resizes like the time-series plot. **Save CSV** writes the GrIMP curves shown,
   one row per sample (ITS_LIVE is drawn for comparison only and is not saved); **Save plot** writes the picture,
-  and **Save settings** the `.json` with its style and a link that draws it again.
+  **Save settings** the `.json` with its style and a link that draws it again, and **Python** a
+  matplotlib notebook or script that makes the figure.
 
 ### 6. See what changed
 

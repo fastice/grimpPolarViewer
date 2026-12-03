@@ -41,6 +41,8 @@ check('one profile date hidden in the legend', (await p.evaluate(() => window.gr
 await p.focus('#pfYHi'); for (let i = 0; i < 3; i++) await p.keyboard.press('PageDown');
 await setStyle(p, { psPt: '11', psFont: 'helvetica', psPfDates: 'period', psPfTitle: 'Jakobshavn profile', psTsAlign: 'center', psTsGrid: false });
 const tsSvg = await saved(p, 'tsSvg', '_points.svg'), pfSvg = await saved(p, 'pfSvg', '_profile.svg');
+const rows = [...pfSvg.matchAll(/<text [^>]* x="([\d.]+)"[^>]*>(\d{4}-annual)<\/text>/g)].map(m => +m[1]);
+check('legend rows line up at 11 pt', rows.length === 2 && rows[0] === rows[1], rows);
 const doc = JSON.parse(await saved(p, 'pfJson', '_profile_settings.json'));
 const q = new URL(doc.link).searchParams, pv = JSON.parse(q.get('pv')), ps = JSON.parse(q.get('ps'));
 check('settings: the style, the dates and a link with the plot settings and style', doc.plot === 'profile' && doc.plotStyle.pt === 11 && doc.dates.length === 2
