@@ -1,4 +1,4 @@
-// Open in QGIS (Greenland annual; needs PyQGIS, QGIS_PREFIX default ~/miniforge3/envs/qgis): three products
+// Save for QGIS (Greenland annual; needs PyQGIS, QGIS_PREFIX default ~/miniforge3/envs/qgis): three products
 // picked in the list, vv and vx ticked; the .qgs project loads in QGIS with 6 valid layers read from Kopah
 // (EPSG:3413), a group per asset, each layer's dates as its time range, vv in the map's colors
 // (pseudocolor) and vx QGIS's default, only the newest of each on, the citation and the map's view; the

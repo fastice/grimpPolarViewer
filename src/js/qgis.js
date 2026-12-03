@@ -1,4 +1,4 @@
-// Open in QGIS: a QGIS project (.qgs) or layer definition (.qlr) whose layers read the products straight from
+// Save for QGIS: a QGIS project (.qgs) or layer definition (.qlr) whose layers read the products straight from
 // Kopah (GDAL /vsicurl/; nothing is downloaded): the picked products (ticked in the list), else every product
 // in the time range, one layer per product and asset ticked here, in a group per asset, newest on top. The
 // asset shown on the map gets the map's color map and range (on a log scale, stops spaced in log); the

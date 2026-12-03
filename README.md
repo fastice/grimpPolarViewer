@@ -474,10 +474,10 @@ download file: the dates of the displayed site in the time range, or dates you p
 
 ![A TerraSAR-X glacier site at Jakobshavn Isbræ, picked for download](Documents/images/tsx.jpg)
 
-#### Open in QGIS
+#### Save for QGIS
 
-**Open in QGIS** saves a QGIS project (`.qgs`) or layer definition (`.qlr`, added to a project already
-open with *Layer > Add from Layer Definition File*) whose layers read the products straight from Kopah as
+**Save for QGIS** saves a file for QGIS (it does not start QGIS): a project (`.qgs`, open it in QGIS) or
+a layer definition (`.qlr`, added to a project already open with *Layer > Add from Layer Definition File*) whose layers read the products straight from Kopah as
 you look at them in QGIS; nothing is downloaded. It takes the products ticked in the list at the bottom
 of the panel (none ticked: every product in the time range) and the **Assets** ticked in the section,
 one layer per product and asset, in a group per asset with the newest on top. The asset on the map gets
