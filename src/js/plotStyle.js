@@ -11,7 +11,11 @@ const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson'
 const plotFonts = { atkinson: '"Atkinson Hyperlegible", sans-serif', helvetica: 'Helvetica, Arial, sans-serif', times: '"Times New Roman", Times, serif' };
 const plotSt = { ...plotStyleDefaults };
 try {
+  // kept: the fields changed from the defaults (v 2). Older saves held every field, so their legend dates may only
+  // be the old default (start to end): that one is dropped, for the time bar's label.
   const kept = JSON.parse(localStorage.getItem('grimpPlotStyle') || '{}');
+  if (!kept.v && kept.pfDates === 'range') delete kept.pfDates;
+  delete kept.v;
   for (const k of ['grid', 'legend', 'titleAlign']) if (k in kept) {  // before each plot had its own
     const K = k[0].toUpperCase() + k.slice(1); kept['ts' + K] ??= kept[k]; kept['pf' + K] ??= kept[k]; delete kept[k];
   }
@@ -163,7 +167,7 @@ function plotStyleUi() {
   $('psNote').textContent = set ? `Saved plots: ${Math.floor(W * s)} x ${Math.floor(H * s)} pixels at ${plotSt.dpi} dpi.` : 'Saved plots: the plot\'s size on screen (set a width and height for a fixed size).';
 }
 function plotStyleChanged() {
-  try { localStorage.setItem('grimpPlotStyle', JSON.stringify(plotSt)); } catch (e) { /* storage blocked */ }
+  try { localStorage.setItem('grimpPlotStyle', JSON.stringify({ v: 2, ...plotStyleDiff() })); } catch (e) { /* storage blocked */ }  // only what differs from the defaults
   plotStyleUi();
   if (tsPlotInfo && !$('tsPlot').hidden) drawTsPlot();
   drawProfile();
