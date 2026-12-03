@@ -80,7 +80,17 @@ both viewers.
   `startYears` when the slider is built), `coff` (Coastlines legend entries hidden), `pf` (drawn lines `x,y;x,y`, `_` between lines)
   and `flow`, `flen` (flow-line points, and m up (negative) and down, `_` between lines; traced and accepted on
   opening), `pfo` (the lines' order, `d` drawn and `f` flow, when there are both), `yr`
-  (travel-time step, when the marks are on) and `tsx=season` (time-series x axis by month).
+  (travel-time step, when the marks are on), `tsx=season` (time-series x axis by month) and `pv` (the
+  plots' settings, JSON, from `plotView`: `ctl` plot controls changed from their defaults (`tsErr`,
+  `tsIts`, `tsItsDt`, `tsStyle`, `pfIts`, `pfItsDt`, `pfYSame`), `tsy` the typed time-series y range,
+  `tsoff` hidden points, `pfc` the profile's dates added by hand (item ids, in order, so they keep their
+  colors; a date series is in `pser`), `pfoff` dates hidden in the legend, `pfy` and `pfax` the typed
+  shared y range and each line's x and y ranges; applied as the plots are rebuilt, from `startPlot`).
+- **Save settings** (beside each plot's Save plot) saves `<plot>_settings.json`: the plot style, the
+  profile's dates and a link that also carries `ps` (the Plot style fields that differ from the
+  defaults, JSON). Opening that link uses its style in place of the browser's own (kept once a field is
+  changed) and draws the plot again; saving it then gives the same file (`plotSettings.test.mjs` checks
+  the SVGs are identical). Kept separate from Save plot so one click saves one file.
   Anomalies, the crop box and download picks are not in the link.
 - **Share this animation** (Animate section) adds `anim=1`, `area` (the area box, `x0,y0,x1,y1` in m,
   mosaics only), `astep` (days between frames), `ares` (frame resolution, m; kept if it still fits),
@@ -413,9 +423,9 @@ clips as SVG in the same CSS px, sized in mm or inches when a size is set. Scree
 headers and x's, the shown date's dashed line) are left out as before; the legend can be left out of
 saved plots. x tick labels thin out to fit the plot width.
 
-### Save figure
+### Save map as figure
 
-The **Save figure** section draws a box (pink) and saves that part of the map drawn again at a size
+The **Save map as figure** section draws a box (pink) and saves that part of the map drawn again at a size
 chosen under **Size**: 2, 4 or 8 times the box on screen, the data's own pixels (finest level), or a
 width in inches at the dpi. `figure.js` resizes the map off screen to the box and raises its pixel
 ratio (`map.setPixelRatio`), so every layer is redrawn at that resolution (finer COG overviews, sharp
@@ -648,8 +658,9 @@ on a Mac (default `/usr/bin/google-chrome`); `mapOverlays.test.mjs` also needs `
 | Test | Covers |
 |---|---|
 | `profileLine.test.mjs` | Drawn profile: curves, a second date, dragging A re-reads both curves along the moved line, legend hide/show/remove, x/y ranges and Auto, ITS_LIVE annual mode |
-| `profileLines.test.mjs` | Several profile lines: two drawn and a flow line, each in its color and panel, every date read along every line, at 3 lines Draw line/Flow line/Trace off with a note and the heading `(2 dates on 3 lines)`, a panel click makes its line active, shared or separate y ranges, a share link restores the lines in order (`pfo`), removing one keeps the others, Clear lines. |
-| `plotStyle.test.mjs` | Plot style: default PNG at twice the screen size (192 dpi pHYs); 89 x 60 mm at 300 dpi gives 1050 x 709 px with 300 dpi recorded; white and transparent backgrounds; typed title/labels, Helvetica and no legend in a parseable SVG sized in mm; settings kept for the next visit; Reset. |
+| `profileLines.test.mjs` | Several profile lines: two drawn and a flow line, each in its color and panel, every date read along every line, at 3 lines Draw line/Flow line/Trace off with a note and the heading `(2 dates on 3 lines)`, a panel click makes its line active, shared or separate y ranges, a share link restores the lines in order (`pfo`) and both dates (`pv`), removing one keeps the others, Clear lines. |
+| `plotStyle.test.mjs` | Plot style: default PNG at twice the screen size (192 dpi pHYs); 89 x 60 mm at 300 dpi gives 1050 x 709 px with 300 dpi recorded; white and transparent backgrounds; typed title/labels, a centered title, Helvetica and no legend in a parseable SVG; the time-series and profile plots keep separate grid, legend and title settings (older single settings apply to both); profile legend dates as start to end, mid-date or the time-bar label sized in mm; settings kept for the next visit; Reset. |
+| `plotSettings.test.mjs` | Plot settings: a time-series point with a typed y range and a profile with two dates (one hidden) and a typed y range, a plot style; Save settings writes the style, the dates and a link with `pv` and `ps`; the link opened in a fresh browser (no stored style) has the style, y ranges and hidden date, and its saved profile and time-series SVGs are identical to the first. |
 | `analytics.test.mjs` | Usage counts with the deploy-time tag inserted and Google blocked: page address without the share query; ads denied, analytics denied by default for EEA/UK/CH; a European time zone gets the banner, No cookies is stored, sent and kept for the next visit, and the note's link allows cookies again; no banner elsewhere; events for the collection, a section, a button (once) and a saved PNG; the plain build has no tag. |
 | `flowLine.test.mjs` | Flow line: trace, panel layout, nudge and re-trace, accept, trim; Pine Island on the Amundsen Sea annual |
 | `boundaries.test.mjs` | Antarctic Coastlines (grounding line + 191-ring 2026 mask front, no GIBS, shelf names zoomed in, legend toggles each line); Basins (19 IMBIE with labels); Dated grounding lines (466, 1992-2025, readout at Pine Island, year handle); each box hides only its own layer; Greenland: GIBS coastline, 251 unlabeled Mouginot basins, dated lines disabled |

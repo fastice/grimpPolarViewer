@@ -100,17 +100,20 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
     + (seasonal && yearsShown.length ? `; lines by year, ${yrs[0]} blue to ${yrs[1]} red; thick: monthly mean`
       + (selected && yearsShown.includes(midYear(selected)) ? `; ${midYear(selected)} on top (${fmtDate(selected.start)} shown)` : '') : '');
   const head2 = itsOn && !title ? `ITS_LIVE (grey): pairs${+$('tsItsDt').value < 1e5 ? ` up to ${$('tsItsDt').value} d` : ''}` : '';
-  const R = 14, L0 = 44, titleMax = Math.max(60, W - R - L0 - (!scr && !plotSt.legend ? 0 : (scr ? 30 * tsPoints.length + 22 : 18 * tsPoints.length + 16) * plotK()));
+  const R = 14, L0 = 44, titleMax = Math.max(60, W - R - L0 - (!scr && !plotSt.tsLegend ? 0 : (scr ? 30 * tsPoints.length + 22 : 18 * tsPoints.length + 16) * plotK()));
   ctx.font = plotFont(12); ctx.fillStyle = fg; ctx.textBaseline = 'middle';
   const split = head2 && ctx.measureText(`${head1}; ${head2}`).width > titleMax, hy = split ? 16 * k : 0;  // hy: height of the extra line
-  const catLegend = ovAll.length && (scr || plotSt.legend);
+  const catLegend = ovAll.length && (scr || plotSt.tsLegend);
   const T = (catLegend ? 46 : 30) * k + hy, B = 42 * k, ph = H - T - B;
   let L = 82, pw = W - L - R;  // L narrows to fit the y labels once the y range is known
   const pts = (curOff ? [] : vis).flatMap(p => p.values.map(x => ({ t: (+x.it.start + +x.it.end) / 2, v: x.v, e: x.e })))
     .concat(ovs.flatMap(o => o.l.values));
   const finite = pts.filter(q => Number.isFinite(q.v));
-  ctx.fillText(split || !head2 ? head1 : `${head1}; ${head2}`, L0, 14 * k, titleMax);  // maxWidth squeezes what still does not fit
-  if (split) ctx.fillText(head2, L0, 30 * k, titleMax);
+  const tc = plotSt.tsTitleAlign === 'center', tx = tc ? L0 + titleMax / 2 : L0;
+  ctx.save(); ctx.textAlign = tc ? 'center' : 'left';
+  ctx.fillText(split || !head2 ? head1 : `${head1}; ${head2}`, tx, 14 * k, titleMax);  // maxWidth squeezes what still does not fit
+  if (split) ctx.fillText(head2, tx, 30 * k, titleMax);
+  ctx.restore();
   if (catLegend) {
     // Which line style is which catalog: filled circles = the catalog shown now.
     ctx.save(); ctx.font = plotFont(11); ctx.fillStyle = muted; ctx.strokeStyle = muted;
@@ -154,7 +157,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
   const ys = niceStep(y1 - y0, 5);
   ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right';
   for (let v = Math.ceil(y0 / ys) * ys; v <= y1; v += ys) {
-    if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke(); }
+    if (plotSt.tsGrid) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke(); }
     ctx.fillText(fmtVal(+v.toPrecision(6)), L - 6, Y(v));
   }
   // axis titles: the asset and unit up the left side, Date along the bottom (or as typed under Plot style)
@@ -169,7 +172,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
     const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
     for (let m = 0; m < 12; m++) {
       const x = L + yearFrac(Date.UTC(2001, m, 1)) * pw;
-      if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); }
+      if (plotSt.tsGrid) { ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); }
       ctx.fillText(months[m], L + yearFrac(Date.UTC(2001, m, 15)) * pw, T + ph + 6);
     }
   } else if (years > 2) {  // about 8 labels, fewer when they would not fit (a small saved figure, large text)
@@ -177,7 +180,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
     const step = Math.max(1, Math.round(years / 8), Math.ceil(years / fit));
     for (let y = d0.getUTCFullYear() + 1; y <= d1.getUTCFullYear(); y += step) {
       const x = X(Date.UTC(y, 0, 1));
-      if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); }
+      if (plotSt.tsGrid) { ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); }
       ctx.fillText(String(y), x, T + ph + 6);
     }
   } else {
@@ -185,7 +188,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
     const step = Math.max(1, Math.round(years * 12 / 8), Math.ceil(years * 12 / fit));
     for (let m = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); m <= d1; m = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + step, 1))) {
       const x = X(+m);
-      if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); }
+      if (plotSt.tsGrid) { ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); }
       ctx.fillText(m.toISOString().slice(0, 7), x, T + ph + 6);
     }
   }
@@ -418,7 +421,7 @@ function tsVisible() { const v = tsPoints.filter(p => !p.off); return v.length ?
 let tsLegendHits = [];
 function drawTsLegend(ctx, canvas, W, R, itsOn) {
   const onScreen = canvas === $('tsCanvas'), { muted } = plotColors(), k = plotK();
-  if (!onScreen && !plotSt.legend) return;  // Plot style: no legend in saved plots
+  if (!onScreen && !plotSt.tsLegend) return;  // Plot style: no legend in saved plots
   ctx.textBaseline = 'middle';
   let lx = W - R - (onScreen ? 42 : 26) * k;  // on screen, clear of the plot's own close x
   for (const p of [...tsPoints].reverse()) {
@@ -576,7 +579,7 @@ function clearTsPoints() {
   ++tsToken; tsPoints = []; tsNext = 1; $('tsAreaRow').hidden = true; tsLayerOff.clear(); tsKey = ''; tsPlotInfo = null; tsYTyped = null; $('tsYRow').hidden = true; $('tsLoadNote').textContent = ''; $('tsProg').hidden = true; $('tsItsNote').textContent = '';
   tsSource.clear(); tsCache.clear();
   $('tsPlot').hidden = true; $('tsClear').hidden = true; $('tsShow').hidden = true;
-  $('tsCsv').disabled = true; $('tsPng').disabled = $('tsSvg').disabled = true; $('tsNote').textContent = ''; $('tsCount').textContent = '';
+  $('tsCsv').disabled = true; $('tsPng').disabled = $('tsSvg').disabled = $('tsJson').disabled = true; $('tsNote').textContent = ''; $('tsCount').textContent = '';
 }
 function setTsMode(on) {
   tsMode = on;

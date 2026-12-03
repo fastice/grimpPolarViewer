@@ -152,8 +152,13 @@ const tips = {
   psPt: 'Size of the plots\' text in points (9 pt is the screen default)',
   psLw: 'Multiplies the widths of the plotted lines and the sizes of the markers',
   psBg: 'The screen\'s colors, black on white, or black on a transparent background in saved plots',
-  psGrid: 'Grid lines at the axis ticks',
-  psLegend: 'Include the legend in saved plots (it always shows on screen, where it hides and removes curves)',
+  psTsGrid: 'Grid lines at the axis ticks of the time-series plot',
+  psTsLegend: 'Include the legend in the saved time-series plot (it always shows on screen, where it hides and removes points)',
+  psTsAlign: 'Time-series title at the left or centered over the plot',
+  psPfGrid: 'Grid lines at the axis ticks of the profile plot',
+  psPfLegend: 'Include the legend in the saved profile plot (it always shows on screen, where it hides and removes curves)',
+  psPfAlign: 'Profile title at the left or centered over the plot',
+  psPfDates: 'Dates in the profile legend: start to end, the mid-date, or the time bar\'s label (2026-06 for a month, 2026-JJA for a quarter, 2026-annual for a year, else the mid-date)',
   psTsTitle: 'Title of the time-series plot (empty: the automatic one)',
   psTsX: 'x axis label of the time-series plot (empty: Date, or Month)',
   psTsY: 'y axis label of the time-series plot (empty: the asset and its unit)',
@@ -181,6 +186,8 @@ const tips = {
   tsCanvas: 'Click a point\'s date to show it on the map; click a legend number to hide or show that point, or its x to remove it; click a catalog in the second legend row to hide or show its series, or an earlier catalog\'s x to drop them',
   pfCanvas: 'Drag the legend to move it; click an entry to hide or show its curve, or its x to remove it; click the legend\'s top row to minimize it, and Legend + to bring it back',
   pfPng: 'Save the profile plot as a PNG image',
+  pfJson: 'Save a .json with a link that draws this profile plot again, with its dates, ranges and plot style (then Save plot makes the same figure)',
+  tsJson: 'Save a .json with a link that draws this time-series plot again, with its points, ranges and plot style (then Save plot makes the same figure)',
   tsYHi: 'Top of the plot y axis: drag left to zoom in',
   tsYLo: 'Bottom of the plot y axis: drag right to zoom in',
   tsYBand: 'Drag to shift the plot y range up or down, keeping its height',
@@ -289,7 +296,7 @@ map.on('singleclick', e => {
 // the full-resolution COG (or, while an animation is shown, from the current frame).
 let readoutTimer = null, readoutToken = 0;
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const fmtVal = v => Math.abs(v) >= 1e4 || (v !== 0 && Math.abs(v) < 1e-3) ? v.toExponential(3) : String(+v.toPrecision(5));
+const fmtVal = v => Math.abs(v) >= 1e6 || (v !== 0 && Math.abs(v) < 1e-3) ? v.toExponential(3) : String(+v.toPrecision(5));
 function readoutCoords(coord) {
   const [lon, lat] = ol.proj.toLonLat(coord, viewCode);
   const km = viewCode === 'EPSG:3857' ? '' : `x ${(coord[0] / 1000).toFixed(2)} km, y ${(coord[1] / 1000).toFixed(2)} km   `;
@@ -392,8 +399,8 @@ async function shareView(anim, note, qr = false, embed = false) {
   try { await navigator.clipboard.writeText(u.href); copied = true; } catch (e) { /* not allowed here */ }
   $(note).textContent = copied ? 'Link copied to the clipboard (also in the address bar).' : 'Copy the link from the address bar.';
 }
-// the link to this view (with the animation's settings when anim)
-function shareUrl(anim) {
+// the link to this view (with the animation's settings when anim, the plot style when plot)
+function shareUrl(anim, plot = false) {
   const u = new URL(location.origin + location.pathname), q = u.searchParams, v = map.getView();
   q.set('href', $('href').value);
   if (selected) { q.set('item', selected.id); q.set('asset', $('asset').value); }
@@ -433,6 +440,9 @@ function shareUrl(anim) {
   if (pfSer && pls.length) q.set('pser', [pfSer.dt, pfSer.cands[pfSer.i0].k, pfSer.cands[pfSer.i1].k].join(','));
   if ($('tsTrend').checked && tsPoints.length) q.set('trend', $('tsTrendFit').value);
   if ($('tsXMode').value !== 'date') q.set('tsx', $('tsXMode').value);
+  const pv = plotView();  // typed ranges, hidden points and curves, the profile's dates, plot controls
+  if (pv) q.set('pv', JSON.stringify(pv));
+  if (plot) q.set('ps', JSON.stringify(plotStyleDiff()));  // Save settings: the plot style too
   if (compareItem) { q.set('sw', compareItem.id); if (swipeAt !== 0.5) q.set('swx', +swipeAt.toFixed(3)); }
   const mk = searchSource.getFeatures()[0];
   if (mk) { q.set('mk', mk.getGeometry().getCoordinates().map(Math.round).join(',')); q.set('mkl', mk.get('label')); }
@@ -498,6 +508,10 @@ $('qrSave').onclick = () => $('qrCanvas').toBlob(b => saveBlob(b, 'grimp-viewer-
   if (startParams.get('clev')) $('contourLevels').value = startParams.get('clev').replace(/,\s*/g, ', ');
   if (startParams.get('delev')) $('demContourLevels').value = startParams.get('delev').replace(/,\s*/g, ', ');
   for (const k of (startParams.get('coff') || '').split(',')) if (['groundingLine', 'iceFront'].includes(k)) $('coastLegend').querySelector(`[data-kind=${k}]`).click();
+  for (const [id, x] of Object.entries(startPlot?.ctl || {})) if (plotCtls.includes(id)) {
+    const e = $(id); if (e.type === 'checkbox') e.checked = !!x; else e.value = String(x);
+    e.dispatchEvent(new Event('change'));
+  }
   if (startParams.get('yr')) { $('pfYrOn').checked = true; $('pfYrStep').value = startParams.get('yr'); }
   if (['line', 'cycle'].includes(startParams.get('trend'))) { $('tsTrend').checked = true; $('tsTrendFit').value = startParams.get('trend'); }
   if (startParams.get('tsx') === 'season') { $('tsXMode').value = 'season'; $('tsXBar').disabled = $('tsTrend').disabled = $('tsTrendFit').disabled = true; }

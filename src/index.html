@@ -228,6 +228,7 @@
         <button id="tsCsv" type="button" disabled>Save CSV</button>
         <button id="tsPng" type="button" disabled>Save plot (PNG)</button>
         <button id="tsSvg" type="button" disabled>SVG</button>
+        <button id="tsJson" type="button" class="link" disabled>Save settings</button>
       </div>
       <progress id="tsProg" max="1" value="0" hidden></progress>
       <div id="tsNote" class="note"></div>
@@ -293,6 +294,7 @@
         <button id="pfCsv" type="button" disabled>Save CSV</button>
         <button id="pfPng" type="button" disabled>Save plot (PNG)</button>
         <button id="pfSvg" type="button" disabled>SVG</button>
+        <button id="pfJson" type="button" class="link" disabled>Save settings</button>
       </div>
       <progress id="pfProg" max="1" value="0" hidden></progress>
       <div id="pfNote" class="note"></div>
@@ -302,21 +304,30 @@
     <summary>Plot style</summary>
     <div class="block-inner">
       <div class="note">For figures: how the time-series and profile plots look on screen and in Save plot (PNG or SVG).</div>
-      <div class="optrow">Size <input id="psW" type="number" min="0" step="any" placeholder="width" style="width:5em"> x
-        <input id="psH" type="number" min="0" step="any" placeholder="height" style="width:5em">
-        <select id="psUnit"><option value="mm">mm</option><option value="in">in</option></select>
-        <select id="psDpi"><option value="150">150 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></div>
+      <div class="psHead first">Both plots</div>
+      <div class="optrow">Size <input id="psW" type="number" min="0" step="any" placeholder="w" style="flex:1;min-width:3.5em"> x
+        <input id="psH" type="number" min="0" step="any" placeholder="h" style="flex:1;min-width:3.5em">
+        <select id="psUnit" style="flex:none;width:auto"><option value="mm">mm</option><option value="in">in</option></select>
+        <select id="psDpi" style="flex:none;width:auto"><option value="150">150 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></div>
+      <div id="psNote" class="note"></div>
       <div class="optrow">Font <select id="psFont"><option value="atkinson">Atkinson Hyperlegible</option><option value="helvetica">Helvetica / Arial</option><option value="times">Times</option></select>
         <input id="psPt" type="number" min="4" max="30" step="0.5" style="width:4em"> pt</div>
       <div class="optrow">Lines and markers x <input id="psLw" type="number" min="0.25" max="4" step="0.25" style="width:4.5em">
         <select id="psBg"><option value="theme">screen colors</option><option value="white">white</option><option value="clear">transparent when saved</option></select></div>
-      <div class="optrow"><label class="optrow"><input id="psGrid" type="checkbox"> Grid</label>
-        <label class="optrow"><input id="psLegend" type="checkbox"> Legend in saved plots</label></div>
-      <div class="optrow">Time series: title <input id="psTsTitle" type="text" placeholder="automatic" style="flex:1;min-width:6em"></div>
-      <div class="optrow">x <input id="psTsX" type="text" placeholder="automatic" style="flex:1;min-width:4em"> y <input id="psTsY" type="text" placeholder="automatic" style="flex:1;min-width:4em"></div>
-      <div class="optrow">Profile: title <input id="psPfTitle" type="text" placeholder="automatic" style="flex:1;min-width:6em"></div>
-      <div class="optrow">x <input id="psPfX" type="text" placeholder="automatic" style="flex:1;min-width:4em"> y <input id="psPfY" type="text" placeholder="automatic" style="flex:1;min-width:4em"></div>
-      <div class="row"><div id="psNote" class="note" style="flex:1"></div><button id="psReset" type="button" class="link">Reset</button></div>
+      <div class="psHead">Time-series plot</div>
+      <div class="optrow">Title <input id="psTsTitle" type="text" placeholder="automatic" style="flex:1;min-width:6em">
+        <select id="psTsAlign" style="flex:none;width:auto" aria-label="Time-series plot title position"><option value="left">at left</option><option value="center">centered</option></select></div>
+      <div class="optrow">x axis <input id="psTsX" type="text" placeholder="automatic" style="flex:1;min-width:4em"> y axis <input id="psTsY" type="text" placeholder="automatic" style="flex:1;min-width:4em"></div>
+      <div class="optrow"><label class="optrow"><input id="psTsGrid" type="checkbox"> Grid</label>
+        <label class="optrow"><input id="psTsLegend" type="checkbox"> Legend in saved plot</label></div>
+      <div class="psHead">Profile plot</div>
+      <div class="optrow">Title <input id="psPfTitle" type="text" placeholder="automatic" style="flex:1;min-width:6em">
+        <select id="psPfAlign" style="flex:none;width:auto" aria-label="Profile plot title position"><option value="left">at left</option><option value="center">centered</option></select></div>
+      <div class="optrow">x axis <input id="psPfX" type="text" placeholder="automatic" style="flex:1;min-width:4em"> y axis <input id="psPfY" type="text" placeholder="automatic" style="flex:1;min-width:4em"></div>
+      <div class="optrow"><label class="optrow"><input id="psPfGrid" type="checkbox"> Grid</label>
+        <label class="optrow"><input id="psPfLegend" type="checkbox"> Legend in saved plot</label></div>
+      <div class="optrow">Legend dates <select id="psPfDates" style="flex:none;width:auto"><option value="range">start to end</option><option value="mid">mid-date</option><option value="period">as on the time bar</option></select></div>
+      <div class="row" style="justify-content:flex-end"><button id="psReset" type="button" class="link">Reset</button></div>
     </div>
   </details>
   <details id="msSec" class="block">
@@ -345,7 +356,7 @@
     </div>
   </details>
   <details id="figSec" class="block" hidden>
-    <summary>Save figure</summary>
+    <summary>Save map as figure</summary>
     <div class="block-inner">
       <div class="row"><button id="figDraw" type="button">Draw box</button><button id="figClearBox" type="button" class="link" hidden>Clear</button><span id="figBoxInfo" class="note"></span></div>
       <div class="ctl"><label for="figSize">Size</label><select id="figSize"><option value="2">2&times; the box on screen</option>

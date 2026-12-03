@@ -51,6 +51,12 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   const nc = pfCurves.length, nl = pfLines.length;  // dates on the plot, each drawn on every line
   $('pfCount').textContent = !nc ? '' : nl > 1 ? `(${nc} date${nc > 1 ? 's' : ''} on ${nl} lines)` : `(${nc} curve${nc > 1 ? 's' : ''})`;
   const lines = pfShownLines(), scr = canvas === $('pfCanvas');
+  const sp = startPlot;  // a shared plot's typed ranges, once its lines and a curve are there
+  if (sp && (sp.pfy || sp.pfax) && pfKey && pfCurves.length && pfLines.length >= sp.nLines && pfLines.every(pl => pl.line)) {
+    if (sp.pfy) pfAx.y.typed = sp.pfy;
+    (sp.pfax || []).forEach((a, k) => { const pl = pfLines[k]; if (pl) { if (a.x) pl.ax.typed = a.x; if (a.y) pl.ay.typed = a.y; } });
+    delete sp.pfy; delete sp.pfax;
+  }
   if (!lines.length || (scr && $('pfPlot').hidden)) return;
   if (scr) pfFit();
   const W = canvas.clientWidth || 600, H = canvas.clientHeight || 285;
@@ -69,9 +75,11 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   const itsOf = pl => !ref && $('pfIts').checked && pl.its?.key === pfKey ? pl.its : null;
   const elevOf = pl => pl.elev?.line === pl.line && $('pfElevOn').checked ? pl.elev : null;
   const its0 = lines.map(itsOf).find(Boolean), anyElev = lines.some(elevOf);
-  ctx.font = plotFont(12); ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  const tc = plotSt.pfTitleAlign === 'center';
+  ctx.font = plotFont(12); ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = tc ? 'center' : 'left';
   ctx.fillText(plotLabel('pfTitle', `${multi ? 'Profiles' : lines[0].flow ? 'Flow line' : 'Profile A to B'}: ${label}` + (anyElev ? '; elevation (brown, right axis)' : '') + (!its0 ? '' : its0.annual ? `; ITS_LIVE (dashed grey): ${its0.year} annual mosaic`
-    : `; ITS_LIVE (grey): pairs spanning ${fmtDate(new Date((+its0.it.start + +its0.it.end) / 2))}`)), 44, 14 * k, Math.max(60, W - 74));  // right of the move grip, clear of the close x
+    : `; ITS_LIVE (grey): pairs spanning ${fmtDate(new Date((+its0.it.start + +its0.it.end) / 2))}`)), tc ? 44 + Math.max(60, W - 74) / 2 : 44, 14 * k, Math.max(60, W - 74));  // right of the move grip, clear of the close x
+  ctx.textAlign = 'left';
   // each panel's x range (the whole line, or as set on the x slider; plotted km: from a flow line's point,
   // or from A) and y range (from the GrIMP curves in that x range, ITS_LIVE clipped to it, or ITS_LIVE alone)
   const P = lines.map(pl => {
@@ -137,7 +145,7 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   // the y title, down the left across all the panels
   ctx.save(); ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   ctx.translate(12 * k, (top0 + y - below) / 2 + (multi ? 0 : 4 * k)); ctx.rotate(-Math.PI / 2); ctx.fillText(plotLabel('pfY', label), 0, 0); ctx.restore();
-  if (first.ok && (scr || plotSt.legend)) pfLegend(ctx, canvas, { L, T: first.T, pw, ph, fg, muted, halo, k });
+  if (first.ok && (scr || plotSt.pfLegend)) pfLegend(ctx, canvas, { L, T: first.T, pw, ph, fg, muted, halo, k });
 }
 // One line's panel: grid, curves, ITS_LIVE, elevation (right axis), front crossings, travel-time marks.
 function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, dv, multi, scr, k }) {
@@ -152,14 +160,14 @@ function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, 
   ctx.strokeStyle = gridc; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   const ys = niceStep(y1 - y0, multi ? 4 : 5);
   for (let v = Math.ceil(y0 / ys) * ys; v <= y1; v += ys) {
-    if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke(); }
+    if (plotSt.pfGrid) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke(); }
     ctx.fillText(fmtVal(+v.toPrecision(6)), L - 6, Y(v));
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   const xs = niceStep(xb - xa, Math.max(2, Math.min(6, Math.floor(pw / (ctx.measureText(fmtVal(+xb.toPrecision(3))).width + 16)))));  // ticks in plotted km, as many as fit
   for (let j = Math.ceil(xa / xs - 1e-9); j * xs <= xb + 1e-9; j++) {
     const x = j * xs, px = L + (x - xa) / (xb - xa) * pw;
-    if (plotSt.grid) { ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke(); }
+    if (plotSt.pfGrid) { ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke(); }
     ctx.fillText(fmtVal(+x.toPrecision(6) || 0), px, T + ph + 6);
   }
   ctx.strokeStyle = multi ? pl.color : muted; ctx.lineWidth = multi && pl === pfA && scr ? 2 : 1; ctx.strokeRect(L, T, pw, ph); ctx.lineWidth = 1;
@@ -232,7 +240,9 @@ function pfLegend(ctx, canvas, { L, T, pw, ph, fg, muted, halo, k }) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   if (scr) pfLegendHits = [];
   if (pfLegendMin && !scr) return;
-  const text = c => `${fmtDate(c.it.start)} to ${fmtDate(c.it.end)}${names.size > 1 ? `, ${c.name}` : ''}`;
+  const date = it => plotSt.pfDates === 'mid' ? fmtDate(new Date((+it.start + +it.end) / 2)) : plotSt.pfDates === 'period' ? periodLabel(it)
+    : `${fmtDate(it.start)} to ${fmtDate(it.end)}`;  // Plot style: start to end, mid-date, or the time bar's label
+  const text = c => `${date(c.it)}${names.size > 1 ? `, ${c.name}` : ''}`;
   ctx.font = plotFont(11, 700);
   const lh = 15 * k, head = scr ? lh : 0, lw = pfLegendMin ? ctx.measureText('Legend +').width + 16 : Math.max(...rowsShown.map(c => ctx.measureText(text(c)).width)) + 50 * k;
   const extra = pfCurves.length - rowsShown.length, lhgt = pfLegendMin ? lh + 6 : head + lh * (rowsShown.length + (extra ? 1 : 0)) + 6;
@@ -361,7 +371,7 @@ $('pfCanvas').addEventListener('click', e => {
   }
   if (h.toggle) pfLegendMin = !pfLegendMin;
   else if (h.remove) pfCurves.splice(pfCurves.indexOf(h.c), 1); else h.c.off = !h.c.off;
-  $('pfCsv').disabled = $('pfPng').disabled = $('pfSvg').disabled = !pfCurves.length;
+  $('pfCsv').disabled = $('pfPng').disabled = $('pfSvg').disabled = $('pfJson').disabled = !pfCurves.length;
   drawProfile();
 });
 function setPfPlot(show) {

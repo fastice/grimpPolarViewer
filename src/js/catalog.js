@@ -135,6 +135,7 @@ async function loadCatalog(href, push = true, file = null) {
     for (let k = 0; pts.length || areas.length; k++) {
       if (areas.length && (areas[0][1] <= k || !pts.length)) dgAddSeries(shapes[areas.shift()[0]], false); else addTsPoint(pts.shift(), '', false);
     }
+    for (const k of startPlot?.tsoff || []) if (tsPoints[k]) { tsPoints[k].off = true; tsPoints[k].feature.set('off', true); }
     refreshTs();
   }
   if (sv?.pf.length || sv?.flow.length) {  // the shared profile lines, in their order

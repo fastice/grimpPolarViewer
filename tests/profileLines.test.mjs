@@ -70,9 +70,9 @@ const r2 = await browser.newPage();
 r2.on('pageerror', e => check('no page errors (reopened)', false, e.message));
 await r2.setViewport({ width: 1400, height: 900 });
 await r2.goto(link, { waitUntil: 'networkidle2', timeout: 120000 });
-await allRead(r2, 3, 1);
+await allRead(r2, 3, 2);  // both dates: the link carries the profile's dates (pv)
 const s2 = await pf(r2);
-check('reopened: 3 lines, the third a flow line', s2.lines.map(l => `${l.n}${l.flow ? 'f' : 'd'}`).join() === '1d,2d,3f', s2.lines);
+check('reopened: 3 lines, the third a flow line, with both dates', s2.lines.map(l => `${l.n}${l.flow ? 'f' : 'd'}`).join() === '1d,2d,3f', s2.lines);
 await r2.close();
 
 // removing line 2 keeps lines 1 and 3; Clear lines removes them all

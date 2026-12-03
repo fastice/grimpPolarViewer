@@ -83,7 +83,8 @@ a link (and puts it in the address bar) that reopens the same collection, produc
 and zoom, time range, color map and range, opacity, layers (glacier names, fronts and their years, basins,
 dated grounding lines and their years, flow arrows, particles, speed and elevation contours and their levels), background
 image, time-series points and their trend, the Digitize shapes (and which are plotted over time), the profile or flow line with its travel-time marks, date
-series and reference date, the swipe's date and handle, and the place found with the search box.
+series and reference date, the plots' dates, typed ranges and hidden points or curves, the swipe's date
+and handle, and the place found with the search box.
 Untick **Share links include the Digitize shapes**, under the button, to leave the shapes out; big
 outlines are simplified so the link stays short (at most 6,000 characters for the shapes).
 **Share this animation**, in the Animate section, does the same and adds the animation's area box and
@@ -279,7 +280,9 @@ to the drawing do not change the series.
   second legend row names each collection: click one to hide or show its series at every point, or
   the **×** beside an earlier collection to drop its series.
 - **Save CSV** writes the numbers (date, position, value, error, collection) for a spreadsheet or
-  script, leaving out hidden points; **Save plot** writes the picture.
+  script, leaving out hidden points; **Save plot** writes the picture. **Save settings** writes a small
+  `.json` with the plot style and a link that draws the same plot again in that style, so you can come
+  back to a figure later and save it again.
 
 ![Ice speed at three points near Jakobshavn Isbræ, 2015-2025](Documents/images/timeseries.jpg)
 
@@ -351,7 +354,8 @@ the mosaic's speeds. The plot shows them as a time axis along its top, labeled i
   years. The profile plot ticks the same crossings along its top, in the year colors. A flow line ends at
   the newest front (where the mosaic ends), so draw a line down the fjord for the older fronts.
 - The plot moves and resizes like the time-series plot. **Save CSV** writes the GrIMP curves shown,
-  one row per sample (ITS_LIVE is drawn for comparison only and is not saved); **Save plot** writes the picture.
+  one row per sample (ITS_LIVE is drawn for comparison only and is not saved); **Save plot** writes the picture,
+  and **Save settings** the `.json` with its style and a link that draws it again.
 
 ### 6. See what changed
 
@@ -384,7 +388,7 @@ series; compute again after moving the map. **Color range** fixes the top of the
 
 ### Save a figure
 
-**Save figure** makes a picture of part of the map at a higher resolution than the screen, for a
+The **Save map as figure** section makes a picture of part of the map at a higher resolution than the screen, for a
 paper or a slide. Click **Draw box** and click two corners, then pick the **Size**: 2, 4 or 8 times the
 box's size on screen, one pixel per pixel of the data, or a width in inches (e.g. 6.5 in at 300 dpi is
 1950 pixels across). The map is drawn again at that size, with everything shown on it (background,
@@ -402,9 +406,11 @@ in the image). Up to 8192 pixels a side and
 **Plot style** sets how the time-series and profile plots look, on screen and when saved with **Save
 plot** (PNG) or **SVG** (vector, for Illustrator or Inkscape): the saved **Size** in mm or inches at 150, 300
 or 600 dpi (left empty, the plot's size on screen), the **Font** (Atkinson Hyperlegible, Helvetica/Arial or
-Times) and its size in pt, a multiplier for **Lines and markers**, the background (the screen's colors,
-white, or transparent when saved), **Grid**, **Legend in saved plots**, and each plot's title and x and y
-labels (left empty, the automatic ones). The PNG stores its dpi, so it comes in at its print size. The
+Times) and its size in pt, a multiplier for **Lines and markers** and the background (the screen's colors,
+white, or transparent when saved) under **Both plots**; then, separately for the **Time-series plot** and the
+**Profile plot**, the **Title** (at left or centered), the **x axis** and **y axis** labels (left empty, the
+automatic ones), **Grid** and **Legend in saved plot**, and for the profile the **Legend dates**: start to
+end, the mid-date, or as on the time bar (2026-JJA). The PNG stores its dpi, so it comes in at its print size. The
 settings are kept in your browser for the next visit; **Reset** brings back the defaults.
 
 ### 7. Make an animation

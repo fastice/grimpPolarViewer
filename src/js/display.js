@@ -26,6 +26,10 @@ let startStretch = numList(`${startParams.get('lo')},${startParams.get('hi')}`);
 // A shared profile date series: [dt option value, first and last step from the anchor (the item shown)].
 let startSer = (s => s && s.length === 3 && s.every(Number.isFinite) ? s : null)((startParams.get('pser') || '').split(',').filter(Boolean).map(Number));
 let startRef = startParams.get('pref');  // a shared profile's reference curve (item id), set once that curve is read
+// A plot's settings (pv; plotView): plot controls, typed y and x ranges, hidden points and curves and the
+// profile's dates, applied as the plots are rebuilt (nLines: the profile lines the link draws).
+let startPlot = (() => { try { const v = JSON.parse(startParams.get('pv') || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } })();
+if (startPlot) startPlot.nLines = startView ? startView.pf.length + startView.flow.length : 0;
 let startAnimRes = +startParams.get('ares') || null;  // frame resolution (m) of a shared animation
 let animScrollPending = false;  // a shared animation scrolls the panel to the Animate section once the image is read
 function toRaw(v) { return (v - (band.offset ?? 0)) / (band.scale ?? 1); }

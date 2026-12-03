@@ -1,14 +1,26 @@
 // Plot style: how the time-series and profile plots look, on screen and when saved, for figures in papers
 // and talks: the saved size (mm or inches, or else the plot's size on screen) and resolution, the font and
 // its size, line and marker size, background (the screen's colors, white, or transparent when saved),
-// grid, legend in saved plots, and each plot's title and axis labels (empty: the automatic ones). Plots
+// and for each plot its title and axis labels (empty: the automatic ones), title at the left or centered, grid
+// and legend in saved plots, and the profile legend's dates (start to end, mid-date, or the time bar's label). Plots
 // save as PNG (with its DPI recorded) or SVG (svgContext: a vector copy of what the canvas drawing does).
 // Kept in this browser between visits.
-const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme', grid: true, legend: true,
-  tsTitle: '', tsX: '', tsY: '', pfTitle: '', pfX: '', pfY: '' };
+const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme',
+  tsTitle: '', tsX: '', tsY: '', tsGrid: true, tsLegend: true, tsTitleAlign: 'left',
+  pfTitle: '', pfX: '', pfY: '', pfGrid: true, pfLegend: true, pfTitleAlign: 'left', pfDates: 'range' };
 const plotFonts = { atkinson: '"Atkinson Hyperlegible", sans-serif', helvetica: 'Helvetica, Arial, sans-serif', times: '"Times New Roman", Times, serif' };
 const plotSt = { ...plotStyleDefaults };
-try { Object.assign(plotSt, JSON.parse(localStorage.getItem('grimpPlotStyle') || '{}')); } catch (e) { /* storage blocked: defaults */ }
+try {
+  const kept = JSON.parse(localStorage.getItem('grimpPlotStyle') || '{}');
+  for (const k of ['grid', 'legend', 'titleAlign']) if (k in kept) {  // before each plot had its own
+    const K = k[0].toUpperCase() + k.slice(1); kept['ts' + K] ??= kept[k]; kept['pf' + K] ??= kept[k]; delete kept[k];
+  }
+  Object.assign(plotSt, kept);
+} catch (e) { /* storage blocked: defaults */ }
+try {  // a plot's settings link (ps): its style in place of this browser's, kept once a field is changed
+  const s = JSON.parse(startParams.get('ps') || 'null');
+  if (s && typeof s === 'object') { Object.assign(plotSt, plotStyleDefaults); for (const k in s) if (typeof s[k] === typeof plotStyleDefaults[k]) plotSt[k] = s[k]; }
+} catch (e) { /* not a style */ }
 const plotK = () => plotSt.pt * 4 / 3 / 12;  // text size and the room for it, relative to the default (9 pt = 12 px)
 const plotFont = (px, weight = 400) => `${weight} ${+(px * plotK()).toFixed(2)}px ${plotFonts[plotSt.font] || plotFonts.atkinson}`;
 const plotLw = w => w * plotSt.lw;  // line widths and marker sizes
@@ -137,8 +149,9 @@ function svgContext(W, H) {
 }
 
 // The Plot style section: every field is kept as typed and redraws the plots.
-const plotStyleFields = { psW: 'w', psH: 'h', psUnit: 'unit', psDpi: 'dpi', psFont: 'font', psPt: 'pt', psLw: 'lw', psBg: 'bg', psGrid: 'grid', psLegend: 'legend',
-  psTsTitle: 'tsTitle', psTsX: 'tsX', psTsY: 'tsY', psPfTitle: 'pfTitle', psPfX: 'pfX', psPfY: 'pfY' };
+const plotStyleFields = { psW: 'w', psH: 'h', psUnit: 'unit', psDpi: 'dpi', psFont: 'font', psPt: 'pt', psLw: 'lw', psBg: 'bg', 
+  psTsTitle: 'tsTitle', psTsX: 'tsX', psTsY: 'tsY', psTsGrid: 'tsGrid', psTsLegend: 'tsLegend', psTsAlign: 'tsTitleAlign',
+  psPfTitle: 'pfTitle', psPfX: 'pfX', psPfY: 'pfY', psPfGrid: 'pfGrid', psPfLegend: 'pfLegend', psPfAlign: 'pfTitleAlign', psPfDates: 'pfDates' };
 function plotStyleUi() {
   for (const [id, k] of Object.entries(plotStyleFields)) { const e = $(id); if (e.type === 'checkbox') e.checked = !!plotSt[k]; else e.value = String(plotSt[k]); }
   const [W, H, s] = plotSize({ clientWidth: 0 }), set = +plotSt.w > 0 && +plotSt.h > 0;
@@ -159,3 +172,43 @@ for (const [id, k] of Object.entries(plotStyleFields)) {
 }
 $('psReset').onclick = () => { Object.assign(plotSt, plotStyleDefaults); plotStyleChanged(); };
 plotStyleUi();
+
+// Save settings: a .json beside a saved plot with the link that rebuilds it (the view, its points or lines and
+// dates: shareUrl) with the plot's settings (pv: plotView) and style (ps: the fields that differ from the
+// defaults), and the style itself. Opening the link draws the plot again; Save plot then makes the same file.
+const plotCtls = ['tsErr', 'tsIts', 'tsItsDt', 'tsStyle', 'pfIts', 'pfItsDt', 'pfYSame'];
+const ctlDefault = e => e.type === 'checkbox' ? e.defaultChecked : ([...e.options].find(o => o.defaultSelected) || e.options[0])?.value;
+const ctlValue = e => e.type === 'checkbox' ? e.checked : e.value;
+function plotStyleDiff() { return Object.fromEntries(Object.keys(plotStyleDefaults).filter(k => plotSt[k] !== plotStyleDefaults[k]).map(k => [k, plotSt[k]])); }
+function plotView() {
+  const v = {}, r = a => [...a];  // full precision, so the plot is drawn exactly again
+  const ctl = Object.fromEntries(plotCtls.filter(id => ctlValue($(id)) !== ctlDefault($(id))).map(id => [id, ctlValue($(id))]));
+  if (Object.keys(ctl).length) v.ctl = ctl;
+  if (tsPoints.length) {
+    if (tsYTyped) v.tsy = r(tsYTyped);
+    const off = tsPoints.flatMap((p, k) => p.off ? [k] : []);
+    if (off.length) v.tsoff = off;
+  }
+  const pls = pfLines.filter(pl => pl.flow || pl.line);
+  if (pls.length && pfCurves.length) {
+    v.pfc = pfCurves.filter(c => !c.ser && c.name === tsCollectionName()).map(c => c.it.id);  // dates added by hand (a series is in pser)
+    const off = pfCurves.filter(c => c.off).map(c => c.it.id);
+    if (off.length) v.pfoff = off;
+    if (pfAx.y.typed) v.pfy = r(pfAx.y.typed);
+    const ax = pls.map(pl => ({ ...(pl.ax.typed ? { x: r(pl.ax.typed) } : {}), ...(pl.ay.typed ? { y: r(pl.ay.typed) } : {}) }));
+    if (ax.some(a => a.x || a.y)) v.pfax = ax;
+  }
+  return Object.keys(v).length ? v : null;
+}
+function savePlotSettings(ts) {
+  const stem = `${items[0]?.raw?.collection || 'grimp'}_${ts ? `${tsPlotInfo.key}_points` : `${pfKey}_profile`}`;
+  const doc = { about: 'GrIMP Polar Map plot settings: open the link to draw this plot again in this style, then Save plot.',
+    plot: ts ? 'time series' : 'profile', saved: new Date().toISOString().slice(0, 19) + 'Z',
+    viewer: $('title').querySelector('small')?.textContent.split(' · ').pop() || '',
+    link: localCatalog ? null : shareUrl(false, true).href, plotStyle: { ...plotSt }, plotView: plotView() };
+  if (localCatalog) doc.note = 'The catalog was opened from a folder on this computer, so there is no link.';
+  if (!ts) doc.dates = pfCurves.map(c => ({ item: c.it.id, collection: c.name, start: fmtDate(c.it.start), end: fmtDate(c.it.end), shown: !c.off }));
+  saveBlob(new Blob([JSON.stringify(doc, null, 1) + '\n'], { type: 'application/json' }), `${stem}_settings.json`);
+}
+$('tsJson').onclick = () => savePlotSettings(true);
+$('pfJson').onclick = () => savePlotSettings(false);
