@@ -88,7 +88,7 @@ const smbModel = { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-
   smbYears = [1940, 2025];
 const smbCache = new Map(), smbWeights = new Map();  // `${polygon}|${year}|${kind}` -> promise of Gt/yr; polygon -> its pixel areas
 const gateSource = new ol.source.Vector();
-map.addLayer(new ol.layer.Vector({ source: gateSource, zIndex: 5, style: f => new ol.style.Style({
+map.addLayer(new ol.layer.Vector({ source: gateSource, zIndex: 4, style: f => new ol.style.Style({
   stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }), fill: new ol.style.Fill({ color: f.get('color') + '30' }) }) }));
 const shoelace = r => r.reduce((s, p, k) => { const q = r[(k + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 

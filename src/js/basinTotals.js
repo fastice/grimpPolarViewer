@@ -11,7 +11,8 @@ let btData = null, btPick = false, btToken = 0;
 const btPicked = [];  // basin indices into data/greenlandBasins.json, in the order picked
 const btShown = new Set(['all']);  // plotted rows: 'all', region codes, 'b<index>'
 const btSource = new ol.source.Vector();
-map.addLayer(new ol.layer.Vector({ source: btSource, zIndex: 5, style: f => [
+// zIndex 4: at 5 (with the basins and grounding lines) it stopped Digitize's Ctrl-drag from moving an opened point (gpkgOpen test)
+map.addLayer(new ol.layer.Vector({ source: btSource, zIndex: 4, style: f => [
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.6)', width: 4.5 }) }),
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 2.5 }) })] }));
 
