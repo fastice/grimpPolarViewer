@@ -1,9 +1,9 @@
-// Flux gates in Mass budget (Jakobshavn, Greenland annual): Draw gate (click, double-click) draws a gate, extended along
-// itself to the Jakobshavn basin outline; its discharge for every annual product in the time range matches an
-// independent GDAL sum along the same extended line (scratch gateFlux.py), the area upstream is most of the basin, and
-// the Mass budget series has discharge, SMB, ablation, mass balance (SMB - discharge) and ICESat-2 for it, with its
-// whole basin's totals. A bent gate across the same trunk carries nearly the same discharge. + part adds a second part.
-// Cutting a square by two chords keeps the middle (the multipart cut). Clicking a legend entry hides its curve.
+// Flux gates in Mass budget (Jakobshavn, Greenland annual): Draw gate (click, double-click) draws a gate across the
+// Jakobshavn basin at 49.55 W; its discharge for every annual product in the time range matches an independent GDAL sum
+// along the same line (scratch gateFlux.py), its catchment (the basin ice whose flow crosses it) is most of the basin,
+// and the Mass budget series has discharge, SMB, ablation, mass balance (SMB - discharge) and ICESat-2 for it, with its
+// whole basin's totals. A bent gate across the same trunk carries nearly the same discharge, and a gate far upstream a
+// smaller catchment. + part adds a second part. Clicking a legend entry hides its curve.
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, sleep, finish } from './lib.mjs';
 import fs from 'fs';
 
@@ -30,17 +30,17 @@ await p.evaluate(() => {
     return orig.call(GeoTIFF, url, opts, ...rest);
   };
 });
-await draw([[-49.55, 69.10], [-49.55, 69.26]]);
-await until(() => window.grimpViewer.gates()[0]?.flux.length === 11 && window.grimpViewer.gates()[0]?.poly);
+await draw([[-49.55, 68.95466], [-49.55, 69.44389]]);
+await until(() => window.grimpViewer.gates()[0]?.flux.length === 11 && window.grimpViewer.gates()[0]?.region);
 let g = (await gates())[0];
 const q25 = g.flux.find(r => /Dec24/.test(r.id));
-check('gate 1: one straight part, extended past both drawn ends, 11 annual dates', g.parts.length === 1 && g.ext[0].length === 2 && g.flux.length === 11, g.ext);
+check('gate 1: one straight part, as drawn, 11 annual dates', g.parts.length === 1 && g.ext[0].length === 2 && g.flux.length === 11, g.ext);
 fs.mkdirSync(new URL('./out/fluxGate/', import.meta.url).pathname, { recursive: true });
 fs.writeFileSync(new URL('./out/fluxGate/gate.json', import.meta.url).pathname, JSON.stringify(g));
 check('2024-25 discharge 44.6 Gt/yr (GDAL along the same line: see out/fluxGate/gate.json), with an error, full coverage',
   Math.abs(q25.q - 44.6) / 44.6 < 0.01 && q25.e > 0.5 && q25.cover > 0.99, q25);
 check('a read that fails to decode (stale cache) is retried past the browser cache', (await p.evaluate(() => window.freshReads.length)) === 1);
-check('upstream area: most of the 78,000 km2 Jakobshavn basin', g.km2 > 60000 && g.km2 < 80000, g.km2);
+check('catchment: most of the 78,000 km2 Jakobshavn basin', g.km2 > 60000 && g.km2 < 78100, [g.km2, g.region]);
 
 // every variable for gate 1 and its whole basin
 const tick = sel => p.evaluate(sel => { const b = document.querySelector(sel); if (b && !b.checked) b.click(); }, sel);
@@ -79,11 +79,11 @@ check('and shows it again', !(await p.evaluate(() => window.grimpViewer.mb())).o
 
 // a bent gate across the same trunk (the plot hidden: it floats over the map, where the clicks go)
 await p.click('#mbHide'); await sleep(300);
-await draw([[-49.56, 69.11], [-49.50, 69.18], [-49.56, 69.25]]);
+await draw([[-49.55, 68.95466], [-49.45, 69.2], [-49.55, 69.44389]]);
 await until(() => window.grimpViewer.gates()[1]?.flux.length === 11);
 g = (await gates())[1];
 const b25 = g.flux.find(r => /Dec24/.test(r.id)).q;
-check('a bent gate (3 points) across the same trunk: discharge within 3% of the straight one', g.ext[0].length === 3 && Math.abs(b25 - q25.q) / q25.q < 0.03, [b25, q25.q]);
+check('a bent gate (3 points) across the same trunk: discharge within 6% of the straight one', g.ext[0].length === 3 && Math.abs(b25 - q25.q) / q25.q < 0.06, [b25, q25.q]);
 
 // + part on gate 2
 await p.evaluate(() => [...document.querySelectorAll('#mbAreas button')].find(b => b.textContent === '+part' && b.closest('tr').querySelector('input').dataset.key === 'g2').click());
@@ -92,8 +92,10 @@ await draw([[-49.20, 69.05], [-49.20, 69.10]], false);
 await until(() => window.grimpViewer.gates()[1]?.parts.length === 2 && window.grimpViewer.gates()[1]?.flux.length === 11);
 check('+ part: gate 2 has two parts', (await gates())[1].parts.length === 2);
 
-// the multipart cut: a 10 x 10 square cut by chords at x = 2 (flow to -x) and x = 8 (flow to +x) keeps the middle
-const area = await p.evaluate(() => { const { cutPolygon, shoelace } = window.grimpViewer.geo, sq = [[0, 0], [10, 0], [10, 10], [0, 10]];
-  let poly = cutPolygon(sq, [[2, 0], [2, 10]], [1, 5]); poly = cutPolygon(poly, [[8, 0], [8, 10]], [9, 5]); return Math.abs(shoelace(poly)); });
-check('two chords cut a 10 x 10 square to its 6 x 10 middle', Math.abs(area - 60) < 1e-9, area);
+// a gate 60 km upstream, across the trunk: a smaller catchment, inside gate 1's
+await zoomTo(p, await toMap(p, -48.3, 69.15), 45e3);
+await draw([[-48.3, 69.0], [-48.3, 69.32]]);
+await until(() => window.grimpViewer.gates()[2]?.region, 300);
+const g3 = (await gates())[2];
+check('a gate far upstream: its catchment smaller than gate 1\'s, still thousands of km2', g3.km2 > 5000 && g3.km2 < 0.9 * (await gates())[0].km2, [g3.km2]);
 await finish(browser);

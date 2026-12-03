@@ -442,18 +442,20 @@ al., 2025; ablation = runoff + drifting-snow sublimation + drifting-snow erosion
 **Mass budget** (in Greenland and Antarctica, whatever collection is on the map) plots the mass budget over time in a plot that
 floats over the map like the others (move it by its grip, resize it by its corner; **Show plot** brings it back).
 <a id="flux-gate"></a>**Draw gate** draws a flux gate: click points across a glacier (the line may bend), and double-click (or
-click the last point again) to end it. Its parts are extended along their end segments to the outline of the basin
-the gate lies in (Mouginot and Rignot, 2019, in Greenland; the IMBIE basins in Antarctica). An IMBIE basin holds several
-glaciers (G-H is the whole Amundsen Sea sector), so in Antarctica a gate across one glacier only cuts a sliver off its
-basin; draw it across the basin's whole outlet (with + part for each glacier) for a meaningful upstream area. **+part** in the gate's row adds another line to the same gate, for example
-across a second outlet of that basin; drag a gate's points to move them, and × deletes it. Every part together cuts
-the basin, and what is upstream of all of them (shaded on the map) is the gate's area. The discharge through the
+click the last point again) to end it. Draw it across the whole glacier, to slow ice on both sides: the discharge is
+through the line as drawn, and the note says so when the ice still moves at an end. **+part** in the gate's row adds
+another line to the same gate, for example across a second outlet; drag a gate's points to move them, and × deletes
+it. The gate's area (shaded on the map) is its catchment: the ice of the basin it lies in (Mouginot and Rignot, 2019,
+in Greenland; the IMBIE basins in Antarctica) whose flow, traced down the newest velocity product in the time range at
+about 1 km, crosses one of its parts. A gate far up a glacier gets the smaller catchment above it, and a gate across
+Pine Island Glacier gets Pine Island's catchment rather than the whole Amundsen Sea sector (where the velocity
+product ends, the trace stops, so a catchment beyond its edge is cut short). The discharge through the
 gate is computed for every product of the velocity collection on the map in the time-bar range (at most the newest
 150; narrow the range for monthly or 6/12-day products): the velocity across each part times the BedMachine ice
 thickness (Greenland v7, Antarctica v4.1), summed every 25 m over the true length (corrected for the map's scale
 factor), in Gt/yr of ice (917 kg/m³). The ± (pointing at the plot) adds the BedMachine thickness error and the
 velocity error, each summed along the line as if fully correlated, an upper bound. For Jakobshavn in 2025, a gate
-across the trunk at 49.55° W carries 44.6 Gt/yr.
+across the basin at 49.55° W (68.95° to 69.44° N) carries 44.6 Gt/yr, from a 75,000 km² catchment.
 
 Its table lists the areas: all of Greenland and the seven regions of Mouginot and Rignot (2019), or in Antarctica the
 grounded ice sheet, East and West Antarctica and the Peninsula (the IMBIE regions of Rignot et al., 2019) and the

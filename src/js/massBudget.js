@@ -5,14 +5,16 @@
 // for every velocity product of the collection on the map in the time-bar range; gates only), the MAR SMB and ablation
 // (runoff + evaporation/sublimation; Gt/yr per calendar year), the mass balance (SMB - discharge, at the discharge
 // dates; gates only) on the left axis, and (Greenland) the ICESat-2 ATL15 volume change since Jan 1, 2020 (km3, monthly) or the
-// mass change (Gt, firn-air corrected) on the right axis, or their rates over a window (km3/yr right, Gt/yr left). Ticked areas are outlined on the map in their colors; clicking a
-// legend entry hides or shows its curve.
+// mass change (Gt, firn-air corrected) on the right axis, or their rates over a window (km3/yr right, Gt/yr left).
+// Ticked areas are outlined on the map in their colors; in the plot each has its own pane (at most three; gates in the
+// same basin share one, solid, dashed and dotted) and each variable a color. Clicking a legend entry hides or shows its curve.
 // Gates are drawn here (Draw gate: click points across the glacier, double-click to end; + part adds another line to
-// the same gate, e.g. across a second outlet; drag a vertex to move it). Each part is extended along its end segments
-// to the outline of the basin the gate's first part lies in, and the parts cut the basin: what is upstream of every
-// part (opposite the ice flow across it) is the gate's area. Basins, regions and Greenland use totals summed offline
-// (tools/makeSmbBasinTotals.py --model mar, makeAtl15Layers.py totals); a gate's area is summed here, every cell by its
-// true area (polySum in fluxGate.js), as is the flux (gateFlux, true lengths).
+// the same gate, e.g. across a second outlet; drag a vertex to move it). Draw it across the whole glacier: the
+// discharge is through the lines as drawn. The gate's area is its catchment: the cells of the basin its first part lies
+// in whose flow, traced down the newest velocity product in the time range, crosses one of its parts (gateCatchment in
+// fluxGate.js). Basins, regions and Greenland use totals summed offline (tools/makeSmbBasinTotals.py --model mar,
+// makeAtl15Layers.py totals); a gate's area is summed here, every cell by its true area (regionSum), as is the flux
+// (gateFlux, true lengths).
 // Display only: MAR, ATL15 and BedMachine are not GrIMP products, so nothing here is exported.
 // Per projection: the MAR totals, the area labels, and whether ICESat-2 (Greenland only) is offered.
 const mbSheets = {
@@ -27,21 +29,32 @@ const mbUrls = {
   is2Mass: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-massTotals.json',
   is2MassCog: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/ATL15_GL_0332_1mo_10km_006_02_' };
 const mbVars = [['discharge', 'discharge'], ['smb', 'SMB'], ['ablation', 'ablation'], ['balance', 'mass balance (SMB − discharge)'], ['icesat', 'ICESat-2:']];
-const mbStyle = { discharge: { dash: [], marker: 'circle' }, smb: { dash: [7, 4] }, ablation: { dash: [2, 3] },
-  balance: { dash: [], width: 2.6, marker: 'square' }, icesat: { dash: [9, 3, 2, 3], right: true } };
+// In the plot each area has its pane and each variable its color (discharge: its gate's, as on the map; mass balance:
+// the text color, thick); discharge and mass balance, at the product dates, are marked with dots.
+const mbStyle = { discharge: { marker: 'circle' }, smb: { color: '#009e73' }, ablation: { color: '#8c510a' },
+  balance: { width: 2.6, marker: 'circle' }, icesat: { color: '#0072b2', right: true } };
+const mbMaxPanes = 3;  // panes in the plot: ticking an area that needs another unticks the one ticked first
+const mbGateDashes = [[], [7, 4], [2, 3], [10, 3, 2, 3]];  // gates sharing a basin share a pane: solid, dashed, dotted...
+// an area's pane: gates in the same basin share one, every other area has its own
+const mbPaneKey = a => a.kind === 'gate' && a.g.idx != null ? `gates${a.g.idx}` : a.key;
 const mbPalette = ['#1f77b4', '#d62728', '#2ca02c', '#9467bd', '#ff7f0e', '#17becf', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22'];
 const mbGateColors = ['#ff3ea5', '#00b4ff', '#ffb000', '#7cfc00', '#c77dff'];
 const mbMaxDates = 150;  // discharge for at most this many products (the newest in the time range)
 let mbMar = null, mbIs2 = null, mbLoading = null, mbLoadCode = null, mbSheet = null, mbPick = false, mbHover = null, mbGeom = null, mbToken = 0, mbIs2Rate = 0, mbIs2Mass = null, mbIs2Kind = 'v';
 let mbDrawI = null, mbDrawGate = null, mbGateN = 0, mbLegendHits = [], mbTrends = [];
 const mbPicked = [];  // basin indices into data/greenlandBasins.json (antarcticBoundaries.json), in the order picked
-const mbOn = new Set(['all']);  // ticked areas: 'all', region codes, 'b<index>', 'g<gate>' (upstream of a gate), 'w<gate>' (its whole basin)
+const mbOn = new Set(['all']);
+function mbTick(key) {
+  mbOn.delete(key); mbOn.add(key);
+  const pane = k => { const a = mbAreas().find(x => x.key === k); return a ? mbPaneKey(a) : k; };
+  for (const k of [...mbOn]) if (new Set([...mbOn].map(pane)).size > mbMaxPanes) mbOn.delete(k);
+}  // ticked areas: 'all', region codes, 'b<index>', 'g<gate>' (upstream of a gate), 'w<gate>' (its whole basin)
 const mbVarOn = new Set(['discharge', 'smb', 'balance']);
 const mbOff = new Set();  // curves hidden from the legend: `${area key}|${variable}`
-// Gates: { n, color, parts (as drawn or edited), ext (extended to the basin), idx and ring (the basin), dirs (+1: the
-// ice crosses a part to its right), flux (product -> { q, e, cover, ice }), fluxKey, poly (the area upstream), km2,
-// and the upstream sums mbSmb, mbAbl (year -> Gt/yr), mbIs2 (epoch -> km3), mbIs2M (epoch -> [Gt, FAC sigma]), mbKey
-// (the polygon they are for) }.
+// Gates: { n, color, parts (as drawn or edited), ext (the lines the flux crosses: the parts), idx and ring (the basin),
+// dirs (+1: the ice crosses a part to its right), flux (product -> { q, e, cover, ice }), fluxKey, region (the
+// catchment, gateCatchment), areaKey, km2, and the upstream sums mbSmb, mbAbl (year -> Gt/yr), mbIs2 (epoch -> km3),
+// mbIs2M (epoch -> [Gt, FAC sigma]), mbKey (the region they are for) }.
 const mbGateList = [];
 const mbSource = new ol.source.Vector();  // outlines of the ticked regions and basins
 const mbGateSource = new ol.source.Vector(), mbPartFeatures = new ol.Collection();  // gate parts (editable) and areas
@@ -49,8 +62,9 @@ const mbGateSource = new ol.source.Vector(), mbPartFeatures = new ol.Collection(
 map.addLayer(new ol.layer.Vector({ source: mbSource, zIndex: 4, style: f => [
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.6)', width: 4.5 }) }),
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 2.5 }) })] }));
-map.addLayer(new ol.layer.Vector({ source: mbGateSource, zIndex: 4, style: f => f.getGeometry().getType() === 'Polygon'
-  ? new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }), fill: new ol.style.Fill({ color: f.get('color') + '30' }) })
+map.addLayer(new ol.layer.Vector({ source: mbGateSource, zIndex: 4, style: f => f.get('area')  // a catchment: shaded cells, then their outline
+  ? (f.getGeometry().getType() === 'MultiPolygon' ? new ol.style.Style({ fill: new ol.style.Fill({ color: f.get('color') + '30' }) })
+    : new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }) }))
   : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#ffffff', width: 5 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 2.5 }),
     text: new ol.style.Text({ text: f.get('label'), placement: 'line', font: '700 12px sans-serif', fill: new ol.style.Fill({ color: '#ffffff' }), stroke: new ol.style.Stroke({ color: '#000000', width: 3 }) }) })] }));
 const mbModify = new ol.interaction.Modify({ features: mbPartFeatures, condition: e => !mbDrawI && ol.events.condition.primaryAction(e) });
@@ -88,7 +102,10 @@ function mbAreas() {
   a.forEach((x, i) => { x.color = mbPalette[i % mbPalette.length]; });
   for (const g of mbGateList) {
     a.push({ key: `g${g.n}`, label: `Upstream of gate ${g.n}${g.parts.length > 1 ? ` (${g.parts.length} parts)` : ''}`, kind: 'gate', g, color: g.color });
-    if (g.idx != null) a.push({ key: `w${g.n}`, label: `Whole basin of gate ${g.n}: ${mbName(g.idx)}`, kind: 'basin', k: g.idx, color: g.color, dim: true });
+    // a basin's whole-basin row once, after its last gate, keyed by its first gate
+    const same = mbGateList.filter(h => h.idx === g.idx);
+    if (g.idx != null && same[same.length - 1] === g)
+      a.push({ key: `w${same[0].n}`, label: `Whole basin of gate${same.length > 1 ? 's' : ''} ${same.map(h => h.n).join(', ')}: ${mbName(g.idx)}`, kind: 'basin', k: g.idx, color: same[0].color, dim: true });
   }
   return a;
 }
@@ -121,7 +138,7 @@ function mbPickAt(coord) {
   const f = mbBasinAt(coord);
   if (!f) { $('mbNote').textContent = 'No basin there: click inside a basin outline.'; return; }
   const k = f.get('idx'), at = mbPicked.indexOf(k);
-  if (at >= 0) { mbPicked.splice(at, 1); mbOn.delete(`b${k}`); } else { mbPicked.push(k); mbOn.add(`b${k}`); }
+  if (at >= 0) { mbPicked.splice(at, 1); mbOn.delete(`b${k}`); } else { mbPicked.push(k); mbTick(`b${k}`); }
   mbRefresh();
 }
 function mbBasinsOn() { if (!$('boundsOn').checked) { $('boundsOn').checked = true; return refreshBounds(); } return Promise.resolve(); }
@@ -147,7 +164,7 @@ function mbStartDraw(g = null) {
   mbDrawI.on('drawend', e => { const pts = e.feature.getGeometry().getCoordinates(); setTimeout(() => mbAddPart(pts)); });
   map.addInteraction(mbDrawI);
   $('mbDrawBtn').textContent = 'Cancel drawing';
-  $('mbNote').textContent = `${g ? `Another part of gate ${g.n}` : 'A gate'}: click points across the glacier (it may bend), double-click to end. It is extended along its ends to the basin outline.`;
+  $('mbNote').textContent = `${g ? `Another part of gate ${g.n}` : 'A gate'}: click points across the glacier (it may bend), double-click to end. Draw it across the whole glacier, to slow ice on both sides.`;
 }
 function mbStopDraw() {
   if (mbDrawI) map.removeInteraction(mbDrawI);
@@ -163,34 +180,53 @@ function mbAddPart(pts) {
     g = { n: ++mbGateN, color: mbGateColors[(mbGateN - 1) % mbGateColors.length], parts: [] };
     // the first gate replaces the ice sheet in the plot: its totals (hundreds of Gt/yr) would squash the gate's curves
     if (!mbGateList.length) mbOn.delete('all');
-    mbGateList.push(g); mbOn.add(`g${g.n}`);
+    mbGateList.push(g); mbTick(`g${g.n}`);
   }
   g.parts.push(pts);
   mbGateUpdate(g);
 }
 function mbDeleteGate(g) {
+  const wasOn = mbOn.has(`w${g.n}`);
   mbGateList.splice(mbGateList.indexOf(g), 1); mbOn.delete(`g${g.n}`); mbOn.delete(`w${g.n}`);
+  const next = mbGateList.find(h => h.idx === g.idx && g.idx != null);  // the basin's row is now keyed by its next gate
+  if (wasOn && next) mbOn.add(`w${next.n}`);
   mbGateFeatures(); mbRefresh();
 }
-// The gate features: each part (as extended; editable) and the area upstream.
+// A catchment (gateCatchment) on the map: its cells as row runs (shaded) and its outline (the cell edges it ends on).
+function mbRegionFeatures(reg, color) {
+  const { org, res: r, W, H, mask } = reg, rects = [], edges = [], at = (i, j) => i >= 0 && j >= 0 && i < W && j < H && mask[j * W + i];
+  for (let j = 0; j < H; j++) {
+    const y0 = org[1] - j * r, y1 = y0 - r;
+    for (let i = 0; i < W; i++) {
+      if (!mask[j * W + i]) continue;
+      const x0 = org[0] + i * r, x1 = x0 + r;
+      if (!at(i - 1, j)) { let e = i; while (at(e, j)) e++; const xe = org[0] + e * r; rects.push([[[x0, y0], [xe, y0], [xe, y1], [x0, y1], [x0, y0]]]); }
+      if (!at(i, j - 1)) edges.push([[x0, y0], [x1, y0]]);
+      if (!at(i, j + 1)) edges.push([[x0, y1], [x1, y1]]);
+      if (!at(i - 1, j)) edges.push([[x0, y0], [x0, y1]]);
+      if (!at(i + 1, j)) edges.push([[x1, y0], [x1, y1]]);
+    }
+  }
+  return [new ol.Feature({ geometry: new ol.geom.MultiPolygon(rects), color, area: true }), new ol.Feature({ geometry: new ol.geom.MultiLineString(edges), color, area: true })];
+}
+// The gate features: each part (editable) and the area upstream.
 function mbGateFeatures() {
   mbGateSource.clear(); mbPartFeatures.clear();
   for (const g of mbGateList) {
-    (g.ext || g.parts).forEach((p, k) => {
+    g.parts.forEach((p, k) => {
       const f = new ol.Feature({ geometry: new ol.geom.LineString(p), gate: g, part: k, color: g.color, label: `G${g.n}${g.parts.length > 1 ? `.${k + 1}` : ''}` });
       mbGateSource.addFeature(f); mbPartFeatures.push(f);
     });
-    if (g.poly && mbOn.has(`g${g.n}`)) mbGateSource.addFeature(new ol.Feature({ geometry: new ol.geom.Polygon([g.poly]), color: g.color }));
+    if (g.region && mbOn.has(`g${g.n}`)) mbGateSource.addFeatures(mbRegionFeatures(g.region, g.color));
   }
 }
-// A gate drawn or edited: its basin and extended parts, then its discharge and upstream area.
+// A gate drawn or edited: its basin, then its discharge and its catchment.
 async function mbGateUpdate(g) {
   await mbBasinsOn();
   const p0 = g.parts[0], c0 = cumDist(p0), f = mbBasinAt(alongPath(p0, c0, c0[c0.length - 1] / 2)) || mbBasinAt(p0[0]) || mbBasinAt(p0[p0.length - 1]);
   g.idx = f ? f.get('idx') : null; g.ring = f ? basinRing(f) : null;
-  g.ext = g.ring ? g.parts.map(p => extendPart(g.ring, p) || p) : g.parts.map(p => p);
-  g.fluxKey = null; g.poly = null;
-  if (!f) $('mbNote').textContent = `Gate ${g.n} is not inside a basin: its discharge is computed, but no upstream area.`;
+  g.ext = g.parts.map(p => p);  // the lines the discharge crosses: the parts as drawn
+  g.fluxKey = null; g.region = null; g.areaKey = null;
   mbGateFeatures();
   await mbGateFlux(g);
 }
@@ -199,7 +235,7 @@ async function mbGateUpdate(g) {
 const mbFluxItems = () => inRange().filter(it => it.assets.vx && it.assets.vy).sort((a, b) => a.start - b.start).slice(-mbMaxDates);
 async function mbGateFlux(g) {
   const its = mbFluxItems(), key = its.map(it => it.id).join(',');
-  if (!its.length || !bmItems[viewCode]) { g.flux ||= new Map(); mbGatePoly(g); return mbRefresh(); }
+  if (!its.length || !bmItems[viewCode]) { g.flux ||= new Map(); g.note = `Gate ${g.n}: its discharge and catchment need a velocity collection on the map.`; return mbRefresh(); }
   if (g.fluxKey === key) return mbRefresh();
   g.fluxKey = key;
   const lines = g.ext.map(p => ({ line: p, cum: cumDist(p) })), res = new Map(), shown = $('title').firstChild.textContent;
@@ -223,34 +259,37 @@ async function mbGateFlux(g) {
   g.note = `Gate ${g.n}: ${(Math.max(...[...g.flux.values()].map(r => r.ice)) / 1e3).toFixed(1)} km of ice, discharge from ${shown} (${its.length} dates`
     + `${inRange().filter(it => it.assets.vx).length > mbMaxDates ? `, the newest ${mbMaxDates}` : ''}), ± the BedMachine thickness and velocity errors summed as correlated`
     + (low.length ? `; velocity covers under 90% of the ice on ${low.length} dates (gaps filled along the line)` : '') + '.';
-  mbGatePoly(g);
+  // a part that ends on moving ice misses the discharge past its end (and the catchment beyond it)
+  const ends = res.get(its[its.length - 1]).map(r => Math.max(...r.ends)), fast = ends.map((v, k) => [v, k]).filter(([v]) => v > 100);
+  if (fast.length) g.note += ` The ice still moves at ${fast.map(([v, k]) => `${Math.round(v)} m/yr at an end${g.parts.length > 1 ? ` of part ${k + 1}` : ''}`).join(', ')}: draw the gate longer, to slow ice on both sides.`;
+  await mbGateArea(g, its[its.length - 1]);
   return mbRefresh();
 }
-// The area upstream: the basin cut by each extended part, keeping the side the ice comes from (the larger before the
-// flow is known).
-function mbGatePoly(g) {
-  if (!g.ring) { g.poly = null; return; }
-  let poly = g.ring;
-  g.ext.forEach((p, k) => {
-    const i = Math.floor((p.length - 2) / 2), a = p[i], b = p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = g.dirs?.[k];
-    const down = d ? [(a[0] + b[0]) / 2 + d * 200 * (b[1] - a[1]) / L, (a[1] + b[1]) / 2 - d * 200 * (b[0] - a[0]) / L] : null;
-    poly = cutPolygon(poly, p, down);
-  });
-  g.poly = poly; g.km2 = Math.abs(shoelace(poly)) / 1e6;
+// The area upstream: the gate's catchment, traced down the newest velocity product in the time range (once per
+// gate shape and product).
+async function mbGateArea(g, it) {
+  const key = `${g.parts.flat().map(Math.round).join(',')}|${it.id}`;
+  if (g.areaKey === key) return;
+  $('mbNote').textContent = `Gate ${g.n}: tracing its catchment down the flow...`;
+  try {
+    const reg = await gateCatchment(g.parts, g.ring, it, `gate${g.n}:${key}`);
+    g.region = reg.km2 ? reg : null; g.km2 = reg.km2; g.areaKey = key;
+  } catch (e) { console.error(e); g.region = null; $('mbNote').textContent = `Could not trace the catchment of gate ${g.n}: ${e?.message || e}`; return; }
+  g.note += ` Its area, ${Math.round(g.km2).toLocaleString('en-US')} km\u00b2, is the ${g.ring ? 'basin' : ''} ice whose flow crosses it (${it.id}).`;
   mbGateFeatures();
 }
 
 // A gate's upstream sums: SMB and ablation over the years plotted, and its ICESat-2 volume change at every ATL15
 // epoch (when ticked), cached on the gate by polygon.
 async function mbGateData(g, years) {
-  const poly = g.poly, key = poly.flat().map(Math.round).join(',');
+  const reg = g.region, key = reg.key;
   if (g.mbKey !== key) Object.assign(g, { mbKey: key, mbSmb: new Map(), mbAbl: new Map(), mbIs2: new Map(), mbIs2M: new Map() });
   const todo = [];
-  for (const y of years) if (!g.mbSmb.has(y)) todo.push(Promise.all([smbOver(poly, y, 'SMB'), smbOver(poly, y, 'ablation')]).then(([s, a]) => { g.mbSmb.set(y, s); g.mbAbl.set(y, a); }));
-  if (mbVarOn.has('icesat') && mbIs2 && mbIs2Kind === 'v') for (const t of mbIs2.times) if (!g.mbIs2.has(t)) todo.push(polySum(`${mbUrls.is2Cog}${t}.tif`, poly).then(v => g.mbIs2.set(t, v * 1e-9)));
+  for (const y of years) if (!g.mbSmb.has(y)) todo.push(Promise.all([smbOver(reg, y, 'SMB'), smbOver(reg, y, 'ablation')]).then(([s, a]) => { g.mbSmb.set(y, s); g.mbAbl.set(y, a); }));
+  if (mbVarOn.has('icesat') && mbIs2 && mbIs2Kind === 'v') for (const t of mbIs2.times) if (!g.mbIs2.has(t)) todo.push(regionSum(`${mbUrls.is2Cog}${t}.tif`, reg).then(v => g.mbIs2.set(t, v * 1e-9)));
   // mass (kg/m2 per cell, firn-air corrected) and its FAC error, summed linearly as within a basin
   if (mbVarOn.has('icesat') && mbIs2 && mbIs2Kind === 'm') for (const t of mbIs2.times) if (!g.mbIs2M.has(t))
-    todo.push(Promise.all([polySum(`${mbUrls.is2MassCog}mass_${t}.tif`, poly), polySum(`${mbUrls.is2MassCog}massfacsigma_${t}.tif`, poly)]).then(([m, e]) => g.mbIs2M.set(t, [m * 1e-12, e * 1e-12])));
+    todo.push(Promise.all([regionSum(`${mbUrls.is2MassCog}mass_${t}.tif`, reg), regionSum(`${mbUrls.is2MassCog}massfacsigma_${t}.tif`, reg)]).then(([m, e]) => g.mbIs2M.set(t, [m * 1e-12, e * 1e-12])));
   await runPool(todo.map(p => () => p), 8);
 }
 
@@ -335,7 +374,7 @@ async function mbRefresh() {
   const key = mbFluxItems().map(it => it.id).join(',');
   for (const g of mbGateList) if (key && g.fluxKey !== key && g.ext) { mbGateFlux(g); return; }
   // the gates' upstream sums: the years of the discharge (with 2019-2025 for ICESat-2), every year without discharge
-  const gates = mbGateList.filter(g => mbOn.has(`g${g.n}`) && g.poly);
+  const gates = mbGateList.filter(g => mbOn.has(`g${g.n}`) && g.region);
   if (gates.length) {
     const ds = gates.flatMap(g => [...(g.flux?.keys() || [])].map(it => Math.floor(midYear(it))));
     const sy = smbYears();
@@ -367,7 +406,7 @@ function mbTable() {
     tr.innerHTML = '<td><input type="checkbox"></td><td><i class="btKey"></i><span></span></td><td class="num"></td><td class="num"></td><td></td>';
     const box = tr.querySelector('input');
     box.checked = mbOn.has(a.key); box.dataset.key = a.key; box.setAttribute('aria-label', `Plot ${a.label}`);
-    box.onchange = () => { if (box.checked) mbOn.add(a.key); else mbOn.delete(a.key); mbRefresh(); };
+    box.onchange = () => { if (box.checked) mbTick(a.key); else mbOn.delete(a.key); mbRefresh(); };
     tr.querySelector('.btKey').style.background = a.color;
     if (a.dim) tr.querySelector('.btKey').style.opacity = 0.5;
     tr.querySelector('span').textContent = a.label;
@@ -390,41 +429,45 @@ function mbTrend(s, x0, x1) {
   return f;
 }
 
-// The plot: Gt/yr on the left (zero line), km3 (or km3/yr) on the right when ICESat-2 is plotted; x in years, over the
-// discharge dates when there are any (the other curves clipped to them), else over every year. The legend lists every
-// curve of the ticked areas; a hidden one is dimmed there and left out of the plot and its axes.
+// The plot: one pane per ticked area (at most mbMaxAreas), stacked over one time axis: Gt/yr on the left (zero line),
+// km3 (or km3/yr, Gt) on the right when ICESat-2 is plotted; x in years, over the discharge dates when there are any
+// (the other curves clipped to them), else over the time-bar range. Each pane's legend line names its area and lists
+// its curves; a hidden one is dimmed there and left out of the plot and its axes.
+let mbAutoH = null;  // the plot height last set to fit the panes ('' when the user has not resized it)
+function mbFitPlot(n) {  // a taller plot for more panes, unless the user has resized it; its bottom stays put
+  const plot = $('mbPlot'), wrap = $('mapwrap').getBoundingClientRect();
+  if (plot.style.height && plot.style.height !== mbAutoH) return;
+  const h = Math.min(wrap.height - 16, 285 + 170 * Math.max(0, n - 1));
+  if (`${h}px` === plot.style.height || (!plot.style.height && n <= 1)) return;
+  if (!plot.style.top || plot.style.top.startsWith('calc')) plot.style.top = `calc(100% - ${h + 30}px)`;
+  else { const r = plot.getBoundingClientRect(); plot.style.top = `${Math.max(0, Math.min(r.bottom - wrap.top - h, wrap.height - h))}px`; }
+  plot.style.height = mbAutoH = `${h}px`;
+}
 function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
+  const every = mbSeries(true), ser = every.filter(s => !mbOff.has(`${s.area.key}|${s.v}`));
+  const areas = mbAreas().filter(a => every.some(s => s.area.key === a.key)), groups = new Map();
+  for (const a of areas) { const k = mbPaneKey(a); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
+  if (canvas === $('mbCanvas')) mbFitPlot(groups.size);
   const W = canvas.clientWidth || 600, H = canvas.clientHeight || 285;
   canvas.width = W * scale; canvas.height = H * scale;
   const ctx = canvas.getContext('2d');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const css = getComputedStyle(document.documentElement), tok = n => css.getPropertyValue(n).trim();
   const fg = tok('--fg'), muted = tok('--muted'), line = tok('--line');
+  const colorOf = s => s.v === 'discharge' ? s.area.color : mbStyle[s.v].color || fg;
   ctx.fillStyle = tok('--panel'); ctx.fillRect(0, 0, W, H);
   ctx.font = '12px "Atkinson Hyperlegible", sans-serif'; ctx.textBaseline = 'middle';
-  const every = mbSeries(true), ser = every.filter(s => !mbOff.has(`${s.area.key}|${s.v}`));
   ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText('Mass budget: MAR SMB and ablation, discharge (BedMachine), ICESat-2 ATL15', 44, 12, W - 74);
   mbLegendHits = [];
   if (!every.length) { ctx.fillStyle = muted; ctx.fillText('Tick an area and a variable in the Mass budget section.', 60, H / 2); mbGeom = null; return; }
-  // legend: one entry per curve, in rows under the title
   ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
   const vName = { discharge: 'discharge', smb: 'SMB', ablation: 'ablation', balance: 'mass balance', icesat: mbIs2Kind === 'm' ? (mbIs2Rate ? 'ICESat-2 dM/dt' : 'ICESat-2 mass') : (mbIs2Rate ? 'ICESat-2 dV/dt' : 'ICESat-2 volume') };
-  const aName = a => a.kind === 'region' ? a.key : a.kind === 'gate' ? `gate ${a.g.n}` : a.key[0] === 'w' ? `basin of gate ${a.key.slice(1)}` : a.label;
   const [x0, x1] = mbXRange(ser.length ? ser : every);
   mbTrends = $('mbTrend').checked ? ser.map(s => ({ s, f: mbTrend(s, x0, x1) })).filter(x => x.f) : [];
   const unitOf = s => s.v === 'icesat' ? mbIs2Unit() : 'Gt/yr';
-  const trendOf = s => { const tr = mbTrends.find(x => x.s === s); if (!tr) return '';
+  const trendOf = s => { const tr = s && mbTrends.find(x => x.s === s); if (!tr) return '';
     const d = tr.f.se > 0 ? Math.max(0, 1 - Math.floor(Math.log10(tr.f.se))) : 2;
-    return ` ${tr.f.rate >= 0 ? '+' : '\u2212'}${Math.abs(tr.f.rate).toFixed(d)} \u00b1 ${tr.f.se.toFixed(d)} ${perYear(unitOf(s))}`; };
-  let lx = 44, ly = 28;
-  const legend = every.map(s => {
-    const text = `${aName(s.area)}: ${vName[s.v]}${s.right ? ' (right axis)' : ''}${trendOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`, w = 28 + ctx.measureText(text).width + 12;
-    if (lx + w > W - 10 && lx > 44) { lx = 44; ly += 15; }
-    const at = [lx, ly]; lx += w;
-    mbLegendHits.push({ x: at[0] - 2, y: at[1] - 7, w: w - 8, h: 14, id: `${s.area.key}|${s.v}` });
-    return { s, text, at, off: mbOff.has(`${s.area.key}|${s.v}`) };
-  });
-  const T = ly + 14, B = 30, right = ser.filter(s => s.right), left = ser.filter(s => !s.right), R = right.length ? 52 : 14, ph = H - T - B;
+    return ` ${tr.f.rate >= 0 ? '+' : '−'}${Math.abs(tr.f.rate).toFixed(d)} ± ${tr.f.se.toFixed(d)} ${perYear(unitOf(s))}`; };
   const inX = p => p[0] >= x0 && p[0] <= x1;
   const range = ss => {
     const v = ss.flatMap(s => s.pts.filter(inX).map(p => p[1])).filter(Number.isFinite);
@@ -432,64 +475,102 @@ function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
     if (!(hi > lo)) { lo -= 1; hi += 1; }
     const pad = (hi - lo) * 0.06; return [lo - pad, hi + pad];
   };
-  const [l0, l1] = left.length ? range(left) : [-1, 1], [r0, r1] = right.length ? range(right) : [-1, 1];
-  const L = Math.max(44, yAxisLeft(ctx, l0, l1)), pw = W - L - R;
-  const X = t => L + (t - x0) / (x1 - x0) * pw, YL = v => T + (1 - (v - l0) / (l1 - l0)) * ph, YR = v => T + (1 - (v - r0) / (r1 - r0)) * ph;
+  // per pane: its legend (the area's name, then one entry per curve, wrapped) and its axes' ranges
+  const anyRight = ser.some(s => s.right), R = anyRight ? 52 : 14, B = 24, gap = 8;
+  const panes = [...groups.values()].map(as => {
+    const keys = as.map(a => a.key), all = every.filter(s => keys.includes(s.area.key)), on = ser.filter(s => keys.includes(s.area.key));
+    const left = on.filter(s => !s.right), right = on.filter(s => s.right);
+    const label = as.length > 1 ? `Upstream of gates ${as.map(a => a.g.n).join(', ')}: ${mbName(as[0].g.idx)}` : as[0].label;
+    return { as, keys, label, all, on, left, right, l: left.length ? range(left) : [-1, 1], r: right.length ? range(right) : [-1, 1] };
+  });
+  const paneOf = s => panes.find(q => q.keys.includes(s.area.key));
+  const dashOf = s => { const q = paneOf(s); return q.keys.length > 1 ? mbGateDashes[q.keys.indexOf(s.area.key) % mbGateDashes.length] : []; };
+  const nameOf = s => (paneOf(s).keys.length > 1 ? `gate ${s.area.g.n} ` : '') + vName[s.v];
+  const L = Math.max(44, ...panes.map(q => yAxisLeft(ctx, ...q.l))), pw = W - L - R;
+  for (const q of panes) {  // legend rows, measured from the top of the pane's legend (dy)
+    ctx.font = '600 11px "Atkinson Hyperlegible", sans-serif';
+    let lx = L + ctx.measureText(q.label).width + 13 + 13 * q.as.length, ly = 0;
+    ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
+    q.legend = q.all.map(s => {
+      const text = `${nameOf(s)}${s.right ? ' (right axis)' : ''}${trendOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`, w = 28 + ctx.measureText(text).width + 12;
+      if (lx + w > W - 10 && lx > L) { lx = L; ly += 15; }
+      const at = [lx, ly]; lx += w;
+      return { s, text, at, w, off: mbOff.has(`${s.area.key}|${s.v}`) };
+    });
+    q.legendH = ly + 16;
+  }
+  const ph = Math.max(40, (H - 26 - B - panes.reduce((t, q) => t + q.legendH, 0) - gap * (panes.length - 1)) / panes.length);
+  let y = 26;
+  for (const q of panes) {  // each legend right above its pane
+    q.title = [L, y];
+    for (const l of q.legend) { l.at[1] += y; mbLegendHits.push({ x: l.at[0] - 2, y: l.at[1] - 7, w: l.w - 8, h: 14, id: `${l.s.area.key}|${l.s.v}` }); }
+    q.T = y + q.legendH - 6; y = q.T + ph + gap;
+  }
+  const X = t => L + (t - x0) / (x1 - x0) * pw;
   mbGeom = { x0, x1, L, pw };
-  ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right';
-  if (left.length) {
-    const ls = niceStep(l1 - l0, 5);
-    for (let v = Math.ceil(l0 / ls) * ls; v <= l1; v += ls) { ctx.beginPath(); ctx.moveTo(L, YL(v)); ctx.lineTo(L + pw, YL(v)); ctx.stroke(); ctx.fillText(fmtVal(+v.toPrecision(6) || 0), L - 6, YL(v)); }
-    ctx.strokeStyle = muted; ctx.beginPath(); ctx.moveTo(L, YL(0)); ctx.lineTo(L + pw, YL(0)); ctx.stroke();
-  }
-  if (right.length) { ctx.textAlign = 'left'; const rs = niceStep(r1 - r0, 5); for (let v = Math.ceil(r0 / rs) * rs; v <= r1; v += rs) ctx.fillText(fmtVal(+v.toPrecision(6) || 0), L + pw + 6, YR(v)); }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.strokeStyle = line;
   const xs = niceStep(x1 - x0, 6);
-  for (let v = Math.ceil(x0 / xs) * xs; v <= x1; v += xs) { const x = X(v); ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); ctx.fillText(String(+v.toFixed(2)), x, T + ph + 5); }
-  ctx.fillStyle = fg; ctx.textBaseline = 'middle';
-  if (left.length) { ctx.save(); ctx.translate(11, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('Gt/yr', 0, 0); ctx.restore(); }
-  if (right.length) { ctx.save(); ctx.translate(W - 8, T + ph / 2); ctx.rotate(Math.PI / 2); ctx.fillText(mbIs2Rate ? `km³/yr (${mbIs2Rate}-month change)` : `${mbIs2Unit()} since Jan 2020`, 0, 0); ctx.restore(); }
-  if (selected) { const t = midYear(selected); if (t >= x0 && t <= x1) { ctx.strokeStyle = tok('--sel'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(t), T); ctx.lineTo(X(t), T + ph); ctx.stroke(); } }
-  ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.strokeRect(L, T, pw, ph);
-  ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
-  for (const s of ser) {
-    const st = mbStyle[s.v], Y = s.right ? YR : YL, pts = s.pts.filter(inX);
-    ctx.strokeStyle = s.area.color; ctx.lineWidth = st.width || 1.6; ctx.setLineDash(st.dash); ctx.globalAlpha = s.area.dim ? 0.55 : 1;
-    ctx.beginPath(); pts.forEach(([t, v], k) => { if (k) ctx.lineTo(X(t), Y(v)); else ctx.moveTo(X(t), Y(v)); }); ctx.stroke();
-    ctx.setLineDash([]);
-    if (st.marker) for (const [t, v] of pts) { ctx.fillStyle = s.area.color; tsMarker(ctx, st.marker, X(t), Y(v), 3.5, true); }
-    ctx.globalAlpha = 1;
-  }
-  for (const { s, f } of mbTrends) {  // the fits: a thin solid line in the curve's color, over the span fitted
-    const Y = s.right ? YR : YL, ta = decYear(f.ta), tb = decYear(f.tb), m = f.amp !== undefined ? 200 : 1;
-    ctx.strokeStyle = s.area.color; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.85; ctx.beginPath();
-    for (let k = 0; k <= m; k++) { const x = ta + (tb - ta) * k / m, y = Y(f.model(mbMs(x))); if (k) ctx.lineTo(X(x), y); else ctx.moveTo(X(x), y); }
-    ctx.stroke(); ctx.globalAlpha = 1;
-  }
-  ctx.restore();
-  ctx.textAlign = 'left';
-  for (const { s, text, at: [x, y], off } of legend) {
-    const st = mbStyle[s.v];
-    ctx.globalAlpha = off ? 0.3 : s.area.dim ? 0.55 : 1;
-    ctx.strokeStyle = s.area.color; ctx.lineWidth = st.width || 1.6; ctx.setLineDash(st.dash);
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 22, y); ctx.stroke(); ctx.setLineDash([]);
-    if (st.marker) { ctx.fillStyle = s.area.color; tsMarker(ctx, st.marker, x + 11, y, 3.5, true); }  // the curve's symbol too
-    ctx.fillStyle = fg; ctx.fillText(text, x + 26, y);
-    if (off) { ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 26, y); ctx.lineTo(x + 26 + ctx.measureText(text).width, y); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-  }
-  // hover: the values nearest the pointer's date
+  panes.forEach((q, k) => {
+    const T = q.T, [l0, l1] = q.l, [r0, r1] = q.r, last = k === panes.length - 1;
+    const YL = v => T + (1 - (v - l0) / (l1 - l0)) * ph, YR = v => T + (1 - (v - r0) / (r1 - r0)) * ph;
+    q.YL = YL; q.YR = YR;
+    ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    if (q.left.length) {
+      const ls = niceStep(l1 - l0, 4);
+      for (let v = Math.ceil(l0 / ls) * ls; v <= l1; v += ls) { ctx.beginPath(); ctx.moveTo(L, YL(v)); ctx.lineTo(L + pw, YL(v)); ctx.stroke(); ctx.fillText(fmtVal(+v.toPrecision(6) || 0), L - 6, YL(v)); }
+      ctx.strokeStyle = muted; ctx.beginPath(); ctx.moveTo(L, YL(0)); ctx.lineTo(L + pw, YL(0)); ctx.stroke();
+    }
+    if (q.right.length) { ctx.textAlign = 'left'; const rs = niceStep(r1 - r0, 4); for (let v = Math.ceil(r0 / rs) * rs; v <= r1; v += rs) ctx.fillText(fmtVal(+v.toPrecision(6) || 0), L + pw + 6, YR(v)); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.strokeStyle = line; ctx.fillStyle = muted;
+    for (let v = Math.ceil(x0 / xs) * xs; v <= x1; v += xs) { const x = X(v); ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); if (last) ctx.fillText(String(+v.toFixed(2)), x, T + ph + 5); }
+    ctx.fillStyle = fg; ctx.textBaseline = 'middle';
+    if (q.left.length) { ctx.save(); ctx.translate(11, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('Gt/yr', 0, 0); ctx.restore(); }
+    if (q.right.length) { ctx.save(); ctx.translate(W - 8, T + ph / 2); ctx.rotate(Math.PI / 2); ctx.fillText(mbIs2Rate ? `${mbIs2Unit()} (${mbIs2Rate} mo)` : `${mbIs2Unit()} since 2020`, 0, 0); ctx.restore(); }
+    if (selected) { const t = midYear(selected); if (t >= x0 && t <= x1) { ctx.strokeStyle = tok('--sel'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(t), T); ctx.lineTo(X(t), T + ph); ctx.stroke(); } }
+    ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.strokeRect(L, T, pw, ph);
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+    for (const s of q.on) {
+      const st = mbStyle[s.v], Y = s.right ? YR : YL, pts = s.pts.filter(inX);
+      ctx.strokeStyle = colorOf(s); ctx.lineWidth = st.width || 1.6; ctx.setLineDash(dashOf(s));
+      ctx.beginPath(); pts.forEach(([t, v], j) => { if (j) ctx.lineTo(X(t), Y(v)); else ctx.moveTo(X(t), Y(v)); }); ctx.stroke(); ctx.setLineDash([]);
+      if (st.marker) for (const [t, v] of pts) { ctx.fillStyle = colorOf(s); tsMarker(ctx, st.marker, X(t), Y(v), 3, true); }
+    }
+    for (const { s, f } of mbTrends.filter(x => q.keys.includes(x.s.area.key))) {  // the fits: a thin line in the curve's color, over the span fitted
+      const Y = s.right ? YR : YL, ta = decYear(f.ta), tb = decYear(f.tb), m = f.amp !== undefined ? 200 : 1;
+      ctx.strokeStyle = colorOf(s); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.85; ctx.setLineDash([5, 3]); ctx.beginPath();
+      for (let j = 0; j <= m; j++) { const x = ta + (tb - ta) * j / m, yy = Y(f.model(mbMs(x))); if (j) ctx.lineTo(X(x), yy); else ctx.moveTo(X(x), yy); }
+      ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    // the legend line: the area (in its map color), then its curves
+    ctx.textAlign = 'left'; ctx.font = '600 11px "Atkinson Hyperlegible", sans-serif';
+    q.as.forEach((a, j) => { ctx.fillStyle = a.color; ctx.fillRect(L + 13 * j, q.title[1] - 4, 9, 9); });
+    ctx.fillStyle = fg; ctx.fillText(q.label, L + 13 * q.as.length, q.title[1]);
+    ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
+    for (const { s, text, at: [x, yy], off } of q.legend) {
+      const st = mbStyle[s.v];
+      ctx.globalAlpha = off ? 0.3 : 1;
+      ctx.strokeStyle = colorOf(s); ctx.lineWidth = st.width || 1.6; ctx.setLineDash(dashOf(s));
+      ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + 22, yy); ctx.stroke(); ctx.setLineDash([]);
+      if (st.marker) { ctx.fillStyle = colorOf(s); tsMarker(ctx, st.marker, x + 11, yy, 3, true); }  // the curve's dots too
+      ctx.fillStyle = fg; ctx.fillText(text, x + 26, yy);
+      if (off) { ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 26, yy); ctx.lineTo(x + 26 + ctx.measureText(text).width, yy); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+  });
+  // hover: the values nearest the pointer's date, in every pane
   if (mbHover != null && mbHover >= x0 && mbHover <= x1) {
     const near = ser.map(s => { const p = s.pts.reduce((a, b) => Math.abs(b[0] - mbHover) < Math.abs(a[0] - mbHover) ? b : a); return Math.abs(p[0] - mbHover) < 0.6 ? [s, p] : null; }).filter(Boolean);
-    ctx.strokeStyle = muted; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(mbHover), T); ctx.lineTo(X(mbHover), T + ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = muted; ctx.setLineDash([3, 3]);
+    for (const q of panes) { ctx.beginPath(); ctx.moveTo(X(mbHover), q.T); ctx.lineTo(X(mbHover), q.T + ph); ctx.stroke(); }
+    ctx.setLineDash([]);
     const rows = near.map(([s, [t, v, e]]) => {
       const err = s.v === 'discharge' || s.v === 'balance' ? [...(s.area.g?.flux || [])].find(([it]) => midYear(it) === t)?.[1].e : e;
-      return `${legend.find(l => l.s === s).text} ${fmtVal(+v.toPrecision(4))}${err ? ` ± ${fmtVal(+err.toPrecision(2))}` : ''} ${unitOf(s)} (${t.toFixed(2)})`;
+      return `${s.area.label}: ${vName[s.v]} ${fmtVal(+v.toPrecision(4))}${err ? ` ± ${fmtVal(+err.toPrecision(2))}` : ''} ${unitOf(s)} (${t.toFixed(2)})`;
     });
     if (rows.length) {
-      const w = Math.max(...rows.map(r => ctx.measureText(r).width)) + 12, h = rows.length * 15 + 6, bx = Math.min(X(mbHover) + 8, W - w - 4);
-      ctx.fillStyle = tok('--panel'); ctx.globalAlpha = 0.92; ctx.fillRect(bx, T + 4, w, h); ctx.globalAlpha = 1; ctx.strokeStyle = line; ctx.strokeRect(bx, T + 4, w, h);
-      ctx.fillStyle = fg; rows.forEach((r, k) => ctx.fillText(r, bx + 6, T + 14 + 15 * k));
+      const w = Math.max(...rows.map(r => ctx.measureText(r).width)) + 12, h = rows.length * 15 + 6, bx = Math.min(X(mbHover) + 8, W - w - 4), by = panes[0].T + 4;
+      ctx.fillStyle = tok('--panel'); ctx.globalAlpha = 0.92; ctx.fillRect(bx, by, w, h); ctx.globalAlpha = 1; ctx.strokeStyle = line; ctx.strokeRect(bx, by, w, h);
+      ctx.fillStyle = fg; rows.forEach((r, k) => ctx.fillText(r, bx + 6, by + 10 + 15 * k));
     }
   }
 }

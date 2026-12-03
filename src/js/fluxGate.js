@@ -75,99 +75,120 @@ async function gateFlux(pl, it) {
     if (eh?.[k] > 0) sh += Math.abs(vn[k]) * eh[k] * w[k];
     if (ex && ey && Number.isFinite(ex[k]) && Number.isFinite(ey[k])) sv += H[k] * Math.hypot(ex[k] * nx[k], ey[k] * ny[k]) * w[k];
   }
-  const gt = iceDensity * 1e-12;
-  return { q: q * gt, e: Math.hypot(sh, sv) * gt, cover: iceLen ? readLen / iceLen : NaN, ice: iceLen };
+  const gt = iceDensity * 1e-12, spd = k => H[k] && Number.isFinite(vx[k]) && Number.isFinite(vy[k]) ? Math.hypot(vx[k], vy[k]) : 0;
+  return { q: q * gt, e: Math.hypot(sh, sv) * gt, cover: iceLen ? readLen / iceLen : NaN, ice: iceLen, ends: [spd(0), spd(n - 1)] };  // ends: speeds there
 }
 
-// Gates are closed by a basin: each part is extended along its end segments to the outer ring of the basin it lies in
-// (Mouginot and Rignot in Greenland, IMBIE in Antarctica), and the parts cut the basin; the upstream area (opposite
-// the flow across each part) keeps, over which each year's SMB and ablation (the MAR collection of the ice sheet) and
-// the ICESat-2 change are summed at full resolution with true cell areas.
+// A gate's area is its catchment: the cells of the basin it lies in (Mouginot and Rignot in Greenland, IMBIE in
+// Antarctica) whose flow crosses it (gateCatchment), over which each year's SMB and ablation (the MAR collection of the
+// ice sheet) and the ICESat-2 change are summed at full resolution with true cell areas (regionSum).
 const smbModels = {  // per projection: <base><SMB or ablation>_<res>_<year>.tif
   'EPSG:3413': { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/MARv3.14_ERA5_', res: '1km', years: [1940, 2025], name: 'MAR v3.14 ERA5, 1 km' },
   'EPSG:3031': { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/MARv3.14_ERA5_', res: '5km', years: [1979, 2025], name: 'MAR v3.14 ERA5, 25 km on a 5 km grid' },
 };
 const smbYears = () => smbModels[viewCode]?.years || [0, -1];
-const smbCache = new Map(), smbWeights = new Map();  // `${polygon}|${href}` -> promise of the sum; polygon and window -> its pixel areas
+const smbCache = new Map(), smbWeights = new Map();  // `${region}|${href}` -> promise of the sum; region and window -> its pixel weights
 const shoelace = r => r.reduce((s, p, k) => { const q = r[(k + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 
-// Where the straight line through A along u (A + t u, u a unit vector) crosses a ring: [{ k: segment ring[k] ->
-// ring[k + 1], pt, t }].
-function gateCrossings(ring, A, u) {
-  const out = [], cr = (p, q) => p[0] * q[1] - p[1] * q[0];
-  for (let k = 0; k < ring.length; k++) {
-    const a = ring[k], b = ring[(k + 1) % ring.length], ab = [b[0] - a[0], b[1] - a[1]], den = cr(u, ab);
-    if (!den) continue;
-    const aA = [a[0] - A[0], a[1] - A[1]], t = cr(aA, ab) / den, s = cr(aA, u) / den;
-    if (s >= 0 && s < 1) out.push({ k, t, pt: [A[0] + t * u[0], A[1] + t * u[1]] });
-  }
-  return out;
-}
 // A basin's outer ring (open), from its feature.
 function basinRing(f) {
   let ring = f.getGeometry().getCoordinates().reduce((a, b) => Math.abs(shoelace(b)) > Math.abs(shoelace(a)) ? b : a);
   const last = ring[ring.length - 1];
   return last[0] === ring[0][0] && last[1] === ring[0][1] ? ring.slice(0, -1) : ring;
 }
-// A part (map points) extended at both ends to the ring: each end moves along its end segment, outward from the
-// segment's inner point (the next vertex, or the middle of a one-segment part), to the first crossing of the ring.
-// Null if an end has no crossing.
-function extendPart(ring, pts) {
-  const end = (p, q) => {  // p the end, q the inner neighbor
-    const one = pts.length === 2, o = one ? [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] : q, L = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1;
-    const c = gateCrossings(ring, o, [(p[0] - o[0]) / L, (p[1] - o[1]) / L]).filter(x => x.t > 0);
-    return c.length ? c.reduce((a, b) => b.t < a.t ? b : a).pt : null;
-  };
-  const a = end(pts[0], pts[1]), b = end(pts[pts.length - 1], pts[pts.length - 2]);
-  return a && b ? [a, ...pts.slice(1, -1), b] : null;
+// Whether segments p -> q and a -> b cross.
+function segmentsCross(p, q, a, b) {
+  const cr = (o, u, v) => (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0]);
+  const d1 = cr(a, b, p), d2 = cr(a, b, q), d3 = cr(p, q, a), d4 = cr(p, q, b);
+  return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
 }
-// The nearest point of a ring to p: { k: segment ring[k] -> ring[k + 1], pt }.
-function nearestOnRing(ring, p) {
-  let best = { d: Infinity };
-  for (let k = 0; k < ring.length; k++) {
-    const a = ring[k], b = ring[(k + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1];
-    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), pt = [a[0] + t * dx, a[1] + t * dy];
-    const d = Math.hypot(p[0] - pt[0], p[1] - pt[1]);
-    if (d < best.d) best = { k, pt, d };
+// A gate's catchment: the cells of its basin (an open ring; without one, a box 150 km around the gate) whose flow,
+// traced down one velocity product (vx, vy at the overview nearest 1 km, at most 1.5 million cells), crosses a part of
+// the gate. Each path steps one cell along the flow until it crosses the gate (upstream), leaves the window or the
+// data, or runs 3 times the window's size; a path reaching a cell already decided takes its answer (except near the
+// gate, where a cell can lie on both sides). Returns { key, org, res, W, H, mask (1: upstream), km2 } (true areas).
+async function gateCatchment(parts, ring, it, key) {
+  const [lx, ly] = await Promise.all([assetLevels(it.assets.vx.href), assetLevels(it.assets.vy.href)]), org = lx.origin;
+  const pts = (ring || parts.flat());
+  let ext = ol.extent.boundingExtent(pts);
+  if (!ring) ext = ol.extent.buffer(ext, 150e3);
+  const fits = l => (ext[2] - ext[0]) * (ext[3] - ext[1]) / (l.res * l.res) <= 1.5e6;
+  const near1k = lx.levels.reduce((a, b) => Math.abs(Math.log(b.res / 1000)) < Math.abs(Math.log(a.res / 1000)) ? b : a);
+  const k0 = lx.levels.indexOf(near1k), k = lx.levels.findIndex((l, j) => j >= k0 && fits(l)), lvl = k >= 0 ? k : lx.levels.length - 1;
+  const ix = lx.levels[lvl], iy = ly.levels[lvl], r = ix.res;
+  const win = [Math.max(0, Math.floor((ext[0] - org[0]) / r)), Math.max(0, Math.floor((org[1] - ext[3]) / r)),
+    Math.min(ix.img.getWidth(), Math.ceil((ext[2] - org[0]) / r)), Math.min(ix.img.getHeight(), Math.ceil((org[1] - ext[1]) / r))];
+  const W = win[2] - win[0], H = win[3] - win[1], o = [org[0] + win[0] * r, org[1] - win[1] * r];
+  if (W <= 0 || H <= 0) return { key, org: o, res: r, W: 0, H: 0, mask: new Uint8Array(0), km2: 0 };
+  const nd = k => it.assets[k]['raster:bands']?.[0]?.nodata;
+  const [vx, vy] = await Promise.all([ix.img.readRasters({ window: win, samples: [0] }), iy.img.readRasters({ window: win, samples: [0] })]).then(a => a.map(x => x[0]));
+  const ndx = nd('vx'), ndy = nd('vy');
+  const inside = ring ? polyMask([[...ring, ring[0]]], org, r, win) : new Uint8Array(W * H).fill(1);
+  const segs = parts.flatMap(p => p.slice(1).map((q, j) => [p[j], q]));
+  const nearGate = new Uint8Array(W * H);  // cells within 1.5 cells of the gate: never decided by another path
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const c = [o[0] + (i + 0.5) * r, o[1] - (j + 0.5) * r];
+    if (segs.some(([a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((c[0] - a[0]) * dx + (c[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(c[0] - a[0] - t * dx, c[1] - a[1] - t * dy) < 1.5 * r; })) nearGate[j * W + i] = 1;
   }
-  return best;
+  const state = new Uint8Array(W * H), maxSteps = 3 * (W + H);  // 0 unknown, 1 upstream, 2 not, 3 on the current path
+  for (let start = 0; start < W * H; start++) {
+    if (!inside[start] || state[start]) continue;
+    let x = o[0] + (start % W + 0.5) * r, y = o[1] - (Math.floor(start / W) + 0.5) * r, res = 2;
+    const path = [];
+    for (let n = 0; n < maxSteps; n++) {
+      const i = Math.floor((x - o[0]) / r), j = Math.floor((o[1] - y) / r);
+      if (i < 0 || j < 0 || i >= W || j >= H) break;
+      const c = j * W + i;
+      if ((state[c] === 1 || state[c] === 2) && !nearGate[c]) { res = state[c]; break; }
+      if (!state[c] && !nearGate[c]) { state[c] = 3; path.push(c); }
+      const u = vx[c], v = vy[c], sp = Math.hypot(u, v);
+      if (u === ndx || v === ndy || !(sp > 0)) break;
+      const nx = x + r * u / sp, ny = y + r * v / sp;
+      if (segs.some(([a, b]) => segmentsCross([x, y], [nx, ny], a, b))) { res = 1; break; }
+      x = nx; y = ny;
+    }
+    for (const c of path) state[c] = res;
+    if (nearGate[start] && !state[start]) state[start] = res;
+  }
+  const mask = new Uint8Array(W * H);
+  let km2 = 0;
+  for (let c = 0; c < W * H; c++) if (inside[c] && state[c] === 1) {
+    mask[c] = 1;
+    km2 += r * r / psScale([o[0] + (c % W + 0.5) * r, o[1] - (Math.floor(c / W) + 0.5) * r]) ** 2 / 1e6;
+  }
+  return { key, org: o, res: r, W, H, mask, km2 };
 }
-// Cut a polygon (open ring) by a part whose ends lie on it: the two pieces, each the ring between the ends plus the
-// part's inner vertices back. Keeps the piece without the point down (a point just across the part, where the ice
-// goes), or the larger when down is null or in neither.
-function cutPolygon(poly, part, down) {
-  const n = poly.length, a = nearestOnRing(poly, part[0]), b = nearestOnRing(poly, part[part.length - 1]), inner = part.slice(1, -1);
-  const walk = (s, e) => { const out = [s.pt]; if (s.k !== e.k || nearerOnSegment(poly, s, e)) for (let k = (s.k + 1) % n; ; k = (k + 1) % n) { out.push(poly[k]); if (k === e.k) break; } out.push(e.pt); return out; };
-  const p1 = [...walk(a, b), ...[...inner].reverse()], p2 = [...walk(b, a), ...inner];
-  const larger = Math.abs(shoelace(p1)) >= Math.abs(shoelace(p2)) ? p1 : p2;
-  if (!down) return larger;
-  const in1 = inRing(p1, down), in2 = inRing(p2, down);
-  return in1 && !in2 ? p2 : in2 && !in1 ? p1 : larger;
-}
-// Whether walking from s to e (both on segment k) must go all the way round (e lies behind s on the segment).
-function nearerOnSegment(poly, s, e) {
-  const a = poly[s.k];
-  return Math.hypot(e.pt[0] - a[0], e.pt[1] - a[1]) < Math.hypot(s.pt[0] - a[0], s.pt[1] - a[1]);
-}
-// Total SMB (kind 'SMB') or ablation ('ablation'), Gt/yr, of one year over a polygon (open ring of map points); NaN
-// outside the years held.
-function smbOver(poly, year, kind = 'SMB') {
+// Total SMB (kind 'SMB') or ablation ('ablation'), Gt/yr, of one year over a region (gateCatchment); NaN outside the
+// years held.
+function smbOver(reg, year, kind = 'SMB') {
   const m = smbModels[viewCode];
   if (!m || year < m.years[0] || year > m.years[1]) return Promise.resolve(NaN);
-  return polySum(`${m.base}${kind}_${m.res}_${year}.tif`, poly).then(s => s * 1e-9);  // m w.e. x m2 = 1000 kg
+  return regionSum(`${m.base}${kind}_${m.res}_${year}.tif`, reg).then(s => s * 1e-9);  // m w.e. x m2 = 1000 kg
 }
-// The sum over a polygon (open ring of map points) of a COG's full-resolution values times each cell's true area
-// (the map cell area over the scale factor squared), cells inside by their centers; no data counts as 0. Cached.
-function polySum(href, poly) {
-  const pk = poly.flat().map(Math.round).join(','), key = `${pk}|${href}`;
+// The sum over a region (gateCatchment) of a COG's full-resolution values times each pixel's true area (the map
+// cell area over the scale factor squared) times the fraction of it in the region (its sub-points at the region's
+// cell size, for pixels coarser than that); no data counts as 0. Cached.
+function regionSum(href, reg) {
+  const key = `${reg.key}|${href}`;
   if (!smbCache.has(key)) smbCache.set(key, withFreshRetry(href, async () => {
-    const { levels: lv, origin: org } = await assetLevels(href), img = lv[0].img, r = lv[0].res, ext = ol.extent.boundingExtent(poly);
+    const { levels: lv, origin: org } = await assetLevels(href), img = lv[0].img, r = lv[0].res;
+    const ext = [reg.org[0], reg.org[1] - reg.H * reg.res, reg.org[0] + reg.W * reg.res, reg.org[1]];
     const win = [Math.max(0, Math.floor((ext[0] - org[0]) / r)), Math.max(0, Math.floor((org[1] - ext[3]) / r)),
       Math.min(img.getWidth(), Math.ceil((ext[2] - org[0]) / r)), Math.min(img.getHeight(), Math.ceil((org[1] - ext[1]) / r))];
-    const wk = `${pk}|${org}|${r}|${win}`;
-    if (!smbWeights.has(wk)) {  // each pixel inside: its true area (m2)
-      const m = polyMask([[...poly, poly[0]]], org, r, win), w = new Float64Array(m.length), W = win[2] - win[0];
-      for (let k = 0; k < m.length; k++) if (m[k]) w[k] = r * r / psScale([org[0] + (win[0] + k % W + 0.5) * r, org[1] - (win[1] + Math.floor(k / W) + 0.5) * r]) ** 2;
+    if (win[2] <= win[0] || win[3] <= win[1]) return 0;
+    const wk = `${reg.key}|${org}|${r}|${win}`;
+    if (!smbWeights.has(wk)) {  // each pixel: its true area times its fraction in the region
+      const W = win[2] - win[0], w = new Float64Array(W * (win[3] - win[1])), n = Math.max(1, Math.ceil(r / reg.res));
+      for (let k = 0; k < w.length; k++) {
+        const x0 = org[0] + (win[0] + k % W) * r, y0 = org[1] - (win[1] + Math.floor(k / W)) * r;
+        let hit = 0;
+        for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+          const i = Math.floor((x0 + (a + 0.5) * r / n - reg.org[0]) / reg.res), j = Math.floor((reg.org[1] - (y0 - (b + 0.5) * r / n)) / reg.res);
+          if (i >= 0 && j >= 0 && i < reg.W && j < reg.H && reg.mask[j * reg.W + i]) hit++;
+        }
+        if (hit) w[k] = hit / (n * n) * r * r / psScale([x0 + r / 2, y0 - r / 2]) ** 2;
+      }
       smbWeights.set(wk, w);
     }
     const w = smbWeights.get(wk), raw = (await img.readRasters({ window: win, samples: [0] }))[0];

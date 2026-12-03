@@ -155,8 +155,9 @@ def main():
             mem.GetRasterBand(1).WriteArray(a)
             mem.GetRasterBand(1).SetNoDataValue(noData)
             mem.GetRasterBand(1).SetUnitType('m w.e./yr')
+            opts = [o if o != 'EPSG:3413' else 'EPSG:3031' for o in cogOptions]  # cogOptions assigns Greenland's projection
             gdal.Translate(os.path.join(args.outDir, cogName(year, kind, model)), mem,
-                           options=cogOptions + ['-co', 'PREDICTOR=FLOATING_POINT', '-co', 'OVERVIEW_RESAMPLING=AVERAGE'])
+                           options=opts + ['-co', 'PREDICTOR=FLOATING_POINT', '-co', 'OVERVIEW_RESAMPLING=AVERAGE'])
             g = np.where(onIce, a, 0.) * area * 1e-9  # Gt/yr per cell (m w.e. x 1000 kg/m3 / 1e12)
             s = out['smb' if kind == 'SMB' else 'ablation']
             tot = np.bincount(basin[basin >= 0], g[basin >= 0], minlength=len(names))

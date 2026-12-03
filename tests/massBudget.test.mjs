@@ -31,11 +31,12 @@ check('region CE: its SMB plotted, its basins outlined on the map', s && same(s.
 
 // pick Jakobshavn
 await zoomTo(p, await toMap(p, -48.5, 69.2), 150e3);
+await p.click('#mbHide'); await sleep(300);  // the plot floats over the map, where the clicks go (two panes: taller)
 await p.click('#mbPickBtn');
 await p.waitForFunction(() => window.grimpViewer.map.getLayers().getArray().some(l => l.getVisible() && l.getSource?.()?.getFeatures?.().some(f => f.get('kind') === 'basins')), { timeout: 60000 });
 await sleep(500);
 const px = await toPixel(p, await toMap(p, -48.5, 69.2)); await p.mouse.click(px[0], px[1]); await sleep(800);
-await p.click('#mbPickBtn');
+await p.click('#mbPickBtn'); await p.click('#mbShow');
 const k = (await mb()).picked[0], jak = mar.basins[k];
 await p.evaluate(() => { for (const b of document.querySelectorAll('#mbVars input')) if (b.dataset.v === 'ablation' && !b.checked) b.click(); });
 await sleep(500);
