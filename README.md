@@ -6,9 +6,11 @@ scientists draw them: centered on the pole, in polar stereographic coordinates.
 
 Created by Ian Joughin and Scott Henderson ([@scottyhq](https://github.com/scottyhq)).
 
-**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (9 minutes, narrated, with captions): collections, colors, time-series and
-profile plots with trends and change, flow lines, map layers, animation, swipe, sharing and embedding,
-place search, Go to, Measure and Digitize, and download, in Greenland and at Pine Island Glacier.
+**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (10 minutes, narrated, with captions and
+chapters): collections, colors, the time bar, time-series and profile plots with trends and change, flow lines,
+Plot style, saving plot settings and Python, map layers, strain rates, figures, animation, swipe, sharing and
+embedding, place search, Measure and Digitize, download, Save for QGIS, in Greenland and at Pine Island Glacier.
+The table below links to each chapter.
 
 ## How do I...
 
@@ -23,7 +25,7 @@ Each row links to that part of the guide below, and to that part of the video tu
 | Plot speed over time at points or in an area | [read](#4-plot-a-time-series-at-points) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#timeseries) |
 | Fit a trend (with an annual cycle) | [read](#trend) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#timeseries) |
 | Plot a profile, or a flow line along a glacier | [read](#5-plot-a-profile-along-a-line) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#profiles) |
-| Compare up to three profile lines | [read](#several-profile-lines) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
+| Compare up to three profile lines | [read](#several-profile-lines) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#profiles) |
 | Make a plot ready for a paper (fonts, size, labels) | [read](#plot-style) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
 | Save a plot as PNG, SVG, settings or Python (Jupyter or script) | [read](#save-a-plot) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
 | See what changed: anomalies, stacks and swipe | [read](#6-see-what-changed) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#backscatter) |
