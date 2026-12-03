@@ -126,6 +126,43 @@ function rasterStyle(stops, lo, hi, log = false) {
 }
 let rawLo = 0, rawHi = 1, rgbMode = false, classMode = false, logScale = false;  // classMode: one band of classes
 const rasterLayer = new ol.layer.WebGLTile({ zIndex: 2, style: rasterStyle(cmaps.gray, 0, 1) });
+// Switching products (a date, an asset): the new one is drawn in nextLayer, above, while rasterLayer keeps
+// showing the old one; once nextLayer has drawn, rasterLayer takes the new source, and nextLayer goes when
+// that has drawn too. So stepping through dates never shows an empty map while a product loads. Between
+// beginRasterSwitch and the handover, style changes (setRasterStyle, setRasterVars) are the new product's.
+const nextLayer = new ol.layer.WebGLTile({ zIndex: 2.1, visible: false });
+let rasterStyleNow = rasterStyle(cmaps.gray, 0, 1), rasterVarsNow = { ...rasterStyleNow.variables }, rasterSwitch = 0, rasterSwitching = false;
+const rasterFront = () => (nextLayer.getVisible() ? nextLayer : rasterLayer);
+function setRasterStyle(s) { rasterStyleNow = s; rasterVarsNow = { ...(s.variables || {}) }; if (!rasterSwitching || nextLayer.getVisible()) rasterFront().setStyle(s); }
+function setRasterVars(v) { Object.assign(rasterVarsNow, v); if (!rasterSwitching || nextLayer.getVisible()) rasterFront().updateStyleVariables(v); }
+function beginRasterSwitch() { rasterSwitching = !!rasterLayer.getSource() && rasterLayer.getVisible(); }
+function whenDrawn(src, f) {  // f once src has read its header and the map has finished drawing it (or after 20 s)
+  let done = false;
+  const go = () => { if (!done) { done = true; f(); } }, draw = () => map.once('rendercomplete', go);
+  if (src.getState() === 'loading') src.once('change', draw); else draw();
+  map.render(); setTimeout(go, 20000);
+}
+function flushRasterSwitch() {  // the new product straight into rasterLayer, nextLayer cleared
+  ++rasterSwitch; rasterSwitching = false;
+  const src = nextLayer.getSource();
+  nextLayer.setVisible(false); nextLayer.setSource(null);
+  if (src) { rasterLayer.setStyle(rasterStyleNow); rasterLayer.updateStyleVariables(rasterVarsNow); rasterLayer.setSource(src); }
+}
+function setRasterSource(src) {
+  const k = ++rasterSwitch;
+  if (!src || !rasterLayer.getSource() || !rasterLayer.getVisible()) {  // nothing shown to keep (also a mask's source swap is kept)
+    rasterSwitching = false; nextLayer.setVisible(false); nextLayer.setSource(null);
+    rasterLayer.setStyle(rasterStyleNow); rasterLayer.updateStyleVariables(rasterVarsNow); rasterLayer.setSource(src);
+    return;
+  }
+  nextLayer.setStyle(rasterStyleNow); nextLayer.updateStyleVariables(rasterVarsNow); nextLayer.setOpacity(rasterLayer.getOpacity());
+  nextLayer.setSource(src); nextLayer.setVisible(true);
+  whenDrawn(src, () => {
+    if (k !== rasterSwitch) return;
+    rasterLayer.setStyle(rasterStyleNow); rasterLayer.updateStyleVariables(rasterVarsNow); rasterLayer.setSource(src);
+    whenDrawn(src, () => { if (k === rasterSwitch) { rasterSwitching = false; nextLayer.setVisible(false); nextLayer.setSource(null); } });
+  });
+}
 const baseLayer = new ol.layer.Tile({ zIndex: 0 });
 // Background image: one product of an image (backscatter) collection, in gray between Blue Marble and the main layer.
 const bgLayer = new ol.layer.WebGLTile({ zIndex: 1, visible: false, style: rasterStyle(cmaps.gray, 0, 1) });
@@ -133,7 +170,7 @@ const coastLayer = new ol.layer.Tile({ zIndex: 4 });
 // Reset view (under the zoom buttons): zoom out to the collection's footprints in the time range.
 const resetView = new ol.control.ZoomToExtent({ label: '\u2922', tipLabel: 'Reset view: zoom out to the whole collection' });
 resetView.handleZoomToExtent = () => fitFootprints(250);
-const map = new ol.Map({ target: 'map', layers: [baseLayer, bgLayer, rasterLayer, footLayer, coastLayer],
+const map = new ol.Map({ target: 'map', layers: [baseLayer, bgLayer, rasterLayer, nextLayer, footLayer, coastLayer],
                          controls: ol.control.defaults.defaults({ attribution: false }).extend([new ol.control.ScaleLine({ target: 'mapfoot' }), resetView]) });
 
 function gibs(code, layer, format) {

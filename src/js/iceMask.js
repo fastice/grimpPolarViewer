@@ -62,9 +62,10 @@ function setLayerSource(layer, it, a, nodata, projection) {
   const token = (maskTokens.get(layer) || 0) + 1;
   maskTokens.set(layer, token);
   const plain = plainSource(a, nodata, projection);
-  layer.setSource(plain);
+  const set = s => (layer === rasterLayer ? setRasterSource(s) : layer.setSource(s));  // the map's layer keeps the old product until this draws
+  set(plain);
   if (!maskOn(it)) return;
-  maskedSource(it, a, nodata).then(s => { if (maskTokens.get(layer) === token) layer.setSource(s); })
+  maskedSource(it, a, nodata).then(s => { if (maskTokens.get(layer) === token) set(s); })
     .catch(e => setStatus(`Could not apply the mask (${e.message})`));
 }
 function maskInfo() {

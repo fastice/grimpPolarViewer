@@ -163,10 +163,15 @@ await say(8);
   const [x, y] = await p.$eval('#ttrack', e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * 0.45]; });
   await glide(h[0], y, 1500); await p.mouse.up(); cur = [h[0], y]; await pause(800); }
 { const ticks = await p.$$eval('#tticks > *', es => es.map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }).filter(([x, y]) => y > 0));
-  n0 = await name(); await clickXY(ticks[Math.floor(ticks.length * 0.3)]); await waitName(n0).catch(() => {}); }
+  n0 = await name(); await clickXY(ticks[Math.floor(ticks.length * 0.85)]); await waitName(n0).catch(() => {}); }  // a 2024 month: good coverage for the arrow steps after it
 await quiet(-0.5);
 await say(9);  // step a date with the arrows; the label gives each product's date
-await click('#tOlder', 700); await pause(900); await click('#tOlder', 400); await pause(900); await click('#tNewer', 400); await pause(900);
+for (const [id, ms] of [['#tOlder', 700], ['#tOlder', 400], ['#tNewer', 400]]) {  // each step waits for its product to draw
+  const n1 = await name(), c1 = await p.$eval('#clipnote', e => e.textContent);
+  await click(id, ms); await waitName(n1).catch(() => {});
+  // the clip note changes once the new product's overview is read; the map then draws it
+  await p.waitForFunction(c1 => document.getElementById('clipnote').textContent !== c1, { timeout: 60000 }, c1).catch(() => {});
+  await rendered(); await pause(1200); }
 { const ticks = await p.$$eval('#tticks > *', es => es.map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }).filter(([x, y]) => y > 0));
   for (const f of [0.15, 0.5, 0.8]) { await glide(...ticks[Math.floor(ticks.length * f)], 700); await pause(900); } }
 if (warm) await p.screenshot({ path: here + 'w_timebar.jpg', quality: 70 });

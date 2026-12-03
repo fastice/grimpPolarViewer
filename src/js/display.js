@@ -42,6 +42,7 @@ function plotAsset() { return !rgbMode ? $('asset').value : selected?.assets.vv 
 function showAsset(key) {
   if (!selected || !key) return;
   saReady = false;  // wait for this asset's levels before computing a static anomaly
+  beginRasterSwitch();  // the product shown stays on the map until the new one has drawn
   clearStaticAnom();
   resetAnimation();
   const a = selected.assets[key];
@@ -64,15 +65,15 @@ function showAsset(key) {
   $('lname').textContent = a.href.split('/').pop();
   $('legend').hidden = false;
   if (rgbMode) {
-    rasterLayer.setStyle(rgbStyle(a));
-    rasterLayer.setSource(new ol.source.GeoTIFF({ sources: [tiffSource(a.href, nodata)], normalize: true, interpolate: true, projection }));
+    setRasterStyle(rgbStyle(a));
+    setRasterSource(new ol.source.GeoTIFF({ sources: [tiffSource(a.href, nodata)], normalize: true, interpolate: true, projection }));
     maskInfo();
     loadSample(a.href, nodata);
     compareKey = ''; refreshCompare();
     return;
   }
   if (classMode) {
-    rasterLayer.setStyle(classStyle(classes));
+    setRasterStyle(classStyle(classes));
     setLayerSource(rasterLayer, selected, a, nodata, projection);
     maskInfo();
     loadSample(a.href, nodata);
@@ -151,7 +152,7 @@ function setStretch(dlo, dhi) {
   drawBarTicks(dlo, dhi);
   const changed = rawLo !== toRaw(dlo) || rawHi !== toRaw(dhi);
   rawLo = toRaw(dlo); rawHi = toRaw(dhi);
-  if (!rgbMode && !classMode) { const v = styleVars(rawLo, rawHi, logScale); rasterLayer.updateStyleVariables(v); if (compareItem) compareLayer.updateStyleVariables(v); }
+  if (!rgbMode && !classMode) { const v = styleVars(rawLo, rawHi, logScale); setRasterVars(v); if (compareItem) compareLayer.updateStyleVariables(v); }
   if (changed && frames.length) resetAnimation('The color range changed; load the frames again to use it.');
   if (changed && saShown?.stack) drawStack();
 }
@@ -159,7 +160,7 @@ function setStretch(dlo, dhi) {
 function setColormap(name) {
   if (classMode) return;
   if (frames.length) resetAnimation('The color map changed; load the frames again to use it.');
-  rasterLayer.setStyle(rasterStyle(cmaps[name], rawLo, rawHi, logScale));
+  setRasterStyle(rasterStyle(cmaps[name], rawLo, rawHi, logScale));
   syncCompareStyle();
   $('bar').style.background = `linear-gradient(90deg, ${cmaps[name].join(', ')})`;
   if (saShown?.stack) drawStack();

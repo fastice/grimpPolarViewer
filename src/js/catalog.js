@@ -104,7 +104,7 @@ async function loadCatalog(href, push = true, file = null) {
   const nAssets = items.reduce((n, it) => n + Object.keys(it.assets).length, 0), nLocal = items.reduce((n, it) => n + Object.values(it.assets).filter(a => localFiles.has(a.href)).length, 0);
   setStatus(`${items.length} items, ${code}${codes.length > 1 ? ` (catalog mixes ${codes.join(', ')}; showing first)` : ''}`
     + (file ? `; ${nLocal} of ${nAssets} files read from the folder${nLocal < nAssets ? ', the others from their URLs' : ''}` : ''));
-  selected = null; rasterLayer.setSource(null); $('legend').hidden = true;
+  selected = null; setRasterSource(null); $('legend').hidden = true;
   $('asset').replaceChildren();
   // Points carry over to a catalog in the same projection; the old catalog's series stay on the plot.
   const carry = tsPoints.length && prevCode === viewCode ? snapshotTsPoints(prevName) : null;

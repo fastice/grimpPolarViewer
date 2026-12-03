@@ -9,6 +9,7 @@ function applyLayers() {
   const anim = frames.length > 0, sa = !anim && !!saShown;
   // a strain map (strain.js) stands in for the product, so its gaps do not show the product's colors
   animLayer.setVisible(anim); staticLayer.setVisible(sa); rasterLayer.setVisible(!anim && !sa && !srLayer.getVisible());
+  if (!rasterLayer.getVisible()) flushRasterSwitch();
   swipeShow();
 }
 

@@ -237,7 +237,7 @@ $('preset').onchange = e => { if (e.target.value !== '') loadCatalog(presets[+e.
 $('load').onclick = () => $('href').value.trim() && loadCatalog($('href').value.trim());
 $('href').onkeydown = e => { if (e.key === 'Enter') $('load').click(); };
 $('asset').onchange = e => showAsset(e.target.value);
-$('opacity').oninput = e => rasterLayer.setOpacity(+e.target.value);
+$('opacity').oninput = e => { rasterLayer.setOpacity(+e.target.value); nextLayer.setOpacity(+e.target.value); };
 $('baseOn').onchange = e => baseLayer.setVisible(e.target.checked);
 $('coastOn').onchange = e => coastLayer.setVisible(e.target.checked);
 $('bgColl').onchange = e => { bgSave(hemi, e.target.value ? { href: e.target.value } : null); loadBackground(e.target.value); };
