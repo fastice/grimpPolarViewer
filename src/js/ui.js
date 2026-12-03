@@ -458,6 +458,8 @@ function shareUrl(anim, plot = false) {
   if (pv) q.set('pv', JSON.stringify(pv));
   if (plot) q.set('ps', JSON.stringify(plotStyleDiff()));  // Save settings: the plot style too
   if (compareItem) { q.set('sw', compareItem.id); if (swipeAt !== 0.5) q.set('swx', +swipeAt.toFixed(3)); }
+  const mbs = mbShareState();  // the Mass budget: gates, areas, variables, models, plot
+  if (mbs) q.set('mb', JSON.stringify(mbs));
   const mk = searchSource.getFeatures()[0];
   if (mk) { q.set('mk', mk.getGeometry().getCoordinates().map(Math.round).join(',')); q.set('mkl', mk.get('label')); }
   if (anim) {

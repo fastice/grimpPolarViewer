@@ -79,14 +79,21 @@ async function gateFlux(pl, it) {
   return { q: q * gt, e: Math.hypot(sh, sv) * gt, cover: iceLen ? readLen / iceLen : NaN, ice: iceLen, ends: [spd(0), spd(n - 1)] };  // ends: speeds there
 }
 
-// A gate's area is its catchment: the cells of the basin it lies in (Mouginot and Rignot in Greenland, IMBIE in
-// Antarctica) whose flow crosses it (gateCatchment), over which each year's SMB and ablation (the MAR collection of the
-// ice sheet) and the ICESat-2 change are summed at full resolution with true cell areas (regionSum).
-const smbModels = {  // per projection: <base><SMB or ablation>_<res>_<year>.tif
-  'EPSG:3413': { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/MARv3.14_ERA5_', res: '1km', years: [1940, 2025], name: 'MAR v3.14 ERA5, 1 km' },
-  'EPSG:3031': { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/MARv3.14_ERA5_', res: '5km', years: [1979, 2025], name: 'MAR v3.14 ERA5, 25 km on a 5 km grid' },
+// A gate's area is, by default, the part of its basin above it: each part is extended along its end segments to the
+// basin outline (Mouginot and Rignot in Greenland, the glacier basins in Antarctica) and the parts cut the basin,
+// keeping the piece that holds most of the gate's flow-traced catchment; or, as an option, that catchment itself (the
+// cells of the basin whose flow crosses the gate, gateCatchment). Each year's SMB and ablation (the MAR collection of
+// the ice sheet) and the ICESat-2 change are summed over it at full resolution with true cell areas (regionSum).
+const smbModels = {  // per projection and model: <base><SMB or abl>_<res>_<year>.tif (abl: its ablation layer)
+  'EPSG:3413': {
+    mar: { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/MARv3.14_ERA5_', res: '1km', years: [1940, 2025], abl: 'ablation', name: 'MAR v3.14' },
+    racmo: { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/RACMO2.3p2_ERA5_', res: '1km', years: [1940, 2025], abl: 'runoff', name: 'RACMO2.3p2' } },
+  'EPSG:3031': {
+    mar: { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/MARv3.14_ERA5_', res: '5km', years: [1979, 2025], abl: 'ablation', name: 'MAR v3.14' },
+    racmo: { base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/RACMO2.4p1_ERA5_', res: '5km', years: [1960, 2025], abl: 'ablation', name: 'RACMO2.4p1' } },
 };
-const smbYears = () => smbModels[viewCode]?.years || [0, -1];
+// the years any ticked model holds
+const smbYears = () => { const ys = mbModelsOn().map(m => smbModels[viewCode]?.[m]?.years).filter(Boolean); return ys.length ? [Math.min(...ys.map(y => y[0])), Math.max(...ys.map(y => y[1]))] : [0, -1]; };
 const smbCache = new Map(), smbWeights = new Map();  // `${region}|${href}` -> promise of the sum; region and window -> its pixel weights
 const shoelace = r => r.reduce((s, p, k) => { const q = r[(k + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 
@@ -95,6 +102,52 @@ function basinRing(f) {
   let ring = f.getGeometry().getCoordinates().reduce((a, b) => Math.abs(shoelace(b)) > Math.abs(shoelace(a)) ? b : a);
   const last = ring[ring.length - 1];
   return last[0] === ring[0][0] && last[1] === ring[0][1] ? ring.slice(0, -1) : ring;
+}
+// Where the straight line through A along u (A + t u, u a unit vector) crosses a ring: [{ k: segment ring[k] ->
+// ring[k + 1], pt, t }].
+function gateCrossings(ring, A, u) {
+  const out = [], cr = (p, q) => p[0] * q[1] - p[1] * q[0];
+  for (let k = 0; k < ring.length; k++) {
+    const a = ring[k], b = ring[(k + 1) % ring.length], ab = [b[0] - a[0], b[1] - a[1]], den = cr(u, ab);
+    if (!den) continue;
+    const aA = [a[0] - A[0], a[1] - A[1]], t = cr(aA, ab) / den, s = cr(aA, u) / den;
+    if (s >= 0 && s < 1) out.push({ k, t, pt: [A[0] + t * u[0], A[1] + t * u[1]] });
+  }
+  return out;
+}
+// A part (map points) extended at both ends to the ring: each end moves along its end segment, outward from the
+// segment's inner point (the next vertex, or the middle of a one-segment part), to the first crossing of the ring.
+// Null if an end has no crossing.
+function extendPart(ring, pts) {
+  const end = (p, q) => {  // p the end, q the inner neighbor
+    const one = pts.length === 2, o = one ? [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] : q, L = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1;
+    const c = gateCrossings(ring, o, [(p[0] - o[0]) / L, (p[1] - o[1]) / L]).filter(x => x.t > 0);
+    return c.length ? c.reduce((a, b) => b.t < a.t ? b : a).pt : null;
+  };
+  const a = end(pts[0], pts[1]), b = end(pts[pts.length - 1], pts[pts.length - 2]);
+  return a && b ? [a, ...pts.slice(1, -1), b] : null;
+}
+// The nearest point of a ring to p: { k: segment ring[k] -> ring[k + 1], pt }.
+function nearestOnRing(ring, p) {
+  let best = { d: Infinity };
+  for (let k = 0; k < ring.length; k++) {
+    const a = ring[k], b = ring[(k + 1) % ring.length], dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), pt = [a[0] + t * dx, a[1] + t * dy];
+    const d = Math.hypot(p[0] - pt[0], p[1] - pt[1]);
+    if (d < best.d) best = { k, pt, d };
+  }
+  return best;
+}
+// The two pieces of a polygon (open ring) cut by a part whose ends lie on it.
+function cutPieces(poly, part) {
+  const n = poly.length, a = nearestOnRing(poly, part[0]), b = nearestOnRing(poly, part[part.length - 1]), inner = part.slice(1, -1);
+  const walk = (s, e) => { const out = [s.pt]; if (s.k !== e.k || nearerOnSegment(poly, s, e)) for (let k = (s.k + 1) % n; ; k = (k + 1) % n) { out.push(poly[k]); if (k === e.k) break; } out.push(e.pt); return out; };
+  return [[...walk(a, b), ...[...inner].reverse()], [...walk(b, a), ...inner]];
+}
+// Whether walking from s to e (both on segment k) must go all the way round (e lies behind s on the segment).
+function nearerOnSegment(poly, s, e) {
+  const a = poly[s.k];
+  return Math.hypot(e.pt[0] - a[0], e.pt[1] - a[1]) < Math.hypot(s.pt[0] - a[0], s.pt[1] - a[1]);
 }
 // Whether segments p -> q and a -> b cross.
 function segmentsCross(p, q, a, b) {
@@ -159,12 +212,27 @@ async function gateCatchment(parts, ring, it, key) {
   }
   return { key, org: o, res: r, W, H, mask, km2 };
 }
+// A polygon (open ring) as a region for regionSum: its cells (centers inside) on a res-m grid, with true areas.
+function polyRegion(poly, res, key) {
+  const ext = ol.extent.boundingExtent(poly), org = [Math.floor(ext[0] / res) * res, Math.ceil(ext[3] / res) * res];
+  const W = Math.ceil((ext[2] - org[0]) / res), H = Math.ceil((org[1] - ext[1]) / res), mask = polyMask([[...poly, poly[0]]], org, res, [0, 0, W, H]);
+  let km2 = 0;
+  for (let c = 0; c < W * H; c++) if (mask[c]) km2 += res * res / psScale([org[0] + (c % W + 0.5) * res, org[1] - (Math.floor(c / W) + 0.5) * res]) ** 2 / 1e6;
+  return { key, org, res, W, H, mask, km2 };
+}
+// How many cells of a region (gateCatchment) lie inside a polygon (open ring).
+function regionInPoly(reg, poly) {
+  const m = polyMask([[...poly, poly[0]]], reg.org, reg.res, [0, 0, reg.W, reg.H]);
+  let n = 0;
+  for (let c = 0; c < m.length; c++) if (m[c] && reg.mask[c]) n++;
+  return n;
+}
 // Total SMB (kind 'SMB') or ablation ('ablation'), Gt/yr, of one year over a region (gateCatchment); NaN outside the
 // years held.
-function smbOver(reg, year, kind = 'SMB') {
-  const m = smbModels[viewCode];
+function smbOver(reg, year, kind = 'SMB', model = 'mar') {
+  const m = smbModels[viewCode]?.[model];
   if (!m || year < m.years[0] || year > m.years[1]) return Promise.resolve(NaN);
-  return regionSum(`${m.base}${kind}_${m.res}_${year}.tif`, reg).then(s => s * 1e-9);  // m w.e. x m2 = 1000 kg
+  return regionSum(`${m.base}${kind === 'ablation' ? m.abl : kind}_${m.res}_${year}.tif`, reg).then(s => s * 1e-9);  // m w.e. x m2 = 1000 kg
 }
 // The sum over a region (gateCatchment) of a COG's full-resolution values times each pixel's true area (the map
 // cell area over the scale factor squared) times the fraction of it in the region (its sub-points at the region's

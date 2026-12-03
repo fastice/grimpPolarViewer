@@ -1,8 +1,9 @@
 // Mass budget in Antarctica (Amundsen Sea annual velocity): the section lists the grounded ice sheet, the three IMBIE
-// regions and the ice shelves, with the MAR Antarctic totals, and no ICESat-2; a gate across Pine Island Glacier
-// (IMBIE basin G-H, the whole Amundsen Sea sector) carries a 2025 discharge matching an independent GDAL sum along the
-// same line (scratch gateFluxAnt.py: PIG annual 2025 and BedMachine Antarctica thickness), and its catchment, the G-H ice
-// whose flow crosses it, is Pine Island's, well short of the whole sector, as is the SMB over it (5 km MAR grids).
+// regions and the ice shelves, with the MAR Antarctic totals, and no ICESat-2; a gate across Pine Island Glacier is
+// extended to the outline of Pine Island's glacier basin (NSIDC-0709; its IMBIE basin, G-H, is the whole Amundsen Sea
+// sector), its 2025 discharge matches an independent GDAL sum along the same extended line (scratch gateFluxAnt.py:
+// PIG annual 2025 and BedMachine Antarctica thickness), and its area, the glacier basin above it, is Pine Island's,
+// well short of the sector, as is the SMB over it (5 km MAR grids).
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, sleep, finish } from './lib.mjs';
 import fs from 'fs';
 
@@ -33,14 +34,14 @@ const ext = await p.evaluate(ext => ext.map(pt => ol.proj.toLonLat(pt, 'EPSG:303
 fs.mkdirSync(new URL('./out/massBudgetAnt/', import.meta.url).pathname, { recursive: true });
 fs.writeFileSync(new URL('./out/massBudgetAnt/gate.json', import.meta.url).pathname, JSON.stringify({ ...g, extLonLat: ext }));
 const q25 = g.flux.find(r => /Jan25/.test(r.id));
-check('gate 1: in the G-H basin, as drawn, 12 annual dates', mar.basins[g.idx]?.name === 'G-H' && g.flux.length === 12, [mar.basins[g.idx]?.name, ext]);
-check('2025 discharge 112.7 Gt/yr (GDAL along the same line: see out/massBudgetAnt/gate.json), full coverage',
-  q25 && Math.abs(q25.q - 112.71) / 112.71 < 0.01 && q25.cover > 0.99, q25);
-check('catchment: Pine Island\'s, 100,000-220,000 km2 of the 420,000 km2 sector', g.km2 > 100000 && g.km2 < 220000, g.km2);
+check('gate 1: in the G-H basin, extended to Pine Island\'s glacier basin, 12 annual dates', mar.basins[g.idx]?.name === 'G-H' && g.flux.length === 12, [mar.basins[g.idx]?.name, ext]);
+check('2025 discharge 103.7 Gt/yr (GDAL along the same line: see out/massBudgetAnt/gate.json), full coverage',
+  q25 && Math.abs(q25.q - 103.74) / 103.74 < 0.01 && q25.cover > 0.99, q25);
+check('area: Pine Island\'s glacier basin above the gate, 150,000-200,000 km2 of the 420,000 km2 sector', g.km2 > 150000 && g.km2 < 200000, g.km2);
 await p.evaluate(() => { for (const k of ['g1', 'w1']) { const b = document.querySelector(`#mbAreas input[data-key="${k}"]`); if (b && !b.checked) b.click(); } });
 await until(() => window.grimpViewer.mb().series.some(x => x.key === 'g1' && x.v === 'smb' && x.pts.length >= 10));
 s = await mb();
 const gs = s.series.find(x => x.key === 'g1' && x.v === 'smb'), ws = s.series.find(x => x.key === 'w1' && x.v === 'smb');
 const g25 = gs?.pts.find(q => q[0] === 2025.5)?.[1], w25 = ws?.pts.find(q => q[0] === 2025.5)?.[1];
-check('SMB over the catchment, 2025: positive, under 70% of the whole G-H basin\'s (its totals)', g25 > 0 && g25 < 0.7 * w25 && Math.abs(w25 - mar.basins[g.idx].total[mar.years.indexOf(2025)]) < 1e-9, [g25, w25]);
+check('SMB over the area, 2025: positive, under 70% of the whole G-H basin\'s (its totals)', g25 > 0 && g25 < 0.7 * w25 && Math.abs(w25 - mar.basins[g.idx].total[mar.years.indexOf(2025)]) < 1e-9, [g25, w25]);
 await finish(browser);

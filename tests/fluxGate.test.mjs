@@ -1,9 +1,10 @@
 // Flux gates in Mass budget (Jakobshavn, Greenland annual): Draw gate (click, double-click) draws a gate across the
 // Jakobshavn basin at 49.55 W; its discharge for every annual product in the time range matches an independent GDAL sum
-// along the same line (scratch gateFlux.py), its catchment (the basin ice whose flow crosses it) is most of the basin,
+// along the same line (scratch gateFlux.py), its area (the basin above it) is most of the basin, and a gate far upstream,
+// extended across the basin, keeps the piece above it (Kangerlussuaq once kept the wrong one),
 // and the Mass budget series has discharge, SMB, ablation, mass balance (SMB - discharge) and ICESat-2 for it, with its
-// whole basin's totals. A bent gate across the same trunk carries nearly the same discharge, and a gate far upstream a
-// smaller catchment. + part adds a second part. Clicking a legend entry hides its curve.
+// whole basin's totals. A bent gate across the same trunk carries nearly the same discharge; Gate area 'flow-traced
+// catchment' gives the ice whose flow crosses the gate instead. + part adds a second part. Clicking a legend entry hides its curve.
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, sleep, finish } from './lib.mjs';
 import fs from 'fs';
 
@@ -34,13 +35,13 @@ await draw([[-49.55, 68.95466], [-49.55, 69.44389]]);
 await until(() => window.grimpViewer.gates()[0]?.flux.length === 11 && window.grimpViewer.gates()[0]?.region);
 let g = (await gates())[0];
 const q25 = g.flux.find(r => /Dec24/.test(r.id));
-check('gate 1: one straight part, as drawn, 11 annual dates', g.parts.length === 1 && g.ext[0].length === 2 && g.flux.length === 11, g.ext);
+check('gate 1: one straight part, reaching the basin outline, 11 annual dates', g.parts.length === 1 && g.ext[0].length === 2 && g.flux.length === 11, g.ext);
 fs.mkdirSync(new URL('./out/fluxGate/', import.meta.url).pathname, { recursive: true });
 fs.writeFileSync(new URL('./out/fluxGate/gate.json', import.meta.url).pathname, JSON.stringify(g));
 check('2024-25 discharge 44.6 Gt/yr (GDAL along the same line: see out/fluxGate/gate.json), with an error, full coverage',
   Math.abs(q25.q - 44.6) / 44.6 < 0.01 && q25.e > 0.5 && q25.cover > 0.99, q25);
 check('a read that fails to decode (stale cache) is retried past the browser cache', (await p.evaluate(() => window.freshReads.length)) === 1);
-check('catchment: most of the 78,000 km2 Jakobshavn basin', g.km2 > 60000 && g.km2 < 78100, [g.km2, g.region]);
+check('area: most of the 78,000 km2 Jakobshavn basin', g.km2 > 60000 && g.km2 < 78100, [g.km2, g.region]);
 
 // every variable for gate 1 and its whole basin
 const tick = sel => p.evaluate(sel => { const b = document.querySelector(sel); if (b && !b.checked) b.click(); }, sel);
@@ -98,6 +99,25 @@ check('+ part: gate 2 has two parts', (await gates())[1].parts.length === 2);
 await zoomTo(p, await toMap(p, -48.3, 69.15), 45e3);
 await draw([[-48.3, 69.0], [-48.3, 69.32]]);
 await until(() => window.grimpViewer.gates()[2]?.region, 300);
-const g3 = (await gates())[2];
-check('a gate far upstream: its catchment smaller than gate 1\'s, still thousands of km2', g3.km2 > 5000 && g3.km2 < 0.9 * (await gates())[0].km2, [g3.km2]);
+const g3 = (await gates())[2], g1km2 = (await gates())[0].km2;
+check('a gate 60 km upstream, extended across the basin: the piece above it, smaller than gate 1\'s', g3.km2 > 0.8 * g1km2 && g3.km2 < g1km2 - 1000, [g3.km2, g1km2]);
+// Gate area: flow-traced catchment, the gates as drawn
+await p.select('#mbGateMode', 'flow');
+await until(() => window.grimpViewer.gates()[2]?.region?.res === 800.1054852320675 || (window.grimpViewer.gates()[2]?.region && window.grimpViewer.gates()[2].region.res !== 500), 300);
+const g3f = (await gates())[2];
+check('flow-traced catchment of the upstream gate: the ice whose flow crosses it, smaller than the basin piece', g3f.km2 > 5000 && g3f.km2 < 0.8 * g3.km2 && g3f.region.res !== 500, [g3f.km2, g3.km2]);
+await p.select('#mbGateMode', 'basin');
+await until(() => window.grimpViewer.gates().every(g => g.region?.res === 500), 300);
+
+// the share link reproduces the Mass budget: the same gates, ticked areas and variables, and the same discharge
+const before = { gates: (await gates()).map(g => [g.n, g.parts, Math.round(g.km2)]), mb: await p.evaluate(() => window.grimpViewer.mb()) };
+await p.click('#share'); await sleep(500);
+const url = await p.evaluate(() => location.href);  // Share this view puts the link in the address bar
+await p.goto(url, { waitUntil: 'networkidle2', timeout: 120000 }).catch(() => {});
+await until(() => window.grimpViewer?.gates().length === 3 && window.grimpViewer.gates().every(g => g.flux.length === 11 && g.region), 600);
+const after = { gates: (await gates()).map(g => [g.n, g.parts, Math.round(g.km2)]), mb: await p.evaluate(() => window.grimpViewer.mb()) };
+check('the share link brings back the gates (parts, areas), ticked areas, variables and the plot',
+  JSON.stringify(after.gates.map(g => [g[0], g[1].map(q => q.map(c => c.map(Math.round))), g[2]])) === JSON.stringify(before.gates.map(g => [g[0], g[1].map(q => q.map(c => c.map(Math.round))), g[2]]))
+  && after.mb.on.join() === before.mb.on.join() && after.mb.vars.join() === before.mb.vars.join() && after.mb.plot === before.mb.plot,
+  { url: url.length, before: [before.gates.map(g => g[2]), before.mb.on], after: [after.gates.map(g => g[2]), after.mb.on] });
 await finish(browser);

@@ -1,27 +1,30 @@
 import { parquetReadObjects } from 'https://cdn.jsdelivr.net/npm/hyparquet@1.32.0/+esm';
 import { compressors } from 'https://cdn.jsdelivr.net/npm/hyparquet-compressors@1.1.2/+esm';
 
-// [title, catalog URL, hemisphere]; the Collections menu lists only the selected hemisphere.
+// [title, catalog URL, hemisphere, heading]; the Collections menu lists the selected hemisphere's, under their
+// headings (in the order they first appear).
 const presets = [
-  ['Greenland S1 backscatter (uncalibrated, 2020-Oct 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0723/v04/nsidc-0723.parquet', 'N'],
-  ['NSIDC-0725 annual velocity v6 (2015-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0725/v06/nsidc-0725.parquet', 'N'],
-  ['NSIDC-0727 quarterly velocity v6 (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0727/v06/nsidc-0727.parquet', 'N'],
-  ['NSIDC-0731 monthly velocity v6 (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0731/v06/nsidc-0731.parquet', 'N'],
-  ['NSIDC-0766 6/12-day velocity v3 (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0766/v03/nsidc-0766.parquet', 'N'],
-  ['NSIDC-0481 TSX glacier site velocity v5 (2008-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0481/v05/nsidc-0481.parquet', 'N'],
-  ['NSIDC-0715 GrIMP DEM v2, 30 m (2008-2020 imagery)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0715/v02/nsidc-0715.parquet', 'N'],
-  ['NSIDC-0714 GIMP land ice / ocean mask, 15 m (2000, 2015, 2020)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0714/v01/nsidc-0714.parquet', 'N'],
-  ['Greenland BedMachine v7: thickness, bed, surface (150 m)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-greenland/v7/bedmachine-greenland.parquet', 'N'],
-  ['Greenland surface mass balance and ablation, MAR v3.14 ERA5 1 km (1940-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb.parquet', 'N'],
-  ['Greenland ICESat-2 ATL15 height change, monthly 2.5 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo.parquet', 'N'],
-  ['Greenland ICESat-2 ATL15 height change, quarterly 1 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-3mo/atl15-gl-3mo.parquet', 'N'],
-  ['Antarctica NISAR gamma0 25 m (Aug-Sep 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/nisar-gcov-ant-25m.parquet', 'S'],
-  ['Antarctica surface mass balance and ablation, MAR v3.14 ERA5 25 km (1979-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant.parquet', 'S'],
-  ['Antarctica surface mass balance and ablation, RACMO2.4p1 ERA5 11 km (1960-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant.parquet', 'S'],
-  ['Antarctica BedMachine v4.1: thickness, bed, surface (500 m)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-antarctica/v4.1/bedmachine-antarctica.parquet', 'S'],
-  ['Amundsen Sea (PIG) S1 quarterly velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/quarterly/ase-quarterly.parquet', 'S'],
-  ['Amundsen Sea (PIG) S1 annual velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/annual/ase-annual.parquet', 'S'],
-  ['Amundsen Sea (PIG) S1 backscatter (uncalibrated, 2015-Feb 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/backscatter/v04/ase-backscatter.parquet', 'S'],
+  ['NSIDC-0725 annual velocity v6 (2015-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0725/v06/nsidc-0725.parquet', 'N', 'Velocity'],
+  ['NSIDC-0727 quarterly velocity v6 (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0727/v06/nsidc-0727.parquet', 'N', 'Velocity'],
+  ['NSIDC-0731 monthly velocity v6 (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0731/v06/nsidc-0731.parquet', 'N', 'Velocity'],
+  ['NSIDC-0766 6/12-day velocity v3 (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0766/v03/nsidc-0766.parquet', 'N', 'Velocity'],
+  ['NSIDC-0481 TSX glacier site velocity v5 (2008-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0481/v05/nsidc-0481.parquet', 'N', 'Velocity'],
+  ['Greenland S1 backscatter (uncalibrated, 2020-Oct 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0723/v04/nsidc-0723.parquet', 'N', 'Images'],
+  ['Greenland ICESat-2 ATL15 height change, monthly 2.5 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo.parquet', 'N', 'ICESat-2'],
+  ['Greenland ICESat-2 ATL15 mass change, firn-air corrected, monthly 10 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-mass.parquet', 'N', 'ICESat-2'],
+  ['Greenland ICESat-2 ATL15 height change, quarterly 1 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-3mo/atl15-gl-3mo.parquet', 'N', 'ICESat-2'],
+  ['Greenland surface mass balance and ablation, MAR v3.14 ERA5 1 km (1940-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb.parquet', 'N', 'Surface mass balance'],
+  ['Greenland surface mass balance and runoff, RACMO2.3p2 ERA5 downscaled to 1 km (1940-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb.parquet', 'N', 'Surface mass balance'],
+  ['NSIDC-0715 GrIMP DEM v2, 30 m (2008-2020 imagery)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0715/v02/nsidc-0715.parquet', 'N', 'DEM, bed and masks'],
+  ['NSIDC-0714 GIMP land ice / ocean mask, 15 m (2000, 2015, 2020)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0714/v01/nsidc-0714.parquet', 'N', 'DEM, bed and masks'],
+  ['Greenland BedMachine v7: thickness, bed, surface (150 m)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-greenland/v7/bedmachine-greenland.parquet', 'N', 'DEM, bed and masks'],
+  ['Amundsen Sea (PIG) S1 quarterly velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/quarterly/ase-quarterly.parquet', 'S', 'Velocity'],
+  ['Amundsen Sea (PIG) S1 annual velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/annual/ase-annual.parquet', 'S', 'Velocity'],
+  ['Antarctica NISAR gamma0 25 m (Aug-Sep 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/nisar-gcov-ant-25m.parquet', 'S', 'Images'],
+  ['Amundsen Sea (PIG) S1 backscatter (uncalibrated, 2015-Feb 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/backscatter/v04/ase-backscatter.parquet', 'S', 'Images'],
+  ['Antarctica surface mass balance and ablation, MAR v3.14 ERA5 25 km (1979-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant.parquet', 'S', 'Surface mass balance'],
+  ['Antarctica surface mass balance and ablation, RACMO2.4p1 ERA5 11 km (1960-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant.parquet', 'S', 'Surface mass balance'],
+  ['Antarctica BedMachine v4.1: thickness, bed, surface (500 m)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-antarctica/v4.1/bedmachine-antarctica.parquet', 'S', 'DEM, bed and masks'],
 ];
 let hemi = 'N';
 // The collection a hemisphere opens on: Greenland's annual velocity mosaics, else the hemisphere's first.
@@ -44,8 +47,9 @@ function setHemi(h) {
   hemi = h;
   $('hemN').setAttribute('aria-pressed', String(h === 'N'));
   $('hemS').setAttribute('aria-pressed', String(h === 'S'));
-  $('preset').replaceChildren(new Option('Custom URL', ''),
-    ...presets.map(([t, , ph], i) => [t, i, ph]).filter(([, , ph]) => ph === h).map(([t, i]) => new Option(t, String(i))));
+  const groups = new Map();
+  presets.forEach(([t, , ph, g], i) => { if (ph !== h) return; if (!groups.has(g)) groups.set(g, Object.assign(document.createElement('optgroup'), { label: g })); groups.get(g).append(new Option(t, String(i))); });
+  $('preset').replaceChildren(new Option('Custom URL', ''), ...groups.values());
   fillBackground(h);
   $('goTo').replaceChildren(new Option('Go to a glacier...', ''), ...goToPlaces[h].map(([name], i) => new Option(name, String(i))));
 }

@@ -135,9 +135,35 @@ def makeTotals(ncFile, cogDir, basinFile, shapefile):
     print(f'{len(basins)} basins, {len(days)} epochs -> {name}')
 
 
+def makeMassCatalog(ncFile, cogDir, baseUrl):
+    """The catalog of the 10 km mass-change COGs of makeAtl15MassGrid.py (firn-air corrected, kg/m2 = mm w.e., per
+    true area; assets mass and massfacsigma), one item per epoch of ncFile (the monthly product): atl15-gl-1mo-mass."""
+    nc, items, coll = netCDF4.Dataset(ncFile), [], collection(ncFile) + '-mass'
+    for day in epochs(nc):
+        item = None
+        for key, title in [('mass', 'mass change since 2020.0, firn-air corrected (kg/m2 = mm w.e., 10 km)'),
+                           ('massfacsigma', 'firn-air error of the mass change (kg/m2, 10 km)')]:
+            cog = os.path.join(cogDir, f'ATL15_GL_0332_1mo_10km_006_02_{key}_{day.isoformat()}.tif')
+            one = stacItem(cog, baseUrl.rstrip('/'), coll, f'ATL15_GL_0332_1mo_10km_006_02_mass_{day.isoformat()}', day.isoformat(), day.isoformat(), key, title)
+            one.assets[key].extra_fields['raster:bands'][0]['unit'] = 'kg/m2'
+            if item is None:
+                item = one
+            else:
+                item.add_asset(key, one.assets[key])
+        d = item.to_dict()
+        d['properties']['end_datetime'] = d['properties']['start_datetime']  # an epoch, not a day
+        items.append(d)
+    name = os.path.join(cogDir, f'{coll}.parquet')
+
+    async def write():
+        await rustac.write(name, items)
+    asyncio.run(write())
+    print(f'{len(items)} items -> {name}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('step', choices=['cog', 'catalog', 'totals'])
+    parser.add_argument('step', choices=['cog', 'catalog', 'masscatalog', 'totals'])
     parser.add_argument('ncFile')
     parser.add_argument('cogDir')
     parser.add_argument('more', nargs='*', help='catalog: base URL; totals: basin file, shapefile')
@@ -146,6 +172,8 @@ def main():
         makeCogs(args.ncFile, args.cogDir)
     elif args.step == 'catalog':
         makeCatalog(args.ncFile, args.cogDir, *args.more)
+    elif args.step == 'masscatalog':
+        makeMassCatalog(args.ncFile, args.cogDir, *args.more)
     else:
         makeTotals(args.ncFile, args.cogDir, *args.more)
 

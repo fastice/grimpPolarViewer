@@ -83,4 +83,13 @@ check('ICESat-2 mass: all of Greenland dM and sigma, every epoch, the mass total
 await p.select('#mbIs2Mode', 'm12'); await sleep(500);
 s = await series('all', 'icesat');
 check('ICESat-2 mass rate over 12 months: on the left axis', s && !s.right && s.pts.length < mass.times.length, s?.pts.length);
+
+// both SMB models: RACMO2.3p2's SMB beside MAR's, all of Greenland, the RACMO totals file's values
+const racmo = await get('https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json');
+await p.evaluate(() => document.getElementById('mbModel_racmo').click());
+await p.waitForFunction(() => window.grimpViewer.mb().series.some(s => s.key === 'all' && s.v === 'smb:racmo'), { timeout: 60000 });
+const rs = await series('all', 'smb:racmo'), ms = await series('all', 'smb');
+check('both models: RACMO SMB (its totals) beside MAR\'s', rs && ms && same(rs.pts, racmo.all, racmo.years.map(y => y + 0.5)) && same(ms.pts, mar.all, mar.years.map(y => y + 0.5)), [rs?.pts.length, ms?.pts.length]);
+await p.evaluate(() => document.getElementById('mbModel_mar').click()); await sleep(1500);
+check('RACMO alone: no MAR curves', !(await mb()).series.some(s => s.v === 'smb') && !!(await series('all', 'smb:racmo')));
 await finish(browser);

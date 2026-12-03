@@ -1,6 +1,7 @@
 // ICESat-2 ATL15 monthly height change (Greenland, 2.5 km; display only): opens on the newest epoch (2026-07-02)
 // with dh in red-white-blue (red thinning); the readout at 69.2 N 48 W matches the NetCDF (-6.722 m); Basin totals
-// (ICESat-2 volume change in Mass budget is checked in massBudget.test.mjs).
+// (ICESat-2 volume change in Mass budget is checked in massBudget.test.mjs). The mass-change collection (firn-air
+// corrected, 10 km) opens on mass in red-white-blue, its readout the COG's value.
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, text, sleep, finish } from './lib.mjs';
 
 const { browser, page: p } = await openViewer(catalogs.atl15);
@@ -11,4 +12,17 @@ await p.mouse.move(px[0] + 1, px[1]); await p.mouse.move(px[0], px[1]); await sl
 await p.waitForFunction(() => !/reading value/.test(document.getElementById('roText').textContent), { timeout: 30000 });
 const ro = await text(p, 'roText'), v = +(/dh (-?[\d.]+)/.exec(ro)?.[1]);
 check('dh readout matches the NetCDF (-6.722 m)', Math.abs(v + 6.722) < 0.002, ro.slice(0, 160));
-await finish(browser);
+await browser.close();
+
+// the firn-air corrected mass change as a map (10 km, kg/m2): mass in red-white-blue, the readout the COG's value there
+{
+  const { browser, page: p } = await openViewer('https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-mass.parquet');
+  check('mass shown, red-white-blue', (await p.$eval('#asset', e => e.value)) === 'mass' && (await p.$eval('#cmap', e => e.value)) === 'red-white-blue');
+  await zoomTo(p, await toMap(p, -48.0, 69.2), 30e3);
+  const px = await toPixel(p, await toMap(p, -48.0, 69.2));
+  await p.mouse.move(px[0] + 1, px[1]); await p.mouse.move(px[0], px[1]); await sleep(300);
+  await p.waitForFunction(() => !/reading value/.test(document.getElementById('roText').textContent), { timeout: 30000 });
+  const ro = await text(p, 'roText'), v = +(/mass (-?[\d.]+)/.exec(ro)?.[1]);
+  check('mass readout: the 2026-07-02 COG at 69.2 N 48 W (-4043 kg/m2, GDAL)', Math.abs(v + 4042.971) < 1, ro.slice(0, 160));
+  await finish(browser);
+}

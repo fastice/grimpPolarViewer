@@ -119,7 +119,8 @@ and zoom, time range, color map and range, opacity, layers (glacier names, front
 dated grounding lines and their years, flow arrows, particles, speed and elevation contours and their levels), background
 image, time-series points and their trend, the Digitize shapes (and which are plotted over time), the profile or flow line with its travel-time marks, date
 series and reference date, the plots' dates, typed ranges and hidden points or curves, the swipe's date
-and handle, and the place found with the search box.
+and handle, the place found with the search box, and the Mass budget (its gates, picked basins, ticked areas and
+variables, SMB models, gate area and plot).
 Untick **Share links include the Digitize shapes**, under the button, to leave the shapes out; big
 outlines are simplified so the link stays short (at most 6,000 characters for the shapes).
 **Share this animation**, in the Animate section, does the same and adds the animation's area box and
@@ -142,7 +143,9 @@ Hover over any control for a short explanation.
 <img src="Documents/images/panel-catalog.png" align="right" width="300" alt="Hemisphere buttons, collection menu and catalog URL box">
 
 Choose **Northern** or **Southern**, then a collection from the **Collections** menu (the
-highlighted box near the top of the panel; it lists every data set for that hemisphere). The newest
+highlighted box near the top of the panel; it lists every data set for that hemisphere, under the headings
+Velocity, Images, ICESat-2, Surface mass balance, and DEM, bed and masks). Greenland opens on the annual velocity
+mosaics. The newest
 product opens on the map, at the same zoom and place if you switch collections within a hemisphere,
 so you can compare data sets at one glacier (the **⤢** button beside **+** and **−** zooms back out
 to the whole collection). Every product in the collection is outlined on the map, and listed
@@ -434,6 +437,11 @@ ablation (**ablation**: meltwater runoff plus evaporation and sublimation, the s
 climate model (Fettweis et al.), summed from its monthly 1 km product (SMBcorr, RUcorr and EE), on the GIMP ice
 mask. It is display only.
 
+**Greenland surface mass balance and runoff, RACMO2.3p2 ERA5 downscaled to 1 km (1940-2025)** maps the same from the
+RACMO2.3p2 regional climate model (Hofsteenge, Noël et al., 5.5 km monthly on Zenodo), summed by calendar year and
+downscaled to 1 km here with the local SMB-elevation gradient. It lacks the bare-ice albedo correction of Noël's own
+1 km product, so its runoff is low (about 60 Gt/yr for the ice sheet). It is display only.
+
 **Antarctica surface mass balance and ablation** comes from two models, both summed by calendar year and interpolated
 to a 5 km grid inside the MEaSUREs grounded basins and ice shelves (no data elsewhere): **MAR v3.14 ERA5 25 km
 (1979-2025)** (Fettweis; ablation = runoff + sublimation) and **RACMO2.4p1 ERA5 11 km (1960-2025)** (van Dalum et
@@ -464,7 +472,9 @@ ice shelves, basins you add with
 **Pick basins** (click them on the map; again to remove), and each flux gate's basin (the whole basin) with the area
 upstream of each of its gates indented under it. Tick an area to plot it and outline it on the map in its color (a region as its
 basins). Tick the variables: **discharge** through the gate and the **mass balance** (SMB − discharge, at the
-discharge dates; gates only), the MAR **SMB** and **ablation** by calendar year, in Gt/yr on the left axis, and the
+discharge dates; gates only), the **SMB** and **ablation** by calendar year of the **SMB model** ticked, in Gt/yr on the
+left axis: MAR v3.14, RACMO (RACMO2.3p2 downscaled to 1 km in Greenland, its ablation the runoff; RACMO2.4p1 in
+Antarctica), or both, RACMO's curves then a lighter shade of MAR's; and the
 **ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis (Greenland only). The menu beside it switches to the
 **mass** change (Gt, right axis): the height change less the firn-air change of the GSFC-FDM v1.2.1 firn model and
 the bedrock uplift, times 917 kg/m³ and the grounded ice area, by B. Smith's recipe, with its error in the hover
@@ -486,6 +496,12 @@ and ablation are MAR's (25 km on the 5 km grid), and the islands' basin counts i
 the monthly product is better for basin averages, and with it **Basin totals** gives the volume change (km³,
 the height change times the ice area of each cell) since 2020 of all of Greenland, the regions and the basins you
 pick, plotted over every date. It is display only.
+
+**Greenland ICESat-2 ATL15 mass change, firn-air corrected, monthly 10 km** maps the mass change since January 1,
+2020 of each 10 km cell (**mass**, kg/m², the same as mm of water; red where mass is lost) by B. Smith's recipe:
+the height change less the firn-air change (GSFC-FDM v1.2.1) and the bedrock uplift, times 917 kg/m³ and the
+cell's grounded ice fraction, per true area; **massfacsigma** is the firn-air error. These are the grids the Mass
+budget sums for a gate's area. It is display only.
 
 ### Save a figure
 

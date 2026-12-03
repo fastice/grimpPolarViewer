@@ -9,18 +9,21 @@
 // Ticked areas are outlined on the map in their colors; in the plot each has its own pane (at most three; a basin and
 // its gates share one, solid, dashed and dotted in list order) and each variable a color. Clicking a legend entry hides or shows its curve.
 // Gates are drawn here (Draw gate: click points across the glacier, double-click to end; + part adds another line to
-// the same gate, e.g. across a second outlet; drag a vertex to move it). Draw it across the whole glacier: the
-// discharge is through the lines as drawn. The gate's area is its catchment: the cells of the basin its first part lies
-// in whose flow, traced down the newest velocity product in the time range, crosses one of its parts (gateCatchment in
-// fluxGate.js). Basins, regions and Greenland use totals summed offline (tools/makeSmbBasinTotals.py --model mar,
+// the same gate, e.g. across a second outlet; drag a vertex to move it). Gate area (mbGateMode): by default each part is
+// extended along its end segments to the outline of the basin its first part lies in (the glacier basins in
+// Antarctica) and the parts cut the basin, keeping the side the flow comes from (the piece holding most of the
+// catchment traced down the newest velocity product in the time range); or the flow-traced catchment itself, the
+// gate as drawn (gateCatchment in fluxGate.js). The discharge is through the extended (or drawn) lines. Basins, regions and Greenland use totals summed offline (tools/makeSmbBasinTotals.py --model mar,
 // makeAtl15Layers.py totals); a gate's area is summed here, every cell by its true area (regionSum), as is the flux
 // (gateFlux, true lengths).
 // Display only: MAR, ATL15 and BedMachine are not GrIMP products, so nothing here is exported.
 // Per projection: the MAR totals, the area labels, and whether ICESat-2 (Greenland only) is offered.
 const mbSheets = {
-  'EPSG:3413': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb-basinTotals.json', all: 'All of Greenland', is2: true,
+  'EPSG:3413': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb-basinTotals.json',
+    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json', all: 'All of Greenland', is2: true,
     regions: Object.fromEntries(Object.entries({ NW: 'north-west', NO: 'north', NE: 'north-east', CE: 'central east', SE: 'south-east', SW: 'south-west', CW: 'central west' }).map(([k, v]) => [k, `Region ${k} (${v})`])) },
-  'EPSG:3031': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant-basinTotals.json', all: 'All of Antarctica (grounded)', is2: false,
+  'EPSG:3031': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant-basinTotals.json',
+    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant-basinTotals.json', all: 'All of Antarctica (grounded)', is2: false,
     regions: { East: 'East Antarctica', West: 'West Antarctica', Peninsula: 'Antarctic Peninsula' }, shelves: 'Ice shelves' },
 };
 const mbUrls = {
@@ -63,8 +66,9 @@ map.addLayer(new ol.layer.Vector({ source: mbSource, zIndex: 4, style: f => [
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.6)', width: 4.5 }) }),
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 2.5 }) })] }));
 map.addLayer(new ol.layer.Vector({ source: mbGateSource, zIndex: 4, style: f => f.get('area')  // a catchment: shaded cells, then their outline
-  ? (f.getGeometry().getType() === 'MultiPolygon' ? new ol.style.Style({ fill: new ol.style.Fill({ color: f.get('color') + '30' }) })
-    : new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }) }))
+  ? ({ MultiPolygon: new ol.style.Style({ fill: new ol.style.Fill({ color: f.get('color') + '30' }) }),
+      Polygon: new ol.style.Style({ fill: new ol.style.Fill({ color: f.get('color') + '30' }), stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }) }) })[f.getGeometry().getType()]
+    || new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }) })
   : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#ffffff', width: 5 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 2.5 }),
     text: new ol.style.Text({ text: f.get('label'), placement: 'line', font: '700 12px sans-serif', fill: new ol.style.Fill({ color: '#ffffff' }), stroke: new ol.style.Stroke({ color: '#000000', width: 3 }) }) })] }));
 const mbModify = new ol.interaction.Modify({ features: mbPartFeatures, condition: e => !mbDrawI && ol.events.condition.primaryAction(e) });
@@ -118,12 +122,13 @@ function mbAreas() {
 }
 
 function mbLoad() {
-  const code = viewCode, sh = mbSheets[code], json = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+  const code = `${viewCode}|${mbModelsOn()}`, sh = mbSheets[viewCode], json = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
   if (mbLoadCode !== code) { mbLoading = null; mbLoadCode = code; }
-  mbLoading ||= Promise.all([json(sh.mar), sh.is2 ? json(mbUrls.is2) : null])
-    .then(([m, i]) => { if (code !== viewCode) return; mbMar = m; mbIs2 = i; mbSheet = code; mbRefresh(); })
-    .then(() => sh.is2 && code === viewCode ? fetch(mbUrls.is2Mass, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null)
-    .then(j => { if (code !== viewCode) return; mbIs2Mass = j; const o = $('mbIs2Mode') && [...$('mbIs2Mode').options].filter(o => o.value[0] === 'm'); o?.forEach(x => { x.disabled = !j; }); if (j && mbIs2Kind === 'm') mbRefresh(); })
+  const now = () => code === `${viewCode}|${mbModelsOn()}`, models = mbModelsOn();
+  mbLoading ||= Promise.all([Promise.all(models.map(m => json(sh[m]))), sh.is2 ? json(mbUrls.is2) : null])
+    .then(([ts, i]) => { if (!now()) return; mbTot = Object.fromEntries(models.map((m, k) => [m, ts[k]])); mbMar = ts[0]; mbIs2 = i; mbSheet = viewCode; mbRefresh(); })
+    .then(() => sh.is2 && now() ? fetch(mbUrls.is2Mass, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null)
+    .then(j => { if (!now()) return; mbIs2Mass = j; const o = $('mbIs2Mode') && [...$('mbIs2Mode').options].filter(o => o.value[0] === 'm'); o?.forEach(x => { x.disabled = !j; }); if (j && mbIs2Kind === 'm') mbRefresh(); })
     .catch(e => { mbLoading = null; mbLoadCode = null; $('mbNote').textContent = `Could not read the basin totals (${e.message}).`; });
   return mbLoading;
 }
@@ -167,7 +172,7 @@ function mbStartDraw(g = null) {
   mbDrawI.on('drawend', e => { const pts = e.feature.getGeometry().getCoordinates(); setTimeout(() => mbAddPart(pts)); });
   map.addInteraction(mbDrawI);
   $('mbDrawBtn').textContent = 'Cancel drawing';
-  $('mbNote').textContent = `${g ? `Another part of gate ${g.n}` : 'A gate'}: click points across the glacier (it may bend), double-click to end. Draw it across the whole glacier, to slow ice on both sides.`;
+  $('mbNote').textContent = `${g ? `Another part of gate ${g.n}` : 'A gate'}: click points across the glacier (it may bend), double-click to end. ${mbGateMode() === 'basin' ? 'It is extended along its ends to the basin outline.' : 'Draw it across the whole glacier, to slow ice on both sides.'}`;
 }
 function mbStopDraw() {
   if (mbDrawI) map.removeInteraction(mbDrawI);
@@ -220,17 +225,25 @@ function mbGateFeatures() {
       const f = new ol.Feature({ geometry: new ol.geom.LineString(p), gate: g, part: k, color: g.color, label: `G${g.n}${g.parts.length > 1 ? `.${k + 1}` : ''}` });
       mbGateSource.addFeature(f); mbPartFeatures.push(f);
     });
-    if (g.region && mbOn.has(`g${g.n}`)) mbGateSource.addFeatures(mbRegionFeatures(g.region, g.color));
+    if (g.region && mbOn.has(`g${g.n}`))
+      mbGateSource.addFeatures(g.poly ? [new ol.Feature({ geometry: new ol.geom.Polygon([g.poly]), color: g.color, area: true })] : mbRegionFeatures(g.region, g.color));
   }
 }
 // A gate drawn or edited: its basin, then its discharge and its catchment.
 async function mbGateUpdate(g) {
   await mbBasinsOn();
   const p0 = g.parts[0], c0 = cumDist(p0), f = mbBasinAt(alongPath(p0, c0, c0[c0.length - 1] / 2)) || mbBasinAt(p0[0]) || mbBasinAt(p0[p0.length - 1]);
-  // the catchment is traced within the gate's glacier basin in Antarctica (an IMBIE basin holds many glaciers)
-  const gf = viewCode === 'EPSG:3031' ? basinFeatureAt(alongPath(p0, c0, c0[c0.length - 1] / 2), 'glacierBasins') : null;
+  // in Antarctica the gate's glacier basin (an IMBIE basin holds many glaciers): the one under most of 21 points along
+  // its first part (glacier basins are grounded ice only; a gate's middle may be afloat)
+  let gf = null;
+  if (viewCode === 'EPSG:3031') {
+    const hits = new Map();
+    for (let k = 0; k <= 20; k++) { const h = basinFeatureAt(alongPath(p0, c0, c0[c0.length - 1] * k / 20), 'glacierBasins'); if (h) hits.set(h, (hits.get(h) || 0) + 1); }
+    gf = [...hits].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+  }
   g.idx = f ? f.get('idx') : null; g.ring = gf ? basinRing(gf) : f ? basinRing(f) : null;
-  g.ext = g.parts.map(p => p);  // the lines the discharge crosses: the parts as drawn
+  // the lines the discharge crosses: each part extended to the basin outline (basin mode), else as drawn
+  g.ext = mbGateMode() === 'basin' && g.ring ? g.parts.map(p => extendPart(g.ring, p) || p) : g.parts.map(p => p);
   g.fluxKey = null; g.region = null; g.areaKey = null;
   mbGateFeatures();
   await mbGateFlux(g);
@@ -265,22 +278,37 @@ async function mbGateFlux(g) {
     + `${inRange().filter(it => it.assets.vx).length > mbMaxDates ? `, the newest ${mbMaxDates}` : ''}), ± the BedMachine thickness and velocity errors summed as correlated`
     + (low.length ? `; velocity covers under 90% of the ice on ${low.length} dates (gaps filled along the line)` : '') + '.';
   // a part that ends on moving ice misses the discharge past its end (and the catchment beyond it)
-  const ends = res.get(its[its.length - 1]).map(r => Math.max(...r.ends)), fast = ends.map((v, k) => [v, k]).filter(([v]) => v > 100);
+  const ends = res.get(its[its.length - 1]).map(r => Math.max(...r.ends)), fast = ends.map((v, k) => [v, k]).filter(([v, k]) => v > 100 && g.ext[k] === g.parts[k]);  // parts not extended
   if (fast.length) g.note += ` The ice still moves at ${fast.map(([v, k]) => `${Math.round(v)} m/yr at an end${g.parts.length > 1 ? ` of part ${k + 1}` : ''}`).join(', ')}: draw the gate longer, to slow ice on both sides.`;
   await mbGateArea(g, its[its.length - 1]);
   return mbRefresh();
 }
-// The area upstream: the gate's catchment, traced down the newest velocity product in the time range (once per
-// gate shape and product).
+// Gate area: 'basin' (default), the basin outline cut by the extended gate, the side its traced flow comes from; or
+// 'flow', the flow-traced catchment itself.
+const mbGateMode = () => $('mbGateMode').value;
+// the SMB models ticked (at least one): MAR and/or RACMO; their totals in mbTot, mbMar the first's (names, years)
+const mbModelsOn = () => ['mar', 'racmo'].filter(m => $(`mbModel_${m}`).checked);
+let mbTot = {};
+// The area upstream, once per gate shape, mode and product: the catchment traced down the newest velocity product in
+// the time range (the ice whose flow, v at every cell, crosses the gate), then in basin mode the piece of the basin,
+// cut by each extended part, holding most of it. (Testing one point beside the gate against the flux sign, v.n, picks
+// the wrong piece of a long cut across a basin: Kangerlussuaq.)
 async function mbGateArea(g, it) {
-  const key = `${g.parts.flat().map(Math.round).join(',')}|${it.id}`;
+  const mode = g.ring ? mbGateMode() : 'flow', key = `${g.ext.flat().map(Math.round).join(',')}|${mode}|${it.id}`;
   if (g.areaKey === key) return;
   $('mbNote').textContent = `Gate ${g.n}: tracing its catchment down the flow...`;
   try {
-    const reg = await gateCatchment(g.parts, g.ring, it, `gate${g.n}:${key}`);
-    g.region = reg.km2 ? reg : null; g.km2 = reg.km2; g.areaKey = key;
+    const flow = await gateCatchment(g.ext, g.ring, it, `gate${g.n}:${key}`);
+    g.poly = null;
+    if (mode === 'basin') {
+      let poly = g.ring;
+      for (const p of g.ext) { const [a, b] = cutPieces(poly, p); poly = regionInPoly(flow, a) >= regionInPoly(flow, b) ? a : b; }
+      g.poly = poly; g.region = polyRegion(poly, 500, `gate${g.n}:basin:${key}`);
+    } else g.region = flow.km2 ? flow : null;
+    g.km2 = g.region?.km2 || 0; g.areaKey = key;
   } catch (e) { console.error(e); g.region = null; $('mbNote').textContent = `Could not trace the catchment of gate ${g.n}: ${e?.message || e}`; return; }
-  g.note += ` Its area, ${Math.round(g.km2).toLocaleString('en-US')} km\u00b2, is the ${g.ring ? 'basin' : ''} ice whose flow crosses it (${it.id}).`;
+  g.note += ` Its area, ${Math.round(g.km2).toLocaleString('en-US')} km\u00b2, is ${mode === 'basin' ? 'the part of its basin above it (the side its flow comes from)'
+    : `the ${g.ring ? 'basin ' : ''}ice whose flow crosses it`} (${it.id}).`;
   mbGateFeatures();
 }
 
@@ -288,9 +316,12 @@ async function mbGateArea(g, it) {
 // epoch (when ticked), cached on the gate by polygon.
 async function mbGateData(g, years) {
   const reg = g.region, key = reg.key;
-  if (g.mbKey !== key) Object.assign(g, { mbKey: key, mbSmb: new Map(), mbAbl: new Map(), mbIs2: new Map(), mbIs2M: new Map() });
+  if (g.mbKey !== key) Object.assign(g, { mbKey: key, mbSmb: {}, mbAbl: {}, mbIs2: new Map(), mbIs2M: new Map() });
   const todo = [];
-  for (const y of years) if (!g.mbSmb.has(y)) todo.push(Promise.all([smbOver(reg, y, 'SMB'), smbOver(reg, y, 'ablation')]).then(([s, a]) => { g.mbSmb.set(y, s); g.mbAbl.set(y, a); }));
+  for (const m of mbModelsOn()) {  // per model: year -> Gt/yr
+    const S = g.mbSmb[m] ||= new Map(), A = g.mbAbl[m] ||= new Map();
+    for (const y of years) if (!S.has(y)) todo.push(Promise.all([smbOver(reg, y, 'SMB', m), smbOver(reg, y, 'ablation', m)]).then(([s, a]) => { S.set(y, s); A.set(y, a); }));
+  }
   if (mbVarOn.has('icesat') && mbIs2 && mbIs2Kind === 'v') for (const t of mbIs2.times) if (!g.mbIs2.has(t)) todo.push(regionSum(`${mbUrls.is2Cog}${t}.tif`, reg).then(v => g.mbIs2.set(t, v * 1e-9)));
   // mass (kg/m2 per cell, firn-air corrected) and its FAC error, summed linearly as within a basin
   if (mbVarOn.has('icesat') && mbIs2 && mbIs2Kind === 'm') for (const t of mbIs2.times) if (!g.mbIs2M.has(t))
@@ -300,22 +331,31 @@ async function mbGateData(g, years) {
 
 // An area's series of the ticked variables: { area, v (variable), pts [[decimal year, value]], right }.
 function mbAreaSeries(a) {
+  // a series: { area, v (its id: the variable, with ':racmo' for RACMO's), b (the variable), m (the SMB model), pts, right }
   const out = [], yr = y => y + 0.5, byX = (p, q) => p[0] - q[0];
-  const add = (v, pts) => { if (v === 'icesat' && mbIs2Rate) pts = mbRate(pts, mbIs2Rate); if (mbVarOn.has(v) && pts.length) out.push({ area: a, v, pts, right: v === 'icesat' ? mbIs2Right() : !!mbStyle[v].right }); };
+  const add = (b, pts, m = null) => {
+    if (b === 'icesat' && mbIs2Rate) pts = mbRate(pts, mbIs2Rate);
+    if (mbVarOn.has(b) && pts.length) out.push({ area: a, v: m && m !== 'mar' ? `${b}:${m}` : b, b, m, pts, right: b === 'icesat' ? mbIs2Right() : !!mbStyle[b].right });
+  };
   if (a.kind === 'gate') {
     const g = a.g, fl = [...(g.flux || [])].sort((p, q) => p[0].start - q[0].start);
     add('discharge', fl.map(([it, r]) => [midYear(it), r.q]));
-    add('smb', [...(g.mbSmb || [])].map(([y, v]) => [yr(y), v]).sort(byX));
-    add('ablation', [...(g.mbAbl || [])].map(([y, v]) => [yr(y), v]).sort(byX));
-    add('balance', fl.map(([it, r]) => [midYear(it), (g.mbSmb?.get(Math.floor(midYear(it))) ?? NaN) - r.q]).filter(p => Number.isFinite(p[1])));
+    for (const m of mbModelsOn()) {
+      const S = g.mbSmb?.[m], A = g.mbAbl?.[m];
+      add('smb', [...(S || [])].map(([y, v]) => [yr(y), v]).sort(byX), m);
+      add('ablation', [...(A || [])].map(([y, v]) => [yr(y), v]).sort(byX), m);
+      add('balance', fl.map(([it, r]) => [midYear(it), (S?.get(Math.floor(midYear(it))) ?? NaN) - r.q]).filter(p => Number.isFinite(p[1])), m);
+    }
     if (mbIs2Kind === 'm') add('icesat', [...(g.mbIs2M || [])].map(([t, [v, e]]) => [decYear(Date.parse(t)), v, e]).sort(byX));
     else add('icesat', [...(g.mbIs2 || [])].map(([t, v]) => [decYear(Date.parse(t)), v]).sort(byX));
     return out;
   }
-  const smb = a.kind === 'all' ? mbMar.all : a.kind === 'shelves' ? mbMar.shelves : a.kind === 'region' ? mbMar.regions[a.key] : mbMar.basins[a.k].total;
-  const abl = a.kind === 'all' ? mbMar.ablation.all : a.kind === 'shelves' ? mbMar.ablation.shelves : a.kind === 'region' ? mbMar.ablation.regions[a.key] : mbMar.basins[a.k].ablation;
-  add('smb', mbMar.years.map((y, i) => [yr(y), smb[i]]));
-  add('ablation', mbMar.years.map((y, i) => [yr(y), abl[i]]));
+  for (const [m, T] of Object.entries(mbTot)) {
+    const smb = a.kind === 'all' ? T.all : a.kind === 'shelves' ? T.shelves : a.kind === 'region' ? T.regions[a.key] : T.basins[a.k].total;
+    const at = T.ablation || T.runoff, abl = a.kind === 'all' ? at.all : a.kind === 'shelves' ? at.shelves : a.kind === 'region' ? at.regions[a.key] : T.basins[a.k].ablation ?? T.basins[a.k].runoff;  // RACMO Greenland: its runoff
+    if (smb) add('smb', T.years.map((y, i) => [yr(y), smb[i]]), m);
+    if (abl) add('ablation', T.years.map((y, i) => [yr(y), abl[i]]), m);
+  }
   if (a.kind === 'shelves') return out;
   if (mbIs2Kind === 'm' && mbIs2Mass) {
     const m = a.kind === 'all' ? mbIs2Mass.all : a.kind === 'region' ? mbIs2Mass.regions[a.key] : mbIs2Mass.basins[a.k];
@@ -331,7 +371,7 @@ const mbSeries = (all = false) => mbMar ? mbAreas().filter(a => mbOn.has(a.key))
 // The plot's x range: that of the discharge dates when there are any, else the time-bar range of the collection on
 // the map (narrow the time bar to zoom the plot), else that of all the series.
 function mbXRange(ser) {
-  const dated = ser.filter(s => s.v === 'discharge' || s.v === 'balance'), its = inRange();
+  const dated = ser.filter(s => s.b === 'discharge' || s.b === 'balance'), its = inRange();
   if (!dated.length && its.length) {
     const t0 = decYear(Math.min(...its.map(it => +it.start))) - 0.3, t1 = decYear(Math.max(...its.map(it => +it.end))) + 0.3;
     if (ser.some(s => s.pts.some(p => p[0] >= t0 && p[0] <= t1))) return [t0, t1];
@@ -358,7 +398,7 @@ function mbOutline() {
 // Another ice sheet: its totals, and no areas or gates of the last.
 function mbReset() {
   mbStopDraw(); mbSetPick(false); mbDrawGate = null;
-  mbMar = mbIs2 = mbIs2Mass = null; mbSheet = null; mbGateN = 0;
+  mbMar = mbIs2 = mbIs2Mass = null; mbTot = {}; mbSheet = null; mbGateN = 0;
   mbPicked.length = 0; mbGateList.length = 0; mbOff.clear(); mbOn.clear(); mbOn.add('all');
   mbSource.clear(); mbGateSource.clear(); mbPartFeatures.clear();
 }
@@ -415,8 +455,8 @@ function mbTable() {
     tr.querySelector('.btKey').style.background = a.color;
     if (a.dim) tr.querySelector('.btKey').style.opacity = 0.5;
     tr.querySelector('span').textContent = a.label;
-    if (a.indent) tr.cells[1].style.paddingLeft = '1.2em';
-    const s = v && mbAreaSeries(a).find(x => x.v === v);
+    if (a.indent) tr.cells[0].style.paddingLeft = '1.2em';  // the tick box and the name, under the basin's
+    const s = v && mbAreaSeries(a).find(x => x.b === v);  // the first model's
     if (s) { tr.cells[2].textContent = fmt(mean(s.pts.filter(p => Math.floor(p[0]) === y).map(p => p[1]))); tr.cells[3].textContent = fmt(mean(s.pts.filter(p => p[0] >= x0 && p[0] <= x1).map(p => p[1]))); }
     if (a.key[0] === 'b') tr.cells[4].append(link('×', 'Remove this basin', () => { mbPicked.splice(mbPicked.indexOf(a.k), 1); mbOn.delete(a.key); mbRefresh(); }));
     if (a.kind === 'gate') tr.cells[4].append(link('+part', 'Draw another part of this gate (e.g. across another outlet of the basin)', () => mbStartDraw(a.g)),
@@ -460,17 +500,19 @@ function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const css = getComputedStyle(document.documentElement), tok = n => css.getPropertyValue(n).trim();
   const fg = tok('--fg'), muted = tok('--muted'), line = tok('--line');
-  const colorOf = s => s.v === 'discharge' ? s.area.color : mbStyle[s.v].color || fg;
+  const both = mbModelsOn().length > 1, mName = { mar: 'MAR', racmo: 'RACMO' };
+  // RACMO's curves: the variable's color, lighter (mixed half with the panel)
+  const colorOf = s => s.b === 'discharge' ? s.area.color : s.m === 'racmo' && both ? mbLighter(mbStyle[s.b].color || fg, tok('--panel')) : mbStyle[s.b].color || fg;
   ctx.fillStyle = tok('--panel'); ctx.fillRect(0, 0, W, H);
   ctx.font = '12px "Atkinson Hyperlegible", sans-serif'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText('Mass budget: MAR SMB and ablation, discharge (BedMachine), ICESat-2 ATL15', 44, 12, W - 74);
+  ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText(`Mass budget: ${mbModelsOn().map(m => smbModels[viewCode]?.[m]?.name).join(' and ')} SMB and ablation${viewCode === 'EPSG:3413' && mbModelsOn().includes('racmo') ? ' (RACMO: runoff)' : ''}, discharge (BedMachine), ICESat-2 ATL15`, 44, 12, W - 74);
   mbLegendHits = [];
   if (!every.length) { ctx.fillStyle = muted; ctx.fillText('Tick an area and a variable in the Mass budget section.', 60, H / 2); mbGeom = null; return; }
   ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
   const vName = { discharge: 'discharge', smb: 'SMB', ablation: 'ablation', balance: 'mass balance', icesat: mbIs2Kind === 'm' ? (mbIs2Rate ? 'ICESat-2 dM/dt' : 'ICESat-2 mass') : (mbIs2Rate ? 'ICESat-2 dV/dt' : 'ICESat-2 volume') };
   const [x0, x1] = mbXRange(ser.length ? ser : every);
   mbTrends = $('mbTrend').checked ? ser.map(s => ({ s, f: mbTrend(s, x0, x1) })).filter(x => x.f) : [];
-  const unitOf = s => s.v === 'icesat' ? mbIs2Unit() : 'Gt/yr';
+  const unitOf = s => s.b === 'icesat' ? mbIs2Unit() : 'Gt/yr';
   const trendOf = s => { const tr = s && mbTrends.find(x => x.s === s); if (!tr) return '';
     const d = tr.f.se > 0 ? Math.max(0, 1 - Math.floor(Math.log10(tr.f.se))) : 2;
     return ` ${tr.f.rate >= 0 ? '+' : '−'}${Math.abs(tr.f.rate).toFixed(d)} ± ${tr.f.se.toFixed(d)} ${perYear(unitOf(s))}`; };
@@ -492,7 +534,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
   });
   const paneOf = s => panes.find(q => q.keys.includes(s.area.key));
   const dashOf = s => { const q = paneOf(s); return q.keys.length > 1 ? mbGateDashes[q.keys.indexOf(s.area.key) % mbGateDashes.length] : []; };
-  const nameOf = s => (paneOf(s).keys.length > 1 ? (s.area.kind === 'gate' ? `gate ${s.area.g.n} ` : 'basin ') : '') + vName[s.v];
+  const nameOf = s => (paneOf(s).keys.length > 1 ? (s.area.kind === 'gate' ? `gate ${s.area.g.n} ` : 'basin ') : '') + vName[s.b] + (both && s.m ? ` (${mName[s.m]})` : '');
   const L = Math.max(44, ...panes.map(q => yAxisLeft(ctx, ...q.l))), pw = W - L - R;
   for (const q of panes) {  // legend rows, measured from the top of the pane's legend (dy)
     ctx.font = '600 11px "Atkinson Hyperlegible", sans-serif';
@@ -536,7 +578,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
     ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.strokeRect(L, T, pw, ph);
     ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
     for (const s of q.on) {
-      const st = mbStyle[s.v], Y = s.right ? YR : YL, pts = s.pts.filter(inX);
+      const st = mbStyle[s.b], Y = s.right ? YR : YL, pts = s.pts.filter(inX);
       ctx.strokeStyle = colorOf(s); ctx.lineWidth = st.width || 1.6; ctx.setLineDash(dashOf(s));
       ctx.beginPath(); pts.forEach(([t, v], j) => { if (j) ctx.lineTo(X(t), Y(v)); else ctx.moveTo(X(t), Y(v)); }); ctx.stroke(); ctx.setLineDash([]);
       if (st.marker) for (const [t, v] of pts) { ctx.fillStyle = colorOf(s); tsMarker(ctx, st.marker, X(t), Y(v), 3, true); }
@@ -554,7 +596,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
     ctx.fillStyle = fg; ctx.fillText(q.label, L + 13 * q.as.length, q.title[1]);
     ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
     for (const { s, text, at: [x, yy], off } of q.legend) {
-      const st = mbStyle[s.v];
+      const st = mbStyle[s.b];
       ctx.globalAlpha = off ? 0.3 : 1;
       ctx.strokeStyle = colorOf(s); ctx.lineWidth = st.width || 1.6; ctx.setLineDash(dashOf(s));
       ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + 22, yy); ctx.stroke(); ctx.setLineDash([]);
@@ -571,8 +613,8 @@ function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
     for (const q of panes) { ctx.beginPath(); ctx.moveTo(X(mbHover), q.T); ctx.lineTo(X(mbHover), q.T + ph); ctx.stroke(); }
     ctx.setLineDash([]);
     const rows = near.map(([s, [t, v, e]]) => {
-      const err = s.v === 'discharge' || s.v === 'balance' ? [...(s.area.g?.flux || [])].find(([it]) => midYear(it) === t)?.[1].e : e;
-      return `${s.area.label}: ${vName[s.v]} ${fmtVal(+v.toPrecision(4))}${err ? ` ± ${fmtVal(+err.toPrecision(2))}` : ''} ${unitOf(s)} (${t.toFixed(2)})`;
+      const err = s.b === 'discharge' || s.b === 'balance' ? [...(s.area.g?.flux || [])].find(([it]) => midYear(it) === t)?.[1].e : e;
+      return `${s.area.label}: ${vName[s.b]}${both && s.m ? ` (${mName[s.m]})` : ''} ${fmtVal(+v.toPrecision(4))}${err ? ` ± ${fmtVal(+err.toPrecision(2))}` : ''} ${unitOf(s)} (${t.toFixed(2)})`;
     });
     if (rows.length) {
       const w = Math.max(...rows.map(r => ctx.measureText(r).width)) + 12, h = rows.length * 15 + 6, bx = Math.min(X(mbHover) + 8, W - w - 4), by = panes[0].T + 4;
@@ -616,12 +658,50 @@ $('mbCanvas').onclick = e => {  // a legend entry hides or shows its curve
   if (!mbOff.delete(h.id)) mbOff.add(h.id);
   mbTable(); mbDraw();
 };
+// Share: the Mass budget as one parameter (null when it is untouched): gates (number, parts in m), picked basins,
+// ticked areas, variables, curves hidden, ICESat-2 mode, SMB models, gate-area mode, trend fit, plot shown.
+function mbShareState() {
+  if (!mbSheets[viewCode] || (!mbGateList.length && !mbPicked.length && $('mbPlot').hidden)) return null;
+  return { g: mbGateList.map(g => [g.n, g.parts.map(p => p.map(q => q.map(Math.round)))]), p: [...mbPicked], on: [...mbOn], v: [...mbVarOn], off: [...mbOff],
+    i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', s: $('mbPlot').hidden ? 0 : 1 };
+}
+async function mbShareRestore(st) {
+  try {
+    $('mbSec').open = true;
+    for (const m of ['mar', 'racmo']) $(`mbModel_${m}`).checked = (st.m?.length ? st.m : ['mar']).includes(m);
+    if (st.a) $('mbGateMode').value = st.a;
+    if (st.v) { mbVarOn.clear(); st.v.forEach(v => mbVarOn.add(v)); for (const b of document.querySelectorAll('#mbVars input')) b.checked = mbVarOn.has(b.dataset.v); }
+    if (st.i) { mbIs2Kind = st.i[0]; mbIs2Rate = +st.i.slice(1); $('mbIs2Mode').value = st.i; }
+    if (st.t) { $('mbTrend').checked = true; $('mbTrendFit').value = st.t; }
+    mbOff.clear(); (st.off || []).forEach(k => mbOff.add(k));
+    mbPicked.length = 0; mbPicked.push(...(st.p || []));
+    mbMar = null; mbTot = {}; mbLoading = null; mbLoadCode = null;
+    await mbLoad();
+    for (const [n, parts] of st.g || []) { mbGateList.push({ n, color: mbGateColors[(n - 1) % mbGateColors.length], parts }); mbGateN = Math.max(mbGateN, n); }
+    mbOn.clear(); (st.on || ['all']).forEach(k => mbOn.add(k));
+    if (st.s) mbShowPlot(true);
+    for (const g of mbGateList) await mbGateUpdate(g);
+    mbRefresh();
+  } catch (e) { console.error(e); $('mbNote').textContent = `Could not restore the shared Mass budget (${e?.message || e}).`; }
+}
 function mbShowPlot(show) { $('mbPlot').hidden = !show; $('mbShow').textContent = show ? 'Hide plot' : 'Show plot'; if (show) mbDraw(); }
 $('mbShow').onclick = () => mbShowPlot($('mbPlot').hidden);
 $('mbTrend').onchange = $('mbTrendFit').onchange = () => mbDraw();
 $('mbHide').onclick = () => mbShowPlot(false);
 $('mbPickBtn').onclick = () => mbSetPick(!mbPick);
 $('mbDrawBtn').onclick = () => { if (mbDrawI) { mbStopDraw(); mbDrawGate = null; mbRefresh(); } else mbStartDraw(); };
+// SMB models ticked: their totals (one at least), and the gates' sums for them
+for (const m of ['mar', 'racmo']) $(`mbModel_${m}`).onchange = () => {
+  if (!mbModelsOn().length) $(`mbModel_${m}`).checked = true;
+  mbMar = null; mbTot = {}; mbLoading = null; mbLoadCode = null; mbRefresh();
+};
+// a color mixed half with another (hex #rrggbb or a CSS color the canvas resolves)
+function mbLighter(c, bg) {
+  const hex = x => { const d = document.createElement('canvas').getContext('2d'); d.fillStyle = x; return d.fillStyle; };
+  const p = h => [1, 3, 5].map(i => parseInt(hex(h).slice(i, i + 2), 16)), a = p(c), b = p(bg);
+  return `rgb(${a.map((v, i) => Math.round((v + b[i]) / 2)).join(',')})`;
+}
+$('mbGateMode').onchange = () => { for (const g of mbGateList) mbGateUpdate(g); };
 $('mbClear').onclick = () => { for (const k of mbPicked) mbOn.delete(`b${k}`); mbPicked.length = 0; mbRefresh(); };
 $('mbSec').addEventListener('toggle', () => { if (!$('mbSec').open) { if (mbPick) mbSetPick(false); if (mbDrawI) mbStopDraw(); } else mbRefresh(); });
 floatingPlot($('mbPlot'), $('mbDrag'), $('mbSize'), () => mbDraw());

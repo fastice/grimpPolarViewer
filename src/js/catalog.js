@@ -134,6 +134,7 @@ async function loadCatalog(href, push = true, file = null) {
   if (siteMode && items.length && !want) setStatus($('status').textContent + siteHint);
   if (carry) restoreTsPoints(carry);
   mbRefresh();  // the Mass budget section is for Greenland and Antarctic views
+  if (sv?.mb) mbShareRestore(sv.mb);
   // shared points and plotted shapes, back in their order (so they keep their colors)
   const shapes = sv?.dg ? dgFromShare(sv.dg, sv.dgn, sv.dgc) : [];
   const areas = (sv?.tsa || []).filter(([k]) => shapes[k]).sort((a, b) => a[1] - b[1]), pts = [...(sv?.pts || [])];
@@ -349,7 +350,7 @@ function pickAsset(it) {
   // A link can choose the starting asset with &asset=<name>; it applies to the first item shown.
   const wanted = startAsset && keys.includes(startAsset) ? startAsset : null;
   startAsset = null;
-  $('asset').value = wanted || (keys.includes(prev) ? prev : (['image', 'vv', 'gamma0', 'smb', 'thickness', 'dh'].find(k => keys.includes(k)) || keys[0] || ''));
+  $('asset').value = wanted || (keys.includes(prev) ? prev : (['image', 'vv', 'gamma0', 'smb', 'thickness', 'dh', 'mass'].find(k => keys.includes(k)) || keys[0] || ''));
   return $('asset').value;
 }
 
