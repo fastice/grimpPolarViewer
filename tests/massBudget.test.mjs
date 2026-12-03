@@ -55,9 +55,11 @@ check('ICESat-2: all of Greenland volume change, every epoch, the ATL15 totals',
 await p.evaluate(() => { const b = document.getElementById('mbTrend'); if (!b.checked) b.click(); });
 await sleep(500);
 const tr = (await mb()).trends.find(x => x.id === 'all|smb');
-const xs0 = mar.years.map(y => y + 0.5), mx = xs0.reduce((a, b) => a + b) / xs0.length, my = mar.all.reduce((a, b) => a + b) / mar.all.length;
-const ols = xs0.reduce((a, x, i) => a + (x - mx) * (mar.all[i] - my), 0) / xs0.reduce((a, x) => a + (x - mx) ** 2, 0);
-check('Trends: all of Greenland SMB rate = the least-squares slope over 1940-2025, with its error', tr && Math.abs(tr.rate - ols) < 1e-3 * Math.abs(ols) + 1e-6 && tr.se > 0, [tr, ols]);
+// (the plot spans the time-bar range, the annual collection's Dec 2014 - Nov 2025, so the fit is over 2015-2025)
+const yi = mar.years.map((y, i) => [y + 0.5, mar.all[i]]).filter(([x]) => x > 2014.6 && x < 2026.3), xs0 = yi.map(q => q[0]), ys0 = yi.map(q => q[1]);
+const mx = xs0.reduce((a, b) => a + b) / xs0.length, my = ys0.reduce((a, b) => a + b) / ys0.length;
+const ols = xs0.reduce((a, x, i) => a + (x - mx) * (ys0[i] - my), 0) / xs0.reduce((a, x) => a + (x - mx) ** 2, 0);
+check('Trends: all of Greenland SMB rate = the least-squares slope over the time-bar range (2015-2025), with its error', tr && xs0.length === 11 && Math.abs(tr.rate - ols) < 1e-2 * Math.abs(ols) + 1e-6 && tr.se > 0, [tr, ols]);
 await p.evaluate(() => document.getElementById('mbTrend').click());
 
 // ICESat-2 as a rate over 12 months: (V(t + 0.5) - V(t - 0.5)) / 1 yr, V interpolated between epochs

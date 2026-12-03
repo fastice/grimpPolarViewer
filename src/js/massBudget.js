@@ -161,6 +161,8 @@ function mbAddPart(pts) {
   let g = g0;
   if (!g) {
     g = { n: ++mbGateN, color: mbGateColors[(mbGateN - 1) % mbGateColors.length], parts: [] };
+    // the first gate replaces the ice sheet in the plot: its totals (hundreds of Gt/yr) would squash the gate's curves
+    if (!mbGateList.length) mbOn.delete('all');
     mbGateList.push(g); mbOn.add(`g${g.n}`);
   }
   g.parts.push(pts);
@@ -207,7 +209,11 @@ async function mbGateFlux(g) {
       if (!fluxCache.has(ck)) fluxCache.set(ck, gateFlux(pl, it).catch(e => { fluxCache.delete(ck); throw e; }));
       return fluxCache.get(ck);
     })).then(per => res.set(it, per))), 4, (k, r, count) => { if (g.fluxKey === key) $('mbNote').textContent = `Gate ${g.n}: discharge for ${count} of ${its.length} dates (${shown})...`; });
-  } catch (e) { $('mbNote').textContent = `Could not compute the discharge of gate ${g.n}: ${e.message}`; g.fluxKey = null; return; }
+  } catch (e) {  // e may not be an Error (a failed tile decode); a product replaced in place can leave stale cached pieces
+    console.error(e);
+    $('mbNote').textContent = `Could not compute the discharge of gate ${g.n}: ${e?.message || e || 'a velocity file could not be read'}. If its files were updated recently, clear the browser's cached files and reload.`;
+    g.fluxKey = null; return;
+  }
   if (g.fluxKey !== key) return;
   // each part's direction: the sign of its flux summed over the dates (the ice leaves the area through every part)
   g.dirs = lines.map((_, p) => Math.sign([...res.values()].reduce((s, per) => s + per[p].q, 0)) || 1);
@@ -278,9 +284,15 @@ function mbAreaSeries(a) {
 }
 // The plotted series: those of the ticked areas, less the curves hidden from the legend (all: with them).
 const mbSeries = (all = false) => mbMar ? mbAreas().filter(a => mbOn.has(a.key)).flatMap(mbAreaSeries).filter(s => all || !mbOff.has(`${s.area.key}|${s.v}`)) : [];
-// The plot's x range: that of the discharge dates when there are any, else of all the series.
+// The plot's x range: that of the discharge dates when there are any, else the time-bar range of the collection on
+// the map (narrow the time bar to zoom the plot), else that of all the series.
 function mbXRange(ser) {
-  const dated = ser.filter(s => s.v === 'discharge' || s.v === 'balance'), xr = (dated.length ? dated : ser).flatMap(s => s.pts.map(p => p[0]));
+  const dated = ser.filter(s => s.v === 'discharge' || s.v === 'balance'), its = inRange();
+  if (!dated.length && its.length) {
+    const t0 = decYear(Math.min(...its.map(it => +it.start))) - 0.3, t1 = decYear(Math.max(...its.map(it => +it.end))) + 0.3;
+    if (ser.some(s => s.pts.some(p => p[0] >= t0 && p[0] <= t1))) return [t0, t1];
+  }
+  const xr = (dated.length ? dated : ser).flatMap(s => s.pts.map(p => p[0]));
   let x0 = Math.min(...xr) - 0.3, x1 = Math.max(...xr) + 0.3;
   if (!(x1 > x0)) { x0 -= 1; x1 += 1; }
   return [x0, x1];
@@ -332,7 +344,7 @@ async function mbRefresh() {
     const years = [];
     for (let y = Math.max(y0, sy[0]); y <= Math.min(y1, sy[1]); y++) years.push(y);
     $('mbNote').textContent = 'Summing the area upstream of the gates...';
-    try { await Promise.all(gates.map(g => mbGateData(g, years))); } catch (e) { $('mbNote').textContent = `Could not sum the upstream area: ${e.message}`; return; }
+    try { await Promise.all(gates.map(g => mbGateData(g, years))); } catch (e) { console.error(e); $('mbNote').textContent = `Could not sum the upstream area: ${e?.message || e}`; return; }
     if (token !== mbToken) return;
     notes(); mbTable();
   }
@@ -406,7 +418,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
     return ` ${tr.f.rate >= 0 ? '+' : '\u2212'}${Math.abs(tr.f.rate).toFixed(d)} \u00b1 ${tr.f.se.toFixed(d)} ${perYear(unitOf(s))}`; };
   let lx = 44, ly = 28;
   const legend = every.map(s => {
-    const text = `${aName(s.area)}: ${vName[s.v]}${trendOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`, w = 28 + ctx.measureText(text).width + 12;
+    const text = `${aName(s.area)}: ${vName[s.v]}${s.right ? ' (right axis)' : ''}${trendOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`, w = 28 + ctx.measureText(text).width + 12;
     if (lx + w > W - 10 && lx > 44) { lx = 44; ly += 15; }
     const at = [lx, ly]; lx += w;
     mbLegendHits.push({ x: at[0] - 2, y: at[1] - 7, w: w - 8, h: 14, id: `${s.area.key}|${s.v}` });
@@ -461,6 +473,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
     ctx.globalAlpha = off ? 0.3 : s.area.dim ? 0.55 : 1;
     ctx.strokeStyle = s.area.color; ctx.lineWidth = st.width || 1.6; ctx.setLineDash(st.dash);
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 22, y); ctx.stroke(); ctx.setLineDash([]);
+    if (st.marker) { ctx.fillStyle = s.area.color; tsMarker(ctx, st.marker, x + 11, y, 3.5, true); }  // the curve's symbol too
     ctx.fillStyle = fg; ctx.fillText(text, x + 26, y);
     if (off) { ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 26, y); ctx.lineTo(x + 26 + ctx.measureText(text).width, y); ctx.stroke(); }
     ctx.globalAlpha = 1;
