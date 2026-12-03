@@ -6,7 +6,7 @@ scientists draw them: centered on the pole, in polar stereographic coordinates.
 
 Created by Ian Joughin and Scott Henderson ([@scottyhq](https://github.com/scottyhq)).
 
-**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (10 minutes, narrated, with captions and
+**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (11 minutes, narrated, with captions and
 chapters): collections, colors, the time bar, time-series and profile plots with trends and change, flow lines,
 Plot style, saving plot settings and Python, map layers, strain rates, figures, animation, swipe, sharing and
 embedding, place search, Measure and Digitize, download, Save for QGIS, in Greenland and at Pine Island Glacier.
