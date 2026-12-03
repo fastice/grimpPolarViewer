@@ -439,6 +439,7 @@ $('pfAt').onkeydown = e => { if (e.key === 'Enter') $('pfAtGo').click(); };
 $('pfClear').onclick = () => { if (drawKind === 'profile' || drawKind === 'flow') stopDraw(); clearProfile(); };
 $('pfShow').onclick = () => setPfPlot($('pfPlot').hidden);
 $('pfHide').onclick = () => setPfPlot(false);
+$('pfKill').onclick = () => $('pfClear').click();  // close the plot and remove its lines
 $('pfIts').onchange = () => refreshProfileIts();  // every line
 $('pfElevOn').onchange = () => refreshProfileElev();
 $('pfYrOn').onchange = $('pfYrStep').onchange = () => travelMarks();

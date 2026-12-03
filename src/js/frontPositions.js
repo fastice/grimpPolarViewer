@@ -92,7 +92,7 @@ function drawFrontPositions(canvas = $('fpCanvas'), scale = window.devicePixelRa
 }
 for (const l of [frontsLayer, glLayer]) { l.on(['change', 'change:visible'], refreshFrontPositions); l.getSource().on('change', refreshFrontPositions); }
 $('fpShow').onclick = () => { $('fpPlot').hidden = !$('fpPlot').hidden; if (!$('fpPlot').hidden) drawFrontPositions(); };
-$('fpHide').onclick = () => { $('fpPlot').hidden = true; };
+$('fpHide').onclick = $('fpKill').onclick = () => { $('fpPlot').hidden = true; };  // it follows the profile line: nothing of its own to clear
 $('fpPng').onclick = () => {
   const c = document.createElement('canvas'); c.style.width = `${$('fpCanvas').clientWidth || 600}px`; c.style.height = `${$('fpCanvas').clientHeight || 285}px`;
   document.body.append(c); drawFrontPositions(c, 2); c.remove();

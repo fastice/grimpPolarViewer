@@ -92,4 +92,10 @@ const rs = await series('all', 'smb:racmo'), ms = await series('all', 'smb');
 check('both models: RACMO SMB (its totals) beside MAR\'s', rs && ms && same(rs.pts, racmo.all, racmo.years.map(y => y + 0.5)) && same(ms.pts, mar.all, mar.years.map(y => y + 0.5)), [rs?.pts.length, ms?.pts.length]);
 await p.evaluate(() => document.getElementById('mbModel_mar').click()); await sleep(1500);
 check('RACMO alone: no MAR curves', !(await mb()).series.some(s => s.v === 'smb') && !!(await series('all', 'smb:racmo')));
+await p.evaluate(() => document.getElementById('mbModel_mar').click()); await sleep(1500);
+await p.screenshot({ path: new URL('./out/massBudget/plotHeader.png', import.meta.url).pathname, clip: await p.$eval('#mbPlot', e => { const b = e.getBoundingClientRect(); return { x: b.x + b.width - 120, y: b.y, width: 120, height: 40 }; }) }).catch(() => {});
+// the trash button: closes the plot, drops the picked basins, back to all of Greenland
+await p.click('#mbKill'); await sleep(800);
+const killed = await mb();
+check('the plot\'s trash button closes it and clears the picked basins', !killed.plot && !killed.picked.length && killed.on.join() === 'all', { plot: killed.plot, picked: killed.picked, on: killed.on });
 await finish(browser);

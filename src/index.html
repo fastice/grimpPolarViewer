@@ -441,24 +441,28 @@
   <div id="swipe" hidden><div class="swline"></div><span id="swLeft" class="swlab"></span><span id="swRight" class="swlab"></span>
     <div id="swHandle" tabindex="0" role="slider" aria-label="Swipe line position">&#x2194;</div></div>
   <div id="tsPlot" class="tsplot" hidden>
+    <button id="tsKill" type="button" class="link tskill" title="Close the plot and remove its points" aria-label="Close the plot and remove its points"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6l.7-9.5M7 6.5v5M9 6.5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button id="tsHide" type="button" class="link tsclose" title="Hide the plot (Show plot brings it back)">&times;</button>
     <div id="tsDrag" class="tsdrag" title="Drag to move the plot (resize it by its bottom-right corner); double-click to put it back">&#x2725;</div>
     <div id="tsSize" class="tssize" title="Drag to resize the plot; double-click the move grip to put it back"></div>
     <canvas id="tsCanvas"></canvas>
   </div>
   <div id="pfPlot" class="tsplot" hidden>
+    <button id="pfKill" type="button" class="link tskill" title="Close the plot and remove its lines" aria-label="Close the plot and remove its lines"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6l.7-9.5M7 6.5v5M9 6.5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button id="pfHide" type="button" class="link tsclose" title="Hide the plot (Show plot brings it back)">&times;</button>
     <div id="pfDrag" class="tsdrag" title="Drag to move the plot (resize it by its bottom-right corner); double-click to put it back">&#x2725;</div>
     <div id="pfSize" class="tssize" title="Drag to resize the plot; double-click the move grip to put it back"></div>
     <canvas id="pfCanvas"></canvas>
   </div>
   <div id="fpPlot" class="tsplot" hidden>
+    <button id="fpKill" type="button" class="link tskill" title="Close the plot (it follows the profile line)" aria-label="Close the plot (it follows the profile line)"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6l.7-9.5M7 6.5v5M9 6.5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button id="fpHide" type="button" class="link tsclose" title="Hide the plot (Fronts along the line brings it back)">&times;</button>
     <div id="fpDrag" class="tsdrag" title="Drag to move the plot (resize it by its bottom-right corner); double-click to put it back">&#x2725;</div>
     <div id="fpSize" class="tssize" title="Drag to resize the plot; double-click the move grip to put it back"></div>
     <canvas id="fpCanvas"></canvas>
   </div>
   <div id="mbPlot" class="tsplot" hidden>
+    <button id="mbKill" type="button" class="link tskill" title="Close the plot and remove its gates and picked basins" aria-label="Close the plot and remove its gates and picked basins"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6l.7-9.5M7 6.5v5M9 6.5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button id="mbHide" type="button" class="link tsclose" title="Hide the plot (Show plot in Mass budget brings it back)">&times;</button>
     <div id="mbDrag" class="tsdrag" title="Drag to move the plot (resize it by its bottom-right corner); double-click to put it back">&#x2725;</div>
     <div id="mbSize" class="tssize" title="Drag to resize the plot; double-click the move grip to put it back"></div>

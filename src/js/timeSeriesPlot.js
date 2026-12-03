@@ -609,6 +609,7 @@ function setTsPlot(show) {
   if (show) drawTsPlot();
 }
 $('tsHide').onclick = () => setTsPlot(false);
+$('tsKill').onclick = () => $('tsClear').click();  // close the plot and remove its points
 function floatingPlot(plot, grip, corner, redraw) {
   // Drag the grip to move the plot anywhere over the map; double-click it to put the plot back.
   let d = null;

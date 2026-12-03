@@ -688,6 +688,11 @@ function mbShowPlot(show) { $('mbPlot').hidden = !show; $('mbShow').textContent 
 $('mbShow').onclick = () => mbShowPlot($('mbPlot').hidden);
 $('mbTrend').onchange = $('mbTrendFit').onchange = () => mbDraw();
 $('mbHide').onclick = () => mbShowPlot(false);
+$('mbKill').onclick = () => {  // close the plot, delete the gates and picked basins, back to the ice sheet
+  mbStopDraw(); mbSetPick(false); mbDrawGate = null;
+  mbGateList.length = 0; mbPicked.length = 0; mbOff.clear(); mbOn.clear(); mbOn.add('all');
+  mbGateFeatures(); mbShowPlot(false); mbRefresh();
+};
 $('mbPickBtn').onclick = () => mbSetPick(!mbPick);
 $('mbDrawBtn').onclick = () => { if (mbDrawI) { mbStopDraw(); mbDrawGate = null; mbRefresh(); } else mbStartDraw(); };
 // SMB models ticked: their totals (one at least), and the gates' sums for them
