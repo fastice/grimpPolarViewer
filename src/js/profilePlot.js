@@ -78,26 +78,27 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
   const label = `${ref ? `Change in ${pfKey} from ${fmtDate(ref.it.start)}` : pfKey}${unit ? ` (${unit})` : ''}`;
   const itsOf = pl => !ref && $('pfIts').checked && pl.its?.key === pfKey ? pl.its : null;
   const elevOf = pl => pl.elev?.line === pl.line && $('pfElevOn').checked ? pl.elev : null;
-  const its0 = lines.map(itsOf).find(Boolean), anyElev = lines.some(elevOf);
+  const bedOf = pl => pl.bed?.line === pl.line && $('pfBedOn').checked ? pl.bed : null;
+  const its0 = lines.map(itsOf).find(Boolean), anyElev = lines.some(elevOf), anyBed = lines.some(bedOf);
   const tc = plotSt.pfTitleAlign === 'center';
   ctx.font = plotFont(12); ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = tc ? 'center' : 'left';
-  ctx.fillText(plotLabel('pfTitle', `${multi ? 'Profiles' : lines[0].flow ? 'Flow line' : 'Profile A to B'}: ${label}` + (anyElev ? '; elevation (brown, right axis)' : '') + (!its0 ? '' : its0.annual ? `; ITS_LIVE (dashed grey): ${its0.year} annual mosaic`
+  ctx.fillText(plotLabel('pfTitle', `${multi ? 'Profiles' : lines[0].flow ? 'Flow line' : 'Profile A to B'}: ${label}` + (anyElev || anyBed ? `; ${[anyElev && 'elevation (brown)', anyBed && 'BedMachine bed (slate)'].filter(Boolean).join(' and ')}, right axis` : '') + (!its0 ? '' : its0.annual ? `; ITS_LIVE (dashed grey): ${its0.year} annual mosaic`
     : `; ITS_LIVE (grey): pairs spanning ${fmtDate(new Date((+its0.it.start + +its0.it.end) / 2))}`)), tc ? 44 + Math.max(60, W - 74) / 2 : 44, 14 * k, Math.max(60, W - 74));  // right of the move grip, clear of the close x
   ctx.textAlign = 'left';
   // each panel's x range (the whole line, or as set on the x slider; plotted km: from a flow line's point,
   // or from A) and y range (from the GrIMP curves in that x range, ITS_LIVE clipped to it, or ITS_LIVE alone)
   const P = lines.map(pl => {
     const km = pfLen(pl) / 1000, xFull = [pl.off / 1000, pl.off / 1000 + km], [xa, xb] = pl.ax.typed || xFull;
-    const inX = dm => (dm + pl.off) / 1000 >= xa - 1e-9 && (dm + pl.off) / 1000 <= xb + 1e-9, its = itsOf(pl), elev = elevOf(pl);
+    const inX = dm => (dm + pl.off) / 1000 >= xa - 1e-9 && (dm + pl.off) / 1000 <= xb + 1e-9, its = itsOf(pl), elev = elevOf(pl), bed = bedOf(pl);
     let y0 = Infinity, y1 = -Infinity;
     const span = (d, vs) => { for (let k = 0; k < vs.length; k++) { const v = vs[k]; if (Number.isFinite(v) && inX(d[k])) { if (v < y0) y0 = v; if (v > y1) y1 = v; } } };
     for (const c of pfCurves) { const v = dv(pl, c); if (v && !c.off) span(pl.vals.get(c.href).d, v); }
     if (y0 > y1) for (const c of pfCurves) { const v = dv(pl, c); if (v) span(pl.vals.get(c.href).d, v); }  // every curve hidden: keep their axes
     if (y0 > y1 && its) for (const p of its.pairs) span(its.d, p.v);
     let z0 = Infinity, z1 = -Infinity;
-    if (elev) for (let k = 0; k < elev.v.length; k++) { const v = elev.v[k]; if (Number.isFinite(v) && inX(elev.d[k])) { z0 = Math.min(z0, v); z1 = Math.max(z1, v); } }
+    for (const e of [elev, bed]) if (e) for (let k = 0; k < e.v.length; k++) { const v = e.v[k]; if (Number.isFinite(v) && inX(e.d[k])) { z0 = Math.min(z0, v); z1 = Math.max(z1, v); } }
     if (z0 <= z1) { if (z0 === z1) { z0 -= 1; z1 += 1; } const zp = (z1 - z0) * 0.06; z0 -= zp; z1 += zp; }
-    return { pl, xFull, xa, xb, inX, its, elev, y0, y1, z0, z1, zOn: z0 <= z1 };
+    return { pl, xFull, xa, xb, inX, its, elev, bed, y0, y1, z0, z1, zOn: z0 <= z1 };
   });
   const pad = q => { if (q.y0 > q.y1) return; if (q.y0 === q.y1) { q.y0 -= 1; q.y1 += 1; } const yp = (q.y1 - q.y0) * 0.06; q.y0 -= yp; q.y1 += yp; };
   if (same) {  // one y range over every panel
@@ -154,7 +155,7 @@ function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 
 }
 // One line's panel: grid, curves, ITS_LIVE, elevation (right axis), front crossings, travel-time marks.
 function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, dv, multi, scr, k }) {
-  const { pl, xa, xb, y0, y1, z0, z1, zOn, its, elev } = q;
+  const { pl, xa, xb, y0, y1, z0, z1, zOn, its, elev, bed } = q;
   if (y0 > y1) {
     ctx.fillStyle = muted; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(!pfCurves.length ? 'No curves: show a product to add one' : pfCurves.some(c => pl.vals.get(c.href) === null || !pl.vals.has(c.href)) ? 'Reading values...' : 'No data along the line', L + 10, T + ph / 2);
@@ -195,7 +196,9 @@ function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, 
   else if (its) { ctx.strokeStyle = 'rgba(140, 140, 140, 0.45)'; ctx.lineWidth = plotLw(1); for (const p of its.pairs) path(its.d, p.v); }
   if (ref) { ctx.strokeStyle = fg; ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(L + pw, Y(0)); ctx.stroke(); ctx.setLineDash([]); }
   const shown = c => selected && c.href === selected.assets[pfKey]?.href;
-  if (zOn) { ctx.strokeStyle = halo; ctx.lineWidth = plotLw(4); path(elev.d, elev.v, Z); ctx.strokeStyle = brown; ctx.lineWidth = plotLw(2); path(elev.d, elev.v, Z); }
+  for (const [e, col] of [[bed, '#6f8193'], [elev, brown]]) if (zOn && e) {  // bed (slate) under the surface (brown)
+    ctx.strokeStyle = halo; ctx.lineWidth = plotLw(4); path(e.d, e.v, Z); ctx.strokeStyle = col; ctx.lineWidth = plotLw(2); path(e.d, e.v, Z);
+  }
   for (const c of [...pfCurves.filter(c => !shown(c)), ...pfCurves.filter(shown)]) {  // the shown product on top
     const v = dv(pl, c);
     if (!v || c.off) continue;
@@ -441,7 +444,7 @@ $('pfShow').onclick = () => setPfPlot($('pfPlot').hidden);
 $('pfHide').onclick = () => setPfPlot(false);
 $('pfKill').onclick = () => $('pfClear').click();  // close the plot and remove its lines
 $('pfIts').onchange = () => refreshProfileIts();  // every line
-$('pfElevOn').onchange = () => refreshProfileElev();
+$('pfElevOn').onchange = $('pfBedOn').onchange = () => refreshProfileElev();
 $('pfYrOn').onchange = $('pfYrStep').onchange = () => travelMarks();
 $('pfItsDt').onchange = () => refreshProfileIts();
 $('pfSec').addEventListener('toggle', () => { if (!$('pfSec').open && (drawKind === 'profile' || drawKind === 'flow')) stopDraw(); });

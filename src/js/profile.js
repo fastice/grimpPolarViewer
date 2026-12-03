@@ -148,17 +148,19 @@ function setEnds(pl) {
   });
   map.addInteraction(pl.ends);
 }
-// GrIMP DEM elevation along a line (every line when none is given), plotted on a right y axis (Greenland views, when ticked)
+// GrIMP DEM elevation (Greenland views) and BedMachine bed along a line (every line when none is given), plotted on a
+// right y axis when ticked. The bed is display only (not a GrIMP product): it is not exported.
 async function refreshProfileElev(pl) {
   if (!pl) { for (const l of pfShownLines()) refreshProfileElev(l); if (!pfShownLines().length) drawProfile(); return; }
   const token = ++pl.elevToken;
-  if (viewCode !== 'EPSG:3413' || !$('pfElevOn').checked || !pl.line) { pl.elev = null; drawProfile(); return; }
-  if (pl.elev?.line === pl.line) { drawProfile(); return; }
-  pl.elev = null;
+  const wantS = viewCode === 'EPSG:3413' && $('pfElevOn').checked, wantB = $('pfBedOn').checked && !!bmItems[viewCode];
+  if (!wantS) pl.elev = null;
+  if (!wantB) pl.bed = null;
+  if (!pl.line || (!wantS && !wantB)) { drawProfile(); return; }
   try {
-    const e = await profileValues(demItem, 'dem', pl);
-    if (token === pl.elevToken) pl.elev = { ...e, line: pl.line };
-  } catch (err) { if (token === pl.elevToken) $('pfNote').textContent = `Could not read the elevation: ${err.message}`; }
+    if (wantS && pl.elev?.line !== pl.line) { pl.elev = null; const e = await profileValues(demItem, 'dem', pl); if (token === pl.elevToken) pl.elev = { ...e, line: pl.line }; }
+    if (wantB && pl.bed?.line !== pl.line) { pl.bed = null; const e = await profileValues(bmItems[viewCode], 'bed', pl); if (token === pl.elevToken) pl.bed = { ...e, line: pl.line }; }
+  } catch (err) { if (token === pl.elevToken) $('pfNote').textContent = `Could not read the elevation or bed: ${err?.message || err}`; }
   if (token === pl.elevToken) drawProfile();
 }
 function newProfile(line) {
@@ -396,6 +398,7 @@ function pfOnShown(key) {
   $('pfSec').hidden = !key;
   $('pfItsRow').hidden = !(key in itsVars);
   $('pfElevRow').hidden = viewCode !== 'EPSG:3413';
+  $('pfBedRow').hidden = !bmItems[viewCode];
   if (!pfShownLines().length || !key) return;
   if (key !== pfKey) {
     pfCurves = []; pfKey = key; pfAx.y.typed = null; pfSer = null; ++pfSerToken; $('pfSerOn').checked = false; serUi();

@@ -11,7 +11,7 @@ const bmItems = {
   'EPSG:3031': { id: 'bedmachine-antarctica', name: 'BedMachine Antarctica v4.1', base: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-antarctica/v4.1/BedMachineAntarctica_v4.1' },
 };
 for (const b of Object.values(bmItems))
-  b.assets = Object.fromEntries(['thickness', 'errbed'].map(k => [k, { href: `${b.base}_${k}.tif`, 'raster:bands': [{ nodata: -9999 }] }]));
+  b.assets = Object.fromEntries(['thickness', 'errbed', 'bed'].map(k => [k, { href: `${b.base}_${k}.tif`, 'raster:bands': [{ nodata: -9999 }] }]));
 const iceDensity = 917;  // kg/m3
 const fluxCache = new Map();  // `${line}|${href of vx}` -> promise of { q, e, cover, ice }
 const bmLineCache = new Map();  // `${line}|${projection}` -> promise of [thickness, errbed] along it (the same for every date)

@@ -390,6 +390,9 @@ the mosaic's speeds. The plot shows them as a time axis along its top, labeled i
 - In Greenland, tick **Elevation (GrIMP DEM) on a right axis** to plot the surface elevation along the
   line in brown, with its own scale on the right (m above the WGS84 ellipsoid). It is saved in the
   CSV and PNG, and share links keep it.
+- Tick **Bed (BedMachine) on a right axis** (Greenland v7, Antarctica v4.1) to add the bed elevation along the
+  line in slate, on the same right axis as the surface. It is display only (not a GrIMP product), so it is drawn
+  in the PNG but left out of the CSV and Python files; share links keep it.
 - With **Glacier fronts** (Greenland) or **Dated grounding lines** (Amundsen Sea) on, **Fronts along the
   line** plots where each front or grounding line drawn crosses the line, as distance along the line
   against date, so a retreat reads as a falling trend; the year sliders on their color bars pick the
