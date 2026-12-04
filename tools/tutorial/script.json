@@ -93,6 +93,10 @@
  ],
  [
   "pf",
+  "Tick Bed to add the BedMachine bed on the same axis, and the deep trough Jakobshavn flows through appears under the surface."
+ ],
+ [
+  "pf",
   "You can draw up to three lines, each in its own color and panel, and every date is read along all of them."
  ],
  [
@@ -220,6 +224,30 @@
   "Grimp's surface elevation model, the D E M, is a collection too, and so is the land ice and ocean mask for 2000, 2015 and 2020, drawn in its class colors. Point at the mask to name the class."
  ],
  [
+  "smb",
+  "The collections also bring in other data to put Grimp's in context: surface mass balance from the MAR and Rack-mo climate models, the BedMachine bed and ice thickness, and Ice Sat 2 height and mass change. Like the glacier fronts and basins, they're for display only."
+ ],
+ [
+  "smb",
+  "MAR's surface mass balance for each year is blue where snow builds up and red where the ice sheet loses mass to melt, here all around its margins in the warm summer of 2012."
+ ],
+ [
+  "is2",
+  "Ice Sat 2's mass change, corrected for the air in the firn, comes as monthly maps since 2020 and as its trend from 2019 to 2026, with the largest losses at the outlet glaciers."
+ ],
+ [
+  "mb",
+  "Mass budget brings these together. Click Draw gate, click across a glacier, and click the last point again to finish."
+ ],
+ [
+  "mb",
+  "The viewer works out the discharge through the gate on every date, from the speed and the BedMachine ice thickness, and shades the gate's catchment on the map."
+ ],
+ [
+  "mb",
+  "Tick what to plot: here the discharge, the surface mass balance of the catchment, the difference between them, and Ice Sat 2's mass change as a yearly rate. Pick basins adds whole drainage basins the same way."
+ ],
+ [
   "ant",
   "Click Southern for Antarctica, and pick the Amundsen Sea velocity series to look at Pine Island Glacier."
  ],
@@ -234,6 +262,10 @@
  [
   "ant",
   "There's also a radar backscatter series for the Amundsen Sea, and a Nye-sar radar mosaic of the whole continent."
+ ],
+ [
+  "ant",
+  "Ice Sat 2 covers Antarctica too: here its mass change trend from 2019 to 2026, and the Mass budget works the same way there."
  ],
  [
   "ant",

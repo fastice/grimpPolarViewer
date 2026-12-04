@@ -238,23 +238,26 @@ await pickFrom('#pfRef', ''); await pause(600);
 await say(22); await tick('pfElevOn'); await pause(3500);
 if (warm) await p.screenshot({ path: here + 'w_pfelev.jpg', quality: 70 });
 await quiet(1.5);
-await p.$eval('#pfElevOn', e => { if (e.checked) e.click(); });
+await say(23); await tick('pfBedOn'); await pause(3500);
+if (warm) await p.screenshot({ path: here + 'w_pfbed.jpg', quality: 70 });
+await quiet(1.5);
+await p.$eval('#pfElevOn', e => { if (e.checked) e.click(); }); await p.$eval('#pfBedOn', e => { if (e.checked) e.click(); });
 
 // 5b. a second line, Plot style, Save settings and Python
-await say(23); await click('#pfDraw');
+await say(24); await click('#pfDraw');
 await clickXY(await pix(-49.4, 69.24), 900); await pause(400); await clickXY(await pix(-49.4, 69.11), 900);
 await p.waitForFunction(() => /on 2 lines/.test(document.getElementById('pfCount').textContent) && document.getElementById('pfProg').hidden, { timeout: 120000 }).catch(e => console.log('pf lines', e.message));
 await pause(2500); if (warm) await p.screenshot({ path: here + 'w_pflines.jpg', quality: 70 });
 await quiet(0.5);
 await openSec('psSec');
-await say(24);
+await say(25);
 await click('#psPt', 700); await p.$eval('#psPt', e => { e.value = '11'; e.dispatchEvent(new Event('input')); }); await pause(900);
 await click('#psPfTitle', 700); await p.keyboard.type('Jakobshavn Isbræ', { delay: warm ? 0 : 70 }); await pause(600);
 await pickFrom('#psPfAlign', 'center', ['left']); await pause(1500);
 if (warm) await p.screenshot({ path: here + 'w_style.jpg', quality: 70 });
 await quiet(0.5);
-await say(25); await glide(...await at('#pfJson'), 800); await pause(1800);
-await say(26); await glide(...await at('#pfPy'), 800); await pause(1000); await pickFrom('#psPy', 'ipynb', ['py']); await pause(1200);
+await say(26); await glide(...await at('#pfJson'), 800); await pause(1800);
+await say(27); await glide(...await at('#pfPy'), 800); await pause(1000); await pickFrom('#psPy', 'ipynb', ['py']); await pause(1200);
 await quiet(1);
 await click('#psReset'); await closeSec('psSec');
 
@@ -263,28 +266,28 @@ await click('#pfHide'); await click('#pfClear'); await closeSec('pfSec');
 n0 = await name(); await p.select('#preset', await presetOf(/0725/)); await waitName(n0); await rendered();
 await p.$eval('#panel', e => e.scrollTo({ top: 0, behavior: 'smooth' })); await pause(500);
 await flyTo(-49.6, 69.6, 160e3, 2000);
-await say(27);
+await say(28);
 for (const id of ['namesOn', 'frontsOn', 'boundsOn', 'contourOn']) { await click('#' + id, 500); await pause(900); }
 await quiet();
 for (const id of ['namesOn', 'boundsOn', 'contourOn']) await p.$eval('#' + id, e => { e.click(); });
-await say(28); await click('#demContourOn', 600); await rendered(); await pause(2500);
+await say(29); await click('#demContourOn', 600); await rendered(); await pause(2500);
 if (warm) await p.screenshot({ path: here + 'w_demcontours.jpg', quality: 70 });
 await quiet(1);
 await p.$eval('#demContourOn', e => e.click());
-await say(29); await click('#particlesOn'); await pause(2000);
+await say(30); await click('#particlesOn'); await pause(2000);
 await quiet(4);
 await click('#particlesOn', 400); await p.$eval('#frontsOn', e => e.click());
 
 // 6b. strain rates at Jakobshavn: effective, then along flow, with the readout
 await flyTo(-49.4, 69.18, 45e3, 1500);
-await say(30); await openSec('srSec'); await pause(800);
+await say(31); await openSec('srSec'); await pause(800);
 await quiet(-1);
-await say(31); await pickFrom('#srKind', 'eff', ['lon', 'shear', 'div']);
+await say(32); await pickFrom('#srKind', 'eff', ['lon', 'shear', 'div']);
 await glide(...await at('#srLen'), 700); await pause(600);
 await click('#srCompute');
 await p.waitForFunction(() => !document.getElementById('srLegend').hidden, { timeout: 120000 }).catch(e => console.log('sr wait', e.message));
 await rendered(); await quiet();
-await say(32);
+await say(33);
 for (const [lon, lat] of [[-49.6, 69.17], [-49.35, 69.2], [-49.1, 69.24]]) { await glide(...await pix(lon, lat), 900); await pause(1100); }
 await pickFrom('#srKind', 'lon');
 await p.waitForFunction(() => /along-flow/.test(document.getElementById('srNote').textContent), { timeout: 120000 }).catch(e => console.log('sr lon', e.message));
@@ -295,12 +298,12 @@ await click('#srClear'); await closeSec('srSec');
 
 // 6c. Save figure: a box at Jakobshavn, sized in inches, saved as a GeoTIFF with its side file
 await openSec('figSec'); await click('#figDraw');
-await say(33);
+await say(34);
 await clickXY(await pix(-49.9, 69.27), 700); await glide(...await pix(-48.95, 69.08), 1000); await p.mouse.click(...cur); await pause(700);
 await pickFrom('#figSize', 'in', ['2', '4', '8', 'data']); await pause(600);
 await glide(...await at('#figWidth'), 600); await pause(500); await glide(...await at('#figDpi'), 600); await pause(600);
 await quiet(-1);
-await say(34); await pickFrom('#figFormat', 'tif', ['png', 'jpg']); await click('#figSave');
+await say(35); await pickFrom('#figFormat', 'tif', ['png', 'jpg']); await click('#figSave');
 await p.waitForFunction(() => /^Saved|Could not/.test(document.getElementById('figNote').textContent), { timeout: 180000 }).catch(e => console.log('fig', e.message));
 console.log('figure', await p.$eval('#figNote', e => e.textContent));
 await pause(1500); if (warm) await p.screenshot({ path: here + 'w_figure.jpg', quality: 70 });
@@ -310,14 +313,14 @@ await click('#figClearBox'); await closeSec('figSec');
 
 // 7. animation
 await openSec('animSec'); await click('#animDrawBox');
-await say(35);
+await say(36);
 await clickXY(await pix(-49.95, 69.3), 700); await glide(...await pix(-48.9, 69.06), 1200); await p.mouse.click(...cur); await pause(500);
 await quiet();
 await tick('animAnom'); await tick('animBar'); await click('#animBuild');
 await p.waitForFunction(() => !document.getElementById('animPlay').disabled, { timeout: 240000 });
-await say(36); await click('#animPlay'); await pause(3000);
+await say(37); await click('#animPlay'); await pause(3000);
 await quiet(4);
-await say(37); await glide(...await at('#animExport'), 800); await pause(1000);
+await say(38); await glide(...await at('#animExport'), 800); await pause(1000);
 await quiet(2);
 await click('#animPlay'); await click('#animClose'); await closeSec('animSec'); await rendered();
 
@@ -337,24 +340,27 @@ console.log('bks frames', await p.$eval('#animNote', e => e.textContent), await 
 // one silent loop first (fast-forwarded in the cut): under software rendering the frames are only decoded
 // the first time round, and the map would sit on one frame through the sentence
 await click('#animPlay'); await pause(10500); await p.$eval('#animPlay', e => { if (e.textContent === 'Pause') e.click(); });
-await say(38); await click('#animPlay');
+await say(39); await click('#animPlay');
 // the panel can shift under a slow glide and the click miss Play: make sure it runs
 if (await p.$eval('#animPlay', e => e.textContent) !== 'Pause') { console.log('bks play missed'); await p.$eval('#animPlay', e => e.click()); }
 console.log('bks play', await p.$eval('#animPlay', e => e.textContent), await p.$eval('#animInfo', e => e.textContent));
 await pause(9000); console.log('bks after', await p.$eval('#animInfo', e => e.textContent)); if (warm) { await sleep(2500); await p.screenshot({ path: here + 'w_bksanim.jpg', quality: 70 }); }
 await quiet(1);
 await click('#animPlay'); await click('#animClose'); await closeSec('animSec');
-await say(39); await openSec('saBlock');
+// late summer on the right: the first product from September 2026, picked on the time bar
+{ const k = await p.$$eval('#tticks > *', es => es.findIndex(e => (e.getAttribute('aria-label') || '') >= '2026-09-01'));
+  const xy = await p.$$eval('#tticks > *', (es, k) => { const r = es[k].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, k);
+  n0 = await name(); await glide(...xy, 800); await pause(150); await p.$$eval('#tticks > *', (es, k) => es[k].onclick(), k);
+  await waitName(n0, 120000).catch(e => console.log('bks summer', e.message)); console.log('bks right', await name()); }
+await openSec('saBlock');
 // swipe starts on the oldest date (an overexposed 2019 image): preset the winter date so it never draws
-await p.$eval('#swRef', (e, v) => { e.add(new Option('', v)); e.value = v; }, 'GL_S1bks_mosaic_27Jan26_01Feb26_v04.0');
+await p.$eval('#swRef', (e, v) => { e.add(new Option('', v)); e.value = v; }, 'GL_S1bks_mosaic_15Jan26_20Jan26_v04.0');
 await click('#swOn');
-{ const o = await p.$$eval('#swRef option', o => o.map(x => [x.value, x.textContent]).filter(x => x[0]));
-  console.log('bks swRef', o.length, o.slice(-3));
-  const w = o.find(x => /Feb[^a-z]*26|2026-02/.test(x[0] + ' ' + x[1])) || o[Math.floor(o.length * 0.9)];
-  console.log('winter', w); await pickFrom('#swRef', w[0]); }
 if (await p.$eval('#saWhole', e => !e.hidden)) await click('#saWhole');  // drop the animation box so it doesn't frame the swipe
 console.log('bks swipe', await p.$eval('#swLeft', e => e.textContent), '|', await p.$eval('#swRight', e => e.textContent));
-await rendered(); await pause(800);
+// the January image is read at full resolution: let it draw before the sentence (the wait is cut from the video)
+await rendered(); await pause(warm ? 6000 : 8000); await rendered();
+await say(40);
 { const h = await at('#swHandle', { scroll: false }); await glide(...h, 700); await p.mouse.down(); await glide(h[0] - 250, h[1], 1800); await glide(h[0] + 250, h[1], 2600); await glide(h[0], h[1], 1200); await p.mouse.up(); }
 if (warm) await p.screenshot({ path: here + 'w_bkssw.jpg', quality: 70 });
 await quiet(1);
@@ -364,27 +370,27 @@ await flyTo(-49.4, 69.18, 45e3, 800);
 
 // 8. share and download
 await p.$eval('#panel', e => e.scrollTo({ top: 0, behavior: 'smooth' })); await pause(500);
-await say(40); await click('#share'); await pause(1500); await click('#shareQr'); await pause(2500); await click('#qrClose');
+await say(41); await click('#share'); await pause(1500); await click('#shareQr'); await pause(2500); await click('#qrClose');
 await quiet();
-await say(41); await click('#shareEmbed'); await pause(2500);
+await say(42); await click('#shareEmbed'); await pause(2500);
 await quiet();
 // place search from the whole ice sheet: Jakobshavn finds Sermeq Kujalleq and marks it
 await flyTo(-42, 72, 1300e3, 1500);
-await say(42); await click('#searchOpen'); await pause(300); await click('#searchBox', 400);
+await say(43); await click('#searchOpen'); await pause(300); await click('#searchBox', 400);
 await p.keyboard.type('Jakobshavn', { delay: warm ? 0 : 90 }); await pause(1200);
 { const [x, y] = await p.$eval('#searchResults li', e => { const r = e.getBoundingClientRect(); return [r.x + Math.min(120, r.width / 2), r.y + r.height / 2]; });
   await glide(x, y, 700); await pause(500); await p.mouse.down(); await p.mouse.up(); }
 await rendered(); await pause(2500);
 if (warm) await p.screenshot({ path: here + 'w_search.jpg', quality: 70 });
 await quiet(); await p.evaluate(() => document.getElementById('searchClear').click());
-await say(43); await pickFrom('#goTo', '2'); await pause(800); await rendered(); await pause(1200);
+await say(44); await pickFrom('#goTo', '2'); await pause(800); await rendered(); await pause(1200);
 await quiet(-1);
 // the line is drawn before the sentence (up Helheim's main trunk from the front); its edits while it is spoken
 await openSec('msSec'); await click('#msDist');
 { const pts = [[-38.166, 66.364], [-38.378, 66.426], [-38.607, 66.535]];
   for (const [k, ll] of pts.entries()) { const xy = await pix(...ll); await glide(...xy, 700); await pause(150); await p.mouse.click(...xy); if (k === pts.length - 1) await p.mouse.click(...xy, { clickCount: 2 }); await pause(300); }
   await pause(600);
-  await say(44); await pause(1800);
+  await say(45); await pause(1800);
   const mid = await pix(...pts[1]); await glide(...mid, 700); await p.mouse.down(); await glide(mid[0] + 18, mid[1] - 12, 1200); await p.mouse.up(); await pause(900);
   const a = await pix(...pts[0]), side = [(a[0] + mid[0] + 18) / 2, (a[1] + mid[1] - 12) / 2]; await glide(...side, 700); await p.mouse.down(); await glide(side[0] - 12, side[1] - 22, 1200); await p.mouse.up(); await pause(1500); }
 if (warm) await p.screenshot({ path: here + 'w_measure.jpg', quality: 70 });
@@ -392,7 +398,7 @@ await quiet(2);
 await click('#msClear'); await closeSec('msSec');
 // Digitize: a freehand outline of the trunk and a rectangle at the front, then the outline renamed
 await openSec('dgSec'); await tick('dgFree'); await click('#dgPoly');
-await say(45);
+await say(46);
 { const c = await pix(-38.378, 66.426), ring = Array.from({ length: 33 }, (_, k) => [c[0] + 95 * Math.cos(k / 32 * 2 * Math.PI + 0.6), c[1] + 50 + 42 * Math.sin(k / 32 * 2 * Math.PI + 0.6)]);
   await glide(...ring[0], 700); await pause(150); await p.mouse.down();
   for (const q of ring.slice(1)) await glide(...q, 70);
@@ -404,18 +410,18 @@ await click('#dgCircle');
 if (warm) await p.screenshot({ path: here + 'w_digitize.jpg', quality: 70 });
 await quiet();
 // move the circle by dragging inside it, then resize it by its edge
-await say(46);
+await say(47);
 { const c = [front[0] + 30, front[1]]; await glide(c[0] - 8, c[1] + 6, 700); await pause(200); await p.mouse.down(); await glide(c[0] - 38, c[1] + 6, 1300); await p.mouse.up(); await pause(700);
   const e = [front[0] + 32, front[1]]; await glide(...e, 700); await pause(250); await p.mouse.down(); await glide(e[0] + 30, e[1], 1300); await p.mouse.up(); await pause(1200); }
 if (warm) await p.screenshot({ path: here + 'w_digitize1.jpg', quality: 70 });
 await quiet();
 // the trunk outline's plot button: its mean speed on every date in Time series at points
-await say(47); await click('#dgList li:first-child .dgPlot');
+await say(48); await click('#dgList li:first-child .dgPlot');
 await p.waitForFunction(() => document.getElementById('tsProg').hidden && !document.getElementById('tsPlot').hidden, { timeout: 180000 }).catch(e => console.log('area ts', e.message));
 await pause(2500); if (warm) await p.screenshot({ path: here + 'w_area.jpg', quality: 70 });
 await quiet(1);
 await click('#tsClear'); await closeSec('tsSec');
-await say(48);
+await say(49);
 { const [x, y] = await at('#dgList li:first-child input'); await glide(x, y, 700); await pause(150); await p.mouse.click(x, y, { clickCount: 3 }); await pause(200);
   await p.keyboard.type('Helheim trunk', { delay: warm ? 0 : 90 }); await pause(600); }
 { const [x, y] = await at('#dgName'); await glide(x, y, 700); await p.mouse.click(x, y); await p.keyboard.type('helheimShapes', { delay: warm ? 0 : 80 }); await pause(400); }
@@ -430,18 +436,18 @@ await quiet(1.5);
 await click('#dgClear'); await closeSec('dgSec');
 await flyTo(-49.4, 69.18, 45e3, 1500);
 await openSec('cropSec'); await pause(800); await click('#cropOn'); await click('#drawBox');
-await say(49);
+await say(50);
 await clickXY(await pix(-49.8, 69.27), 700); await glide(...await pix(-49.1, 69.1), 1000); await p.mouse.click(...cur); await pause(800);
 await quiet();
-await say(50); { const [x, y] = await p.$eval('#cropSec .block-inner > .note', e => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width * 0.6, r.y + r.height / 2]; }); await glide(x, y, 900); } await pause(1500);
+await say(51); { const [x, y] = await p.$eval('#cropSec .block-inner > .note', e => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width * 0.6, r.y + r.height / 2]; }); await glide(x, y, 900); } await pause(1500);
 await quiet();
-await say(51); await glide(...await at('#dlSel'), 800); await pause(2500);
+await say(52); await glide(...await at('#dlSel'), 800); await pause(2500);
 await quiet();
 await closeSec('cropSec');
 
 // Save for QGIS: two products ticked in the list
 await openSec('qgSec');
-await say(52);
+await say(53);
 const tickItem = async k => { const sel = `#items li:nth-child(${k}) input`; await p.$eval(sel, e => e.scrollIntoView({ block: 'center' })); await pause(400);
   await glide(...await at(sel, { scroll: false }), 600); await pause(150); await p.$eval(sel, e => e.click()); await pause(400); };
 await tickItem(1); await tickItem(2);
@@ -455,21 +461,72 @@ await quiet(0.5);
 await p.$$eval('#items li input:checked', a => a.forEach(e => e.click())); await p.$$eval('#qgColls input', a => a.forEach(e => { if (e.checked && !/0725/.test(e.dataset.name)) e.click(); }));
 await tick('qgTime', false); await closeSec('qgSec');
 await p.$eval('#panel', e => e.scrollTo({ top: 0, behavior: 'smooth' })); await pause(500);
-await say(53); await glide(...await at('#openDisk'), 900); await pause(2500);
+await say(54); await glide(...await at('#openDisk'), 900); await pause(2500);
 await quiet();
 
 // 8b. the GrIMP DEM and the land ice / ocean mask collections, at Jakobshavn
 { const o = await p.$$eval('#preset option', o => o.map(x => [x.value, x.textContent])), f = re => o.find(x => re.test(x[1]))?.[0];
-  await say(54); n0 = await name(); await pickFrom('#preset', f(/GrIMP DEM/)); await waitName(n0, 120000).catch(e => console.log('dem', e.message)); await pause(2000);
+  await say(55); n0 = await name(); await pickFrom('#preset', f(/GrIMP DEM/)); await waitName(n0, 120000).catch(e => console.log('dem', e.message)); await pause(2000);
   n0 = await name(); await pickFrom('#preset', f(/land ice/)); await waitName(n0, 120000).catch(e => console.log('mask', e.message)); await pause(800); }
 for (const [lon, lat] of [[-49.0, 69.2], [-49.75, 69.18], [-50.3, 69.32]]) { await glide(...await pix(lon, lat), 900); await pause(1200); }
 if (warm) await p.screenshot({ path: here + 'w_mask.jpg', quality: 70 });
 await quiet(1);
 
+// 8c. other data in context: MAR surface mass balance in 2012, then the ICESat-2 mass change trend
+await p.$eval('#panel', e => e.scrollTo({ top: 0, behavior: 'smooth' })); await pause(500);
+await say(56);
+n0 = await name(); await pickFrom('#preset', await presetOf(/^Greenland surface mass balance and ablation, MAR/),
+  [await presetOf(/RACMO2\.3p2/), await presetOf(/^Greenland BedMachine/), await presetOf(/^Greenland ICESat-2 ATL15 height change, monthly/), await presetOf(/^Greenland ICESat-2 ATL15 mass change, firn/)]);
+await waitName(n0, 120000).catch(e => console.log('mar', e.message));
+await flyTo(-41, 72.3, 900e3, 2500);
+await quiet();
+await say(57);
+{ const k = await p.$$eval('#tticks > *', es => es.findIndex(e => /^2012/.test(e.getAttribute('aria-label') || '')));
+  const xy = await p.$$eval('#tticks > *', (es, k) => { const r = es[k].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, k);
+  n0 = await name(); await glide(...xy, 800); await pause(150); await p.$$eval('#tticks > *', (es, k) => es[k].onclick(), k);
+  await waitName(n0, 120000).catch(e => console.log('mar 2012', e.message)); console.log('smb', await name()); }
+for (const [lon, lat] of [[-49.0, 66.5], [-40.0, 73.0], [-32.0, 68.5]]) { await glide(...await pix(lon, lat), 900); await pause(1100); }
+if (warm) await p.screenshot({ path: here + 'w_smb.jpg', quality: 70 });
+await quiet(1);
+await say(58);
+n0 = await name(); await pickFrom('#preset', await presetOf(/^Greenland ICESat-2 ATL15 mass change rate/)); await waitName(n0, 120000).catch(e => console.log('is2', e.message));
+await rendered(); await pause(1500);
+for (const [lon, lat] of [[-49.6, 69.15], [-38.5, 66.4], [-33.0, 68.7]]) { await glide(...await pix(lon, lat), 900); await pause(1100); }
+if (warm) await p.screenshot({ path: here + 'w_is2.jpg', quality: 70 });
+await quiet(1);
+
+// 8d. Mass budget: a flux gate across the Jakobshavn basin, its discharge, SMB, mass balance and ICESat-2 mass rate
+n0 = await name(); await p.select('#preset', await presetOf(/0725/)); await waitName(n0); await rendered();
+if (await p.$eval('#asset', e => e.value) !== 'vv') { n0 = await name(); await p.select('#asset', 'vv'); await waitName(n0).catch(() => {}); await rendered(); }
+await flyTo(-49.3, 69.2, 70e3, 2000);
+await openSec('mbSec');
+// (the live viewer has no test hooks: wait on what the page shows)
+await p.waitForFunction(() => document.querySelectorAll('#mbAreas input').length > 1, { timeout: 120000 }).catch(e => console.log('mb load', e.message));
+await say(59); await click('#mbDrawBtn');
+{ const a = await pix(-49.55, 68.95466), b = await pix(-49.55, 69.44389); await clickXY(a, 900); await pause(300); await clickXY(b, 1400); await pause(300); await clickXY(b, 300); }
+await p.waitForFunction(() => document.querySelector('#mbAreas input[data-key="g1"]') && !/discharge for|tracing|Summing|click points/.test(document.getElementById('mbNote').textContent), { timeout: 170000, polling: 500 }).catch(e => console.log('gate', e.message));
+console.log('gate note', await p.$eval('#mbNote', e => e.textContent));
+await rendered(); await quiet();
+await say(60);
+for (const [lon, lat] of [[-49.0, 69.15], [-48.3, 69.25], [-49.55, 69.2]]) { await glide(...await pix(lon, lat), 900); await pause(1000); }
+await quiet();
+await say(61);
+for (const v of ['discharge', 'smb', 'balance']) await tick(await p.$$eval('#mbVars input', (b, v) => { const x = b.find(x => x.dataset.v === v); x.id ||= 'mbVar_' + v; return x.id; }, v));
+await p.$$eval('#mbVars input', b => { const x = b.find(x => x.dataset.v === 'ablation'); if (x.checked) x.click(); });
+await pickFrom('#mbIs2Mode', 'm12', ['m0']);
+await tick(await p.$$eval('#mbVars input', b => { const x = b.find(x => x.dataset.v === 'icesat'); x.id ||= 'mbVar_icesat'; return x.id; }));
+await p.$$eval('#mbAreas input', b => { const x = b.find(x => x.dataset.key === 'g1'); if (x && !x.checked) x.click(); });
+await click('#mbShow');
+await p.waitForFunction(() => !document.getElementById('mbPlot').hidden && !/discharge for|tracing|Summing/.test(document.getElementById('mbNote').textContent), { timeout: 120000, polling: 500 }).catch(e => console.log('mb series', e.message));
+await pause(2500); if (warm) await p.screenshot({ path: here + 'w_mb.jpg', quality: 70 });
+await glide(...await at('#mbPickBtn'), 900); await pause(1500);
+await quiet(1.5);
+await click('#mbHide'); await closeSec('mbSec');
+
 // 9. Antarctica: Pine Island on the Amundsen Sea annual series, browse image, a point, swipe
 await p.$eval('#panel', e => e.scrollTo({ top: 0, behavior: 'smooth' })); await pause(500);
 n0 = await name();
-await say(55); await click('#hemS'); await waitName(n0, 120000).catch(e => console.log('hemS', e.message)); await pause(1000);
+await say(62); await click('#hemS'); await waitName(n0, 120000).catch(e => console.log('hemS', e.message)); await pause(1000);
 const opts = await p.$$eval('#preset option', o => o.map(x => [x.value, x.textContent]));
 const optOf = re => opts.find(o => re.test(o[1]))?.[0];
 n0 = await name(); await pickFrom('#preset', optOf(/Amundsen.*annual velocity/)); await waitName(n0, 120000).catch(() => {});
@@ -477,7 +534,7 @@ await flyTo(-100.4, -75.0, 150e3, 3000);
 await quiet();
 { const a = await p.$$eval('#asset option', o => o.map(x => x.value)); console.log('assets', a); }
 await pickFrom('#asset', 'browse'); await rendered(); await openSec('tsSec');
-await say(56); await pause(1500); await click('#tsAdd'); await clickXY(await pix(-100.4, -75.03), 900); await click('#tsAdd');
+await say(63); await pause(1500); await click('#tsAdd'); await clickXY(await pix(-100.4, -75.03), 900); await click('#tsAdd');
 await p.waitForFunction(() => document.getElementById('tsProg').hidden && !document.getElementById('tsPlot').hidden, { timeout: 180000 }).catch(e => console.log('ts wait', e.message));
 await pause(4500); await quiet(1); if (warm) await p.screenshot({ path: here + 'w_pigts.jpg', quality: 70 });
 await click('#tsClear'); await closeSec('tsSec');
@@ -490,16 +547,23 @@ await openSec('saBlock'); await click('#swOn');
   await pickFrom('#swRef', v[0]); }
 console.log('pig swipe', await p.$eval('#swLeft', e => e.textContent), '|', await p.$eval('#swRight', e => e.textContent));
 await rendered(); await pause(800);
-await say(57);
+await say(64);
 { const h = await at('#swHandle', { scroll: false }); await glide(...h, 700); await p.mouse.down(); await glide(h[0] - 300, h[1], 1800); await glide(h[0] + 250, h[1], 2600); await glide(h[0], h[1], 1200); await p.mouse.up(); }
 await quiet(1); if (warm) await p.screenshot({ path: here + 'w_pigsw.jpg', quality: 70 });
 await click('#swOn'); await closeSec('saBlock');
 await p.$eval('#panel', e => e.scrollTo({ top: 0, behavior: 'smooth' })); await pause(500);
-await say(58);
+await say(65);
 n0 = await name(); await pickFrom('#preset', optOf(/NISAR/)); await waitName(n0, 120000).catch(() => {});
 await flyTo(0, -90, 2900e3, 3000);
 await quiet();
-await say(59); await glide(1200, 540, 2000);
+for (const id of ['boundsOn', 'regionsOn', 'namesOn']) await p.$eval('#' + id, e => { if (e.checked) e.click(); });
+await say(66);
+n0 = await name(); await pickFrom('#preset', optOf(/^Antarctica ICESat-2 ATL15 mass change rate/)); await waitName(n0, 120000).catch(e => console.log('ais2', e.message));
+await rendered(); await pause(1500);
+for (const [lon, lat] of [[-100.4, -75.0], [-106.0, -75.5], [-80.0, -78.0]]) { await glide(...await pix(lon, lat), 900); await pause(1000); }
+if (warm) await p.screenshot({ path: here + 'w_ais2.jpg', quality: 70 });
+await quiet(1);
+await say(67); await glide(1200, 540, 2000);
 await quiet(2.5);
 
 if (cdp) { await cdp.send('Page.stopScreencast'); await sleep(500); }

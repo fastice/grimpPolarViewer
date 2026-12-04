@@ -61,7 +61,5 @@ cd tools/tutorial && s3cmd put --no-progress --mime-type=video/mp4 tutorial_cc.m
 If the length changes, update "(N min)" on the viewer's tutorial button (`src/index.html`) and
 "(N minutes" in the top-level README.
 
-## To fix in the next recording
-
-- The swipe example on the backscatter collection does not show the two images the way it should (Ian,
-  2026-12-03): check that both dates draw on either side of the handle before recording that scene.
+The recorder drives the live viewer, which has none of the tests' `window.grimpViewer` hooks except
+`map`: wait on what the page shows (a note's text, a row in a table), not on test hooks.

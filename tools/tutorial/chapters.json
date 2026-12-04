@@ -18,5 +18,8 @@
  {"scene": "download", "id": "download", "title": "Downloading data"},
  {"scene": "qgis", "id": "qgis", "title": "Save for QGIS"},
  {"scene": "grimp", "id": "dem", "title": "The GrIMP DEM and mask"},
+ {"scene": "smb", "id": "smb", "title": "Surface mass balance and BedMachine"},
+ {"scene": "is2", "id": "icesat2", "title": "ICESat-2 height and mass change"},
+ {"scene": "mb", "id": "massbudget", "title": "Mass budget and flux gates"},
  {"scene": "ant", "id": "antarctica", "title": "Antarctica"}
 ]

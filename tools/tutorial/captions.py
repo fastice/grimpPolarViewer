@@ -41,7 +41,7 @@ for c in cues:
 
 # the narration's phonetic spellings, written as they are spelled
 spell = {'Grimp': 'GrIMP', 'Terra SAR X': 'TerraSAR-X', 'M P 4': 'MP4', 'Q R': 'QR', 'Nye-sar': 'NISAR', 'r squared': 'r²', 'well known': 'well-known', 'Geo Package': 'GeoPackage', 'Q G I S': 'QGIS', 'Arc G I S': 'ArcGIS',
-         'S V G': 'SVG', '2026 J J A': '2026-JJA'}
+         'S V G': 'SVG', '2026 J J A': '2026-JJA', 'Ice Sat 2': 'ICESat-2', 'Rack-mo': 'RACMO'}
 
 
 def chunks(text, width=42, rows=2):

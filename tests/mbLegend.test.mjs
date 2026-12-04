@@ -21,20 +21,24 @@ await sleep(500);
 const at = await toPixel(p, await toMap(p, -48.5, 69.2)); await p.mouse.click(at[0], at[1]); await sleep(800);
 await p.click('#mbPickBtn');
 const bk = `b${(await p.evaluate(() => window.grimpViewer.mb().picked))[0]}`;
+// the basin's default gate (gate 1) is deleted: this test draws its own gates (2 and 3)
+await until(() => document.querySelector('#mbAreas input[data-key="g1"]'));
+await p.$$eval('#mbAreas tr', r => r.find(t => t.querySelector('input')?.dataset.key === 'g1').querySelector('td:last-child button:last-child').click());
+await sleep(500);
 const onBefore = (await p.evaluate(() => window.grimpViewer.mb().on)).includes(bk);
 await draw([[-49.55, 68.95466], [-49.55, 69.44389]]);
 await until(() => window.grimpViewer.gates()[0]?.flux.length === 11 && window.grimpViewer.gates()[0]?.region);
 const on = await p.evaluate(() => window.grimpViewer.mb().on);
-check('a gate drawn in a picked basin: the gate ticked, the whole basin unticked', onBefore && !on.includes(bk) && on.includes('g1'), { bk, onBefore, on });
+check('a gate drawn in a picked basin: the gate ticked, the whole basin unticked', onBefore && !on.includes(bk) && on.includes('g2'), { bk, onBefore, on });
 check('the basin is still hatched on the map while its gate is ticked', (await p.evaluate(() => window.grimpViewer.mb().hatched)).length === 1);
 await draw([[-48.8, 68.98], [-48.8, 69.40]]);
 await until(() => window.grimpViewer.gates()[1]?.flux.length === 11 && window.grimpViewer.gates()[1]?.region);
 const tick = sel => p.evaluate(sel => { const b = document.querySelector(sel); if (b && !b.checked) b.click(); }, sel);
 for (const v of ['discharge', 'smb', 'balance']) await tick(`#mbVars input[data-v="${v}"]`);
 await tick('#mbModel_racmo');
-for (const k of [bk, 'g1', 'g2']) await tick(`#mbAreas input[data-key="${k}"]`);
+for (const k of [bk, 'g2', 'g3']) await tick(`#mbAreas input[data-key="${k}"]`);
 await p.click('#mbShow');
-await until(() => { const s = window.grimpViewer.mb().series; return ['g1', 'g2'].every(k => s.some(x => x.key === k && x.v === 'smb:racmo') && s.some(x => x.key === k && x.v === 'balance:racmo')); });
+await until(() => { const s = window.grimpViewer.mb().series; return ['g2', 'g3'].every(k => s.some(x => x.key === k && x.v === 'smb:racmo') && s.some(x => x.key === k && x.v === 'balance:racmo')); });
 await sleep(1000);
 
 const layout = () => p.evaluate(() => {
@@ -48,7 +52,7 @@ const clear = ({ hits, btns }) => hits.filter(h => btns.some(b => h.x < b.x + b.
 let L = await layout();
 const vOf = h => h.id.split('|')[1], rows = [...new Set(L.hits.map(h => h.y))];
 const colsAlign = [...new Set(L.hits.map(vOf))].every(v => new Set(L.hits.filter(h => vOf(h) === v).map(h => h.x)).size === 1);
-check('a table: a row per area (basin, gate 1, gate 2), each variable in one column', rows.length === 3 && colsAlign, { rows, hits: L.hits.map(h => [h.id, h.x, h.y]) });
+check('a table: a row per area (basin, gate 2, gate 3), each variable in one column', rows.length === 3 && colsAlign, { rows, hits: L.hits.map(h => [h.id, h.x, h.y]) });
 check('no legend entry under the plot\'s buttons', clear(L).length === 0, clear(L));
 await p.screenshot({ path: new URL('./out/mbLegend/wide.png', import.meta.url).pathname, clip: await p.$eval('#mbPlot', e => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }) });
 
@@ -58,7 +62,7 @@ await sleep(800);
 L = await layout();
 check('narrow: no legend entry under the buttons', clear(L).length === 0, clear(L));
 await p.screenshot({ path: new URL('./out/mbLegend/narrow.png', import.meta.url).pathname, clip: await p.$eval('#mbPlot', e => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }) });
-for (const k of [bk, 'g1', 'g2']) await p.evaluate(k => document.querySelector(`#mbAreas input[data-key="${k}"]`).click(), k);
+for (const k of [bk, 'g2', 'g3']) await p.evaluate(k => document.querySelector(`#mbAreas input[data-key="${k}"]`).click(), k);
 await tick('#mbAreas input[data-key="all"]');
 await sleep(1000);
 L = await layout();

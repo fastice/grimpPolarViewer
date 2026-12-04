@@ -28,10 +28,11 @@ These links only choose where to start. Once the viewer is open, switch to any o
 the **Collections** menu at the top of the panel, and between Greenland and Antarctica with the
 **Northern** / **Southern** buttons above it.
 
-**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (11 minutes, narrated, with captions and
+**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (12 minutes, narrated, with captions and
 chapters): collections, colors, the time bar, time-series and profile plots with trends and change, flow lines,
 Plot style, saving plot settings and Python, map layers, strain rates, figures, animation, swipe, sharing and
-embedding, place search, Measure and Digitize, download, Save for QGIS, in Greenland and at Pine Island Glacier.
+embedding, place search, Measure and Digitize, download, Save for QGIS, surface mass balance, ICESat-2, the Mass budget
+and flux gates, in Greenland and Antarctica.
 The table below links to each chapter.
 
 ## How do I...
@@ -51,9 +52,9 @@ Each row links to that part of the guide below, and to that part of the video tu
 | Make a plot ready for a paper (fonts, size, labels) | [read](#plot-style) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
 | Save a plot as PNG, SVG, settings or Python (Jupyter or script) | [read](#save-a-plot) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#plotstyle) |
 | See what changed: anomalies, stacks and swipe | [read](#6-see-what-changed) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#backscatter) |
-| Measure ice discharge through a gate (BedMachine thickness) | [read](#flux-gate) |  |
-| Plot a basin's or gate's mass budget: discharge, SMB, ablation, ICESat-2 | [read](#surface-mass-balance-and-basin-totals) |  |
-| See ICESat-2 height change, or a basin's volume change | [read](#icesat-2-height-change) |  |
+| Measure ice discharge through a gate (BedMachine thickness) | [read](#flux-gate) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#massbudget) |
+| Plot a basin's or gate's mass budget: discharge, SMB, ablation, ICESat-2 | [read](#surface-mass-balance-and-basin-totals) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#massbudget) |
+| See ICESat-2 height change, or a basin's volume change | [read](#icesat-2-height-change) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#icesat2) |
 | Map strain rates | [read](#strain-rates) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#strain) |
 | Save the map as a figure | [read](#save-a-figure) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#figure) |
 | Make an animation or movie | [read](#7-make-an-animation) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#animate) |
@@ -469,6 +470,20 @@ thickness (Greenland v7, Antarctica v4.1), summed every 25 m over the true lengt
 factor), in Gt/yr of ice (917 kg/m³). The ± (pointing at the plot) adds the BedMachine thickness error and the
 velocity error, each summed along the line as if fully correlated, an upper bound. For Jakobshavn in 2025, a gate
 across the basin at 49.55° W (68.95° to 69.44° N) carries 44.6 Gt/yr, from a 75,000 km² catchment.
+When the map shows no velocity collection (BedMachine, an SMB or ICESat-2 map), a gate's discharge and catchment
+come from the hemisphere's annual velocity collection (NSIDC-0725 in Greenland), and the note says so.
+
+**Default gates (beta, Greenland).** Picking a basin with **Pick basins** also adds its default gate (its row reads
+*default gate N (beta)*; removing the basin removes it, and × deletes it alone). Each is the line 5 km inland of the
+ocean, the floating ice (BedMachine v7) and the glacier's latest front (NSIDC-0642 v2, winter 2020-21), kept where the
+2024-25 ice flows faster than 100 m/yr, following Mankoff et al. (2020); a basin with several outlets has a part across
+each. It is used as drawn (not extended to the basin outline), and its area is the basin ice whose flow crosses it.
+`tools/makeDefaultGates.py` builds them (189 basins) and integrates them the way the viewer does: Jakobshavn's gate
+gives 42.4 Gt/yr there and 42.3 Gt/yr in the viewer. Summed over all basins, the 2024-25 discharge is 480 Gt/yr with the
+gates 4 to 6 km inland (477 Gt/yr at 10 km; 451 to 472 Gt/yr at 2 to 3 km, too close to fronts that have retreated
+since 2021). The 15 largest glaciers change by 1 to 6% between 3 and 8 km; about 20 smaller basins (over 1 Gt/yr) by
+20% or more, so check a default gate on the map before relying on it. The thickness is BedMachine's, not corrected for
+thinning since, which biases thinning glaciers high.
 
 Its table lists the areas: all of Greenland and the seven regions of Mouginot and Rignot (2019), or in Antarctica the
 grounded ice sheet, East and West Antarctica and the Peninsula (the IMBIE regions of Rignot et al., 2019) and the

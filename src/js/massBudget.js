@@ -127,7 +127,7 @@ function mbAreas() {
   a.forEach((x, i) => { x.color = mbPalette[i % mbPalette.length]; });
   // gates under their basin: a picked basin's row, else the basin's own row (the whole basin, keyed by its first gate),
   // then theirs, indented
-  const gateRow = (g, indent) => ({ key: `g${g.n}`, label: `Upstream of gate ${g.n}${g.parts.length > 1 ? ` (${g.parts.length} parts)` : ''}`, kind: 'gate', g, color: g.color, indent });
+  const gateRow = (g, indent) => ({ key: `g${g.n}`, label: `Upstream of ${g.def ? 'default ' : ''}gate ${g.n}${g.parts.length > 1 ? ` (${g.parts.length} parts)` : ''}${g.def ? ' (beta)' : ''}`, kind: 'gate', g, color: g.color, indent });
   for (const k of mbPicked) {
     const at = a.findIndex(x => x.key === `b${k}`);
     a.splice(at + 1, 0, ...mbGateList.filter(g => g.idx === k).map(g => gateRow(g, true)));
@@ -165,8 +165,8 @@ function mbPickAt(coord) {
   const f = mbBasinAt(coord);
   if (!f) { $('mbNote').textContent = 'No basin there: click inside a basin outline.'; return; }
   const k = f.get('idx'), at = mbPicked.indexOf(k);
-  if (at >= 0) { mbPicked.splice(at, 1); mbOn.delete(`b${k}`); }
-  else { for (const g of mbGateList) if (g.idx === k) mbOn.delete(`w${g.n}`); mbPicked.push(k); mbTick(`b${k}`); }  // its gates' basin row merges into it
+  if (at >= 0) { mbPicked.splice(at, 1); mbOn.delete(`b${k}`); mbDropDefault(k); }
+  else { for (const g of mbGateList) if (g.idx === k) mbOn.delete(`w${g.n}`); mbPicked.push(k); mbTick(`b${k}`); mbAddDefault(k); }  // its gates' basin row merges into it
   mbRefresh();
 }
 // draw the glacier basins (and load the outlines of the regions' basins with them); resolves once they are loaded,
@@ -266,9 +266,10 @@ async function mbGateUpdate(g) {
     if (r) ring = basinRing(r);
   }
   g.idx = f ? f.get('idx') : null; g.ring = f ? basinRing(f) : ring;
+  if (g.def) { g.idx = g.defIdx; g.ring = mbBasinRingOf(g.defIdx) || g.ring; }
   if (g.fresh) { g.fresh = false; if (g.idx != null) mbOn.delete(`b${g.idx}`); }  // a new gate: its whole basin unticked (tick it to compare)
   // the lines the discharge crosses: each part extended to the basin outline (basin mode), else as drawn
-  g.ext = mbGateMode() === 'basin' && g.ring ? g.parts.map(p => extendPart(g.ring, p) || p) : g.parts.map(p => p);
+  g.ext = mbGateMode() === 'basin' && g.ring && !g.def ? g.parts.map(p => extendPart(g.ring, p) || p) : g.parts.map(p => p);
   g.fluxKey = null; g.region = null; g.areaKey = null;
   mbGateFeatures();
   await mbGateFlux(g);
@@ -276,12 +277,46 @@ async function mbGateUpdate(g) {
 // The velocity products discharge is computed for: those of the collection on the map in the time-bar range (the
 // newest mbMaxDates), if it has vx and vy.
 const mbFluxItems = () => inRange().filter(it => it.assets.vx && it.assets.vy).sort((a, b) => a.start - b.start).slice(-mbMaxDates);
+// Without a velocity collection on the map, a gate's discharge and catchment come from the hemisphere's annual
+// velocity collection (NSIDC-0725 in Greenland), read once.
+let mbVelBack = { href: '', items: null, name: '' };
+async function mbVelFallback() {
+  const p = presets.find(q => q[2] === hemi && q[3] === 'Velocity' && /annual/.test(q[0]));
+  if (!p) return [];
+  if (mbVelBack.href !== p[1]) {
+    const resp = await fetch(p[1]);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} reading ${p[1]}`);
+    const rows = await parquetReadObjects({ file: await resp.arrayBuffer(), compressors });
+    mbVelBack = { href: p[1], name: p[0], items: rows.map(toItem).filter(it => it.assets.vx && it.assets.vy).sort((a, b) => a.start - b.start) };
+  }
+  return mbVelBack.items;
+}
+// Default gates (beta, Greenland): per basin, a gate a fixed distance inland of its latest front where the ice is fast
+// (tools/makeDefaultGates.py, data/greenlandGates.json); picking a basin adds its gate, removing the basin removes it.
+let mbDefGates = null, mbDefGatesKm = 5;
+const mbDefGatesLoad = () => mbDefGates ||= fetch('data/greenlandGates.json').then(r => r.json()).then(j => { mbDefGatesKm = j.distanceKm; return j.basins; }).catch(() => ({}));
+const mbBasinRingOf = k => { const f = boundsLayer.getSource().getFeatures().find(x => x.get('kind') === mbPickKind() && !x.get('label') && x.get('idx') === k); return f ? basinRing(f) : null; };
+async function mbAddDefault(k) {
+  if (viewCode !== 'EPSG:3413' || mbGateList.some(g => g.def && g.defIdx === k)) return;
+  const parts = (await mbDefGatesLoad())[k];
+  if (!parts || !mbPicked.includes(k)) return;
+  const n = ++mbGateN, g = { n, color: mbGateColors[(n - 1) % mbGateColors.length], def: true, defIdx: k, idx: k,  // idx now: it shares its basin's pane
+    parts: parts.map(p => Array.from({ length: p.length / 2 }, (_, i) => [p[2 * i], p[2 * i + 1]])) };
+  mbGateList.push(g); mbTick(`g${n}`);
+  mbGateUpdate(g);
+}
+function mbDropDefault(k) {
+  for (const g of mbGateList.filter(h => h.def && h.defIdx === k)) { mbGateList.splice(mbGateList.indexOf(g), 1); mbOn.delete(`g${g.n}`); mbOn.delete(`w${g.n}`); }
+  mbGateFeatures();
+}
 async function mbGateFlux(g) {
-  const its = mbFluxItems(), key = its.map(it => it.id).join(',');
+  let its = mbFluxItems(), shown = $('title').firstChild.textContent;
+  if (!its.length && bmItems[viewCode]) { its = (await mbVelFallback().catch(e => { console.error(e); return []; })).slice(-mbMaxDates); shown = `${mbVelBack.name} (the map shows no velocity)`; }
+  const key = its.map(it => it.id).join(',');
   if (!its.length || !bmItems[viewCode]) { g.flux ||= new Map(); g.note = `Gate ${g.n}: its discharge and catchment need a velocity collection on the map.`; return mbRefresh(); }
   if (g.fluxKey === key) return mbRefresh();
   g.fluxKey = key;
-  const lines = g.ext.map(p => ({ line: p, cum: cumDist(p) })), res = new Map(), shown = $('title').firstChild.textContent;
+  const lines = g.ext.map(p => ({ line: p, cum: cumDist(p) })), res = new Map();
   try {
     await runPool(its.map(it => () => Promise.all(lines.map(pl => {
       const ck = `${pl.line.flat().join(',')}|${it.assets.vx.href}`;
@@ -305,6 +340,7 @@ async function mbGateFlux(g) {
   // a part that ends on moving ice misses the discharge past its end (and the catchment beyond it)
   const ends = res.get(its[its.length - 1]).map(r => Math.max(...r.ends)), fast = ends.map((v, k) => [v, k]).filter(([v, k]) => v > 100 && g.ext[k] === g.parts[k]);  // parts not extended
   if (fast.length) g.note += ` The ice still moves at ${fast.map(([v, k]) => `${Math.round(v)} m/yr at an end${g.parts.length > 1 ? ` of part ${k + 1}` : ''}`).join(', ')}: draw the gate longer, to slow ice on both sides.`;
+  if (g.def) g.note += ` It is the basin's default gate (beta): ${mbDefGatesKm} km inland of the 2020-21 fronts (NSIDC-0642), the ocean and floating ice, where the ice flows faster than 100 m/yr; its area is the basin ice whose flow crosses it.`;
   await mbGateArea(g, its[its.length - 1]);
   return mbRefresh();
 }
@@ -319,7 +355,7 @@ let mbTot = {};
 // cut by each extended part, holding most of it. (Testing one point beside the gate against the flux sign, v.n, picks
 // the wrong piece of a long cut across a basin: Kangerlussuaq.)
 async function mbGateArea(g, it) {
-  const mode = g.ring ? mbGateMode() : 'flow', key = `${g.ext.flat().map(Math.round).join(',')}|${mode}|${it.id}`;
+  const mode = g.ring && !g.def ? mbGateMode() : 'flow', key = `${g.ext.flat().map(Math.round).join(',')}|${mode}|${it.id}`;
   if (g.areaKey === key) return;
   $('mbNote').textContent = `Gate ${g.n}: tracing its catchment down the flow...`;
   try {
@@ -478,6 +514,16 @@ function mbTable() {
   $('mbColMean').textContent = v ? `mean\n${Math.floor(x0 + 0.3)}–${Math.floor(x1 - 0.3)}` : '';
   const mean = a => a.length ? a.reduce((s, q) => s + q, 0) / a.length : NaN, fmt = x => Number.isFinite(x) ? x.toFixed(Math.abs(x) < 10 ? 2 : 1) : '';
   const link = (text, title, fn) => { const x = document.createElement('button'); x.type = 'button'; x.className = 'link'; x.textContent = text; x.title = title; x.onclick = fn; return x; };
+  // with both SMB models ticked, a model variable shows MAR / RACMO, each in its curve's color (as in the plot), and
+  // the models' names above take the same colors
+  const css = getComputedStyle(document.documentElement), fg = css.getPropertyValue('--fg').trim();
+  const both = ['smb', 'ablation', 'balance'].includes(v) && mbModelsOn().length > 1;
+  const colorOf = m => m === 'racmo' ? mbLighter(mbStyle[v].color || fg, css.getPropertyValue('--panel').trim()) : mbStyle[v].color || fg;
+  for (const m of ['mar', 'racmo']) $(`mbModel_${m}`).closest('label').style.color = both ? colorOf(m) : '';
+  const fill = (td, ss, f) => {
+    if (!both) { td.textContent = ss[0] ? fmt(f(ss[0])) : ''; return; }
+    td.replaceChildren(...ss.flatMap((s, i) => { const x = document.createElement('span'); x.textContent = fmt(f(s)); x.style.color = colorOf(s.m); return i ? [' / ', x] : [x]; }));
+  };
   $('mbAreas').replaceChildren(...areas.map(a => {
     const tr = document.createElement('tr');
     tr.innerHTML = '<td><input type="checkbox"></td><td><i class="btKey"></i><span></span></td><td class="num"></td><td class="num"></td><td></td>';
@@ -488,9 +534,13 @@ function mbTable() {
     if (a.dim) tr.querySelector('.btKey').style.opacity = 0.5;
     tr.querySelector('span').textContent = a.label;
     if (a.indent) tr.cells[0].style.paddingLeft = '1.2em';  // the tick box and the name, under the basin's
-    const s = v && mbAreaSeries(a).find(x => x.b === v);  // the first model's
-    if (s) { tr.cells[2].textContent = fmt(mean(s.pts.filter(p => Math.floor(p[0]) === y).map(p => p[1]))); tr.cells[3].textContent = fmt(mean(s.pts.filter(p => p[0] >= x0 && p[0] <= x1).map(p => p[1]))); }
-    if (a.key[0] === 'b') tr.cells[4].append(link('×', 'Remove this basin', () => { mbPicked.splice(mbPicked.indexOf(a.k), 1); mbOn.delete(a.key); mbRefresh(); }));
+    const ss = v ? mbAreaSeries(a).filter(x => x.b === v) : [];  // one per SMB model ticked (MAR first)
+    if (ss.length) {
+      fill(tr.cells[2], ss, s => mean(s.pts.filter(p => Math.floor(p[0]) === y).map(p => p[1])));
+      fill(tr.cells[3], ss, s => mean(s.pts.filter(p => p[0] >= x0 && p[0] <= x1).map(p => p[1])));
+      if (both) for (const c of [tr.cells[2], tr.cells[3]]) c.style.whiteSpace = 'nowrap';
+    }
+    if (a.key[0] === 'b') tr.cells[4].append(link('×', 'Remove this basin', () => { mbPicked.splice(mbPicked.indexOf(a.k), 1); mbOn.delete(a.key); mbDropDefault(a.k); mbRefresh(); }));
     if (a.kind === 'gate') tr.cells[4].append(link('+part', 'Draw another part of this gate (e.g. across another outlet of the basin)', () => mbStartDraw(a.g)),
       link('×', 'Delete this gate', () => mbDeleteGate(a.g)));
     return tr;
@@ -570,7 +620,10 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     const keys = as.map(a => a.key), all = every.filter(s => keys.includes(s.area.key)), on = ser.filter(s => keys.includes(s.area.key));
     const left = on.filter(s => !s.right), right = on.filter(s => s.right);
     const ga = as.filter(a => a.kind === 'gate'), ba = as.find(a => a.kind === 'basin');
-    const label = as.length === 1 ? as[0].label : `${ba ? ba.label : mbName(ga[0].g.idx)}${ga.length ? ` and upstream of gate${ga.length > 1 ? 's' : ''} ${ga.map(a => a.g.n).join(', ')}` : ''}`;
+    // a gate's pane carries its basin's name, whether or not the whole basin is plotted with it
+    const gs = ga.length ? `upstream of gate${ga.length > 1 ? 's' : ''} ${ga.map(a => a.g.n).join(', ')}` : '';
+    const basin = ba ? ba.label : ga[0]?.g.idx != null ? mbName(ga[0].g.idx) : '';
+    const label = !ga.length ? as[0].label : ba ? `${basin} and ${gs}` : basin ? `${basin}: ${gs}` : gs[0].toUpperCase() + gs.slice(1);
     return { as, keys, label, all, on, left, right, l: left.length ? range(left) : [-1, 1], r: right.length ? range(right) : [-1, 1] };
   });
   const paneOf = s => panes.find(q => q.keys.includes(s.area.key));
@@ -741,7 +794,7 @@ $('mbCanvas').onclick = e => {  // a legend entry hides or shows its curve
 // ticked areas, variables, curves hidden, ICESat-2 mode, SMB models, gate-area mode, trend fit, plot shown.
 function mbShareState() {
   if (!mbSheets[viewCode] || (!mbGateList.length && !mbPicked.length && $('mbPlot').hidden)) return null;
-  return { g: mbGateList.map(g => [g.n, g.parts.map(p => p.map(q => q.map(Math.round)))]), p: [...mbPicked], on: [...mbOn], v: [...mbVarOn], off: [...mbOff],
+  return { g: mbGateList.map(g => [g.n, g.parts.map(p => p.map(q => q.map(Math.round))), ...(g.def ? [g.defIdx] : [])]), p: [...mbPicked], on: [...mbOn], v: [...mbVarOn], off: [...mbOff],
     i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', mn: $('mbMean').checked ? 1 : 0, s: $('mbPlot').hidden ? 0 : 1, gb: 1 };
 }
 async function mbShareRestore(st) {
@@ -759,7 +812,7 @@ async function mbShareRestore(st) {
     mbPicked.length = 0; mbPicked.push(...(st.p || []));
     mbMar = null; mbTot = {}; mbLoading = null; mbLoadCode = null;
     await mbLoad();
-    for (const [n, parts] of st.g || []) { mbGateList.push({ n, color: mbGateColors[(n - 1) % mbGateColors.length], parts }); mbGateN = Math.max(mbGateN, n); }
+    for (const [n, parts, d] of st.g || []) { mbGateList.push({ n, color: mbGateColors[(n - 1) % mbGateColors.length], parts, ...(d != null ? { def: true, defIdx: d } : {}) }); mbGateN = Math.max(mbGateN, n); }
     mbOn.clear(); (st.on || ['all']).forEach(k => mbOn.add(k));
     if (st.s) mbShowPlot(true);
     for (const g of mbGateList) await mbGateUpdate(g);
@@ -790,7 +843,7 @@ function mbLighter(c, bg) {
   return `rgb(${a.map((v, i) => Math.round((v + b[i]) / 2)).join(',')})`;
 }
 $('mbGateMode').onchange = () => { for (const g of mbGateList) mbGateUpdate(g); };
-$('mbClear').onclick = () => { for (const k of mbPicked) mbOn.delete(`b${k}`); mbPicked.length = 0; mbRefresh(); };
+$('mbClear').onclick = () => { for (const k of mbPicked) { mbOn.delete(`b${k}`); mbDropDefault(k); } mbPicked.length = 0; mbRefresh(); };
 $('mbSec').addEventListener('toggle', () => { if (!$('mbSec').open) { if (mbPick) mbSetPick(false); if (mbDrawI) mbStopDraw(); } else mbRefresh(); });
 floatingPlot($('mbPlot'), $('mbDrag'), $('mbSize'), () => mbDraw());
 window.addEventListener('resize', () => { if (!$('mbPlot').hidden) mbDraw(); });
