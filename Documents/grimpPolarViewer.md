@@ -38,6 +38,7 @@ This is the reference and maintainer guide. The illustrated tour for users is th
 | `tools/makeAntarcticNames.py` | Writes `src/data/antarcticPlaceNames.json` from the SCAR Composite Gazetteer API (placenames.aq). |
 | `tools/makeTermini.py` | Writes `src/data/greenlandTermini.json` from the NSIDC-0642 v2 terminus shapefiles. |
 | `tools/makeGlacierNames.py` | Writes `src/data/greenlandGlacierNames.json` from the GGN v01 shapefile. |
+| `tools/makeDischargeTotals.py` | Precomputed discharge for the Mass budget's area rows (Greenland): every default gate (`src/data/greenlandGates.json`) integrated on every NSIDC-0725 annual mosaic as the viewer does (BedMachine v7 thickness, gaps filled along a part, each part's sign from its summed flux), summed per basin, region and all basins -> `public/display/discharge/discharge-basinTotals.json` (`products`, `all`, `regions`, `basins[k].discharge/error/gated`, `made`). The viewer shows it in italics in the table and as "precomputed" in the plot; gates picked or drawn are still computed on the fly. **Rebuild whenever an annual mosaic is added** (command under the NSIDC-0725 catalog below) or the default gates change. |
 | `tools/makeVelocityParquet.py` | Catalog builder for velocity mosaics (NSIDC-0766 6/12-day, Amundsen Sea quarterly/annual, NSIDC-0481 TSX sites with `--pattern`), one item per window directory. |
 | `tools/guideScreenshots.mjs`, `tools/guideImages.py` | Regenerate the README images. |
 | `kopah/publicReadPolicy.json` | Bucket policy: anonymous read of `public/*` only. |
@@ -529,6 +530,11 @@ python tools/makeVelocityParquet.py nsidc-0766.parquet \
 # monthly 2020-03 failed in the 11-19 run and was rebuilt separately, so list dirs, not run.log).
 python tools/makeVelocityParquet.py nsidc-0725.parquet /Volumes/insar9/ian/Sentinel1/Release/annualMosaics/Vel-* \
     --baseUrl https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0725/v06 --collection nsidc-0725-v6
+# RULE: whenever a new annual mosaic goes into nsidc-0725, also rebuild the precomputed discharge of the Mass
+# budget's all-Greenland, region and basin rows (the default gates on every annual mosaic; ~1 min a mosaic):
+python tools/makeDischargeTotals.py /Volumes/insar1/ian/viewerLayers/cogs/discharge/discharge-basinTotals.json \
+    /Volumes/insar9/ian/Sentinel1/Release/annualMosaics/Vel-*/release/GL_vel_mosaic_Annual_*_vx_v06.0.tif
+s3cmd put -P /Volumes/insar1/ian/viewerLayers/cogs/discharge/discharge-basinTotals.json s3://ianj-grimp/public/display/discharge/
 
 # Amundsen Sea (PIG) quarterly; annual is the same with annual in place of quarterly.
 python tools/makeVelocityParquet.py ase-quarterly.parquet /Volumes/insar10/ian/SentinelPIG/Release/quarterly/Vel-* \

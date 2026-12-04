@@ -25,7 +25,8 @@ const mbIs2Urls = (h, pre) => { const u = `https://s3.kopah.uw.edu/ianj-grimp/pu
 // Per projection: the MAR totals, the area labels, and ICESat-2's URLs.
 const mbSheets = {
   'EPSG:3413': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb-basinTotals.json',
-    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json', all: 'All of Greenland', is2: mbIs2Urls('gl', 'ATL15_GL_0332_1mo_2.5km_006_02'),
+    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json', all: 'All of Greenland',
+    discharge: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/discharge/discharge-basinTotals.json', is2: mbIs2Urls('gl', 'ATL15_GL_0332_1mo_2.5km_006_02'),
     regions: Object.fromEntries(Object.entries({ NW: 'north-west', NO: 'north', NE: 'north-east', CE: 'central east', SE: 'south-east', SW: 'south-west', CW: 'central west' }).map(([k, v]) => [k, `Region ${k} (${v})`])) },
   'EPSG:3031': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant-basinTotals.json',
     racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant-basinTotals.json', all: 'All of Antarctica (grounded)', is2: mbIs2Urls('aa', 'ATL15_AA_0332_1mo_2.5km_006_03'),
@@ -42,7 +43,9 @@ const mbGateDashes = [[], [7, 4], [2, 3], [10, 3, 2, 3]];  // areas sharing a pa
 const mbPaneKey = a => a.kind === 'gate' && a.g.idx != null ? `basin${a.g.idx}` : a.kind === 'basin' ? `basin${a.k}` : a.key;
 const mbPalette = ['#1f77b4', '#d62728', '#2ca02c', '#9467bd', '#ff7f0e', '#17becf', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22'];
 const mbGateColors = ['#ff3ea5', '#00b4ff', '#ffb000', '#7cfc00', '#c77dff'];
+const mbMinCover = 0.8;  // a gate's date needs velocity over this fraction of its cross-section (gateFlux cover)
 const mbMaxDates = 150;  // discharge for at most this many products (the newest in the time range)
+let mbDis = null;  // precomputed discharge (Greenland: tools/makeDischargeTotals.py), for the area rows
 let mbMar = null, mbIs2 = null, mbLoading = null, mbLoadCode = null, mbSheet = null, mbPick = false, mbHover = null, mbGeom = null, mbToken = 0, mbIs2Rate = 0, mbIs2Mass = null, mbIs2Kind = 'v';
 let mbDrawI = null, mbDrawGate = null, mbGateN = 0, mbLegendHits = [], mbTrends = [], mbMeans = [];
 const mbPicked = [];  // basin indices into data/greenlandBasins.json (antarcticBoundaries.json glacierBasins), in the order picked
@@ -102,7 +105,7 @@ map.getInteractions().on('add', e => { if (mbDrawI && e.element !== mbDrawI && e
 
 const decYear = t => { const d = new Date(t), y = d.getUTCFullYear(); return y + (d - Date.UTC(y, 0, 1)) / (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)); };
 const mbName = k => mbBasinsOf(mbMar)?.[k]?.name || `basin ${k + 1}`;
-const mbBalanceNote = 'Discharge and mass balance are for gates only. ICESat-2: the volume change since Jan 1, 2020 (km³) or the mass change (Gt, corrected for firn air and bedrock uplift), on the right axis, or their rates over the window chosen (km³/yr on the right, Gt/yr on the left). Click a legend entry to hide or show its curve.';
+const mbBalanceNote = 'ICESat-2: the volume change since Jan 1, 2020 (km³) or the mass change (Gt, corrected for firn air and bedrock uplift), on the right axis, or their rates over the window chosen (km³/yr on the right, Gt/yr on the left). Click a legend entry to hide or show its curve.';
 // ICESat-2 as the volume change since 2020 (mbIs2Rate 0) or its rate over a window of mbIs2Rate months, centered on each
 // epoch: (V(t + dt/2) - V(t - dt/2)) / dt, V interpolated linearly between the monthly epochs (12 months removes the
 // seasonal cycle); epochs closer than dt/2 to either end have no rate.
@@ -150,6 +153,8 @@ function mbLoad() {
     .then(([ts, i]) => { if (!now()) return; mbTot = Object.fromEntries(models.map((m, k) => [m, ts[k]])); mbMar = ts[0]; mbIs2 = i; mbSheet = viewCode; mbRefresh(); })
     .then(() => sh.is2 && now() ? fetch(sh.is2.is2Mass, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null)
     .then(j => { if (!now()) return; mbIs2Mass = j; const o = $('mbIs2Mode') && [...$('mbIs2Mode').options].filter(o => o.value[0] === 'm'); o?.forEach(x => { x.disabled = !j; }); if (j && mbIs2Kind === 'm') mbRefresh(); })
+    .then(() => sh.discharge && now() ? fetch(sh.discharge, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null)
+    .then(j => { if (!now()) return; mbDis = j; if (j) mbRefresh(); })
     .catch(e => { mbLoading = null; mbLoadCode = null; $('mbNote').textContent = `Could not read the basin totals (${e.message}).`; });
   return mbLoading;
 }
@@ -293,8 +298,10 @@ async function mbVelFallback() {
 }
 // Default gates (beta, Greenland): per basin, a gate a fixed distance inland of its latest front where the ice is fast
 // (tools/makeDefaultGates.py, data/greenlandGates.json); picking a basin adds its gate, removing the basin removes it.
-let mbDefGates = null, mbDefGatesKm = 5;
-const mbDefGatesLoad = () => mbDefGates ||= fetch('data/greenlandGates.json').then(r => r.json()).then(j => { mbDefGatesKm = j.distanceKm; return j.basins; }).catch(() => ({}));
+// A default gate's area is no traced catchment but its basin less the ice within the gates' distance of the sea (the
+// strip below the gate, floating ice, ocean): rings held in the same file.
+let mbDefGates = null, mbDefGatesKm = 5, mbDefAreas = {};
+const mbDefGatesLoad = () => mbDefGates ||= fetch('data/greenlandGates.json').then(r => r.json()).then(j => { mbDefGatesKm = j.distanceKm; mbDefAreas = j.areas || {}; return j.basins; }).catch(() => ({}));
 const mbBasinRingOf = k => { const f = boundsLayer.getSource().getFeatures().find(x => x.get('kind') === mbPickKind() && !x.get('label') && x.get('idx') === k); return f ? basinRing(f) : null; };
 async function mbAddDefault(k) {
   if (viewCode !== 'EPSG:3413' || mbGateList.some(g => g.def && g.defIdx === k)) return;
@@ -331,16 +338,20 @@ async function mbGateFlux(g) {
   if (g.fluxKey !== key) return;
   // each part's direction: the sign of its flux summed over the dates (the ice leaves the area through every part)
   g.dirs = lines.map((_, p) => Math.sign([...res.values()].reduce((s, per) => s + per[p].q, 0)) || 1);
-  g.flux = new Map([...res].map(([it, per]) => [it, { q: per.reduce((s, r, p) => s + g.dirs[p] * r.q, 0), e: per.reduce((s, r) => s + r.e, 0),
-    cover: Math.min(...per.map(r => r.cover)), ice: per.reduce((s, r) => s + r.ice, 0) }]));
-  const low = [...g.flux.values()].filter(r => r.cover < 0.9);
-  g.note = `Gate ${g.n}: ${(Math.max(...[...g.flux.values()].map(r => r.ice)) / 1e3).toFixed(1)} km of ice, discharge from ${shown} (${its.length} dates`
+  // a date whose velocity covers under mbMinCover of the gate's cross-section (thickness x length, all parts) has no
+  // discharge (no point); smaller gaps are filled along the line
+  const all = [...res].map(([it, per]) => [it, { q: per.reduce((s, r, p) => s + g.dirs[p] * r.q, 0), e: per.reduce((s, r) => s + r.e, 0),
+    cover: per.reduce((s, r) => s + r.readH, 0) / (per.reduce((s, r) => s + r.iceH, 0) || 1), ice: per.reduce((s, r) => s + r.ice, 0) }]);
+  g.flux = new Map(all.filter(([, r]) => r.cover >= mbMinCover));
+  const skip = all.length - g.flux.size, low = [...g.flux.values()].filter(r => r.cover < 0.95);
+  g.note = `Gate ${g.n}: ${(Math.max(...all.map(([, r]) => r.ice)) / 1e3).toFixed(1)} km of ice, discharge from ${shown} (${its.length} dates`
     + `${inRange().filter(it => it.assets.vx).length > mbMaxDates ? `, the newest ${mbMaxDates}` : ''}), ± the BedMachine thickness and velocity errors summed as correlated`
-    + (low.length ? `; velocity covers under 90% of the ice on ${low.length} dates (gaps filled along the line)` : '') + '.';
+    + (skip ? `; ${skip} date${skip > 1 ? 's' : ''} left out, velocity covering under ${mbMinCover * 100}% of the gate's cross-section (thickness × width)` : '')
+    + (low.length ? `; gaps filled along the line on ${low.length} date${low.length > 1 ? 's' : ''} (${mbMinCover * 100} to 95% covered)` : '') + '.';
   // a part that ends on moving ice misses the discharge past its end (and the catchment beyond it)
   const ends = res.get(its[its.length - 1]).map(r => Math.max(...r.ends)), fast = ends.map((v, k) => [v, k]).filter(([v, k]) => v > 100 && g.ext[k] === g.parts[k]);  // parts not extended
   if (fast.length) g.note += ` The ice still moves at ${fast.map(([v, k]) => `${Math.round(v)} m/yr at an end${g.parts.length > 1 ? ` of part ${k + 1}` : ''}`).join(', ')}: draw the gate longer, to slow ice on both sides.`;
-  if (g.def) g.note += ` It is the basin's default gate (beta): ${mbDefGatesKm} km inland of the 2020-21 fronts (NSIDC-0642), the ocean and floating ice, where the ice flows faster than 100 m/yr; its area is the basin ice whose flow crosses it.`;
+  if (g.def) g.note += ` It is the basin's default gate (beta): ${mbDefGatesKm} km inland of the 2020-21 fronts (NSIDC-0642), the ocean and floating ice, where the ice flows faster than 100 m/yr; its area is the basin less the ice within ${mbDefGatesKm} km of the sea (the strip below the gate).`;
   await mbGateArea(g, its[its.length - 1]);
   return mbRefresh();
 }
@@ -355,6 +366,15 @@ let mbTot = {};
 // cut by each extended part, holding most of it. (Testing one point beside the gate against the flux sign, v.n, picks
 // the wrong piece of a long cut across a basin: Kangerlussuaq.)
 async function mbGateArea(g, it) {
+  const rings = g.def && (await mbDefGatesLoad(), mbDefAreas[g.defIdx]);
+  if (rings) {  // a default gate: its basin less the strip below it, no tracing
+    const key = `def${g.defIdx}`;
+    if (g.areaKey === key) return;
+    g.poly = null; g.region = ringsRegion(rings.map(r => Array.from({ length: r.length / 2 }, (_, i) => [r[2 * i], r[2 * i + 1]])), 500, `gate:${key}`);
+    g.km2 = g.region.km2; g.areaKey = key;
+    g.note += ` Its area is ${Math.round(g.km2).toLocaleString('en-US')} km\u00b2.`;
+    return mbGateFeatures();
+  }
   const mode = g.ring && !g.def ? mbGateMode() : 'flow', key = `${g.ext.flat().map(Math.round).join(',')}|${mode}|${it.id}`;
   if (g.areaKey === key) return;
   $('mbNote').textContent = `Gate ${g.n}: tracing its catchment down the flow...`;
@@ -390,6 +410,12 @@ async function mbGateData(g, years) {
   await runPool(todo.map(p => () => p), 8);
 }
 
+// SMB (annual totals, Gt/yr per calendar year; get(year)) at time t, linear between the years' middles, so a balance at
+// any discharge date (quarterly, monthly, Dec-Nov annual) has no step at Jan 1; past the outer middles, that year's.
+function mbSmbAt(get, t) {
+  const y = Math.floor(t - 0.5), a = get(y), b = get(y + 1), c = get(Math.floor(t));
+  return Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * (t - 0.5 - y) : Number.isFinite(c) ? c : NaN;
+}
 // An area's series of the ticked variables: { area, v (variable), pts [[decimal year, value]], right }.
 function mbAreaSeries(a) {
   // a series: { area, v (its id: the variable, with ':racmo' for RACMO's), b (the variable), m (the SMB model), pts, right }
@@ -405,7 +431,7 @@ function mbAreaSeries(a) {
       const S = g.mbSmb?.[m], A = g.mbAbl?.[m];
       add('smb', [...(S || [])].map(([y, v]) => [yr(y), v]).sort(byX), m);
       add('ablation', [...(A || [])].map(([y, v]) => [yr(y), v]).sort(byX), m);
-      add('balance', fl.map(([it, r]) => [midYear(it), (S?.get(Math.floor(midYear(it))) ?? NaN) - r.q]).filter(p => Number.isFinite(p[1])), m);
+      add('balance', fl.map(([it, r]) => [midYear(it), mbSmbAt(y => S?.get(y), midYear(it)) - r.q]).filter(p => Number.isFinite(p[1])), m);
     }
     if (mbIs2Kind === 'm') add('icesat', [...(g.mbIs2M || [])].map(([t, [v, e]]) => [decYear(Date.parse(t)), v, e]).sort(byX));
     else add('icesat', [...(g.mbIs2 || [])].map(([t, v]) => [decYear(Date.parse(t)), v]).sort(byX));
@@ -418,6 +444,19 @@ function mbAreaSeries(a) {
     if (abl) add('ablation', T.years.map((y, i) => [yr(y), abl[i]]), m);
   }
   if (a.kind === 'shelves') return out;
+  // precomputed discharge (the default gates on the annual mosaics) and the balance against it; all of Greenland's
+  // SMB for the balance is the sum of its basins (MAR's total includes the peripheral ice caps, which have no gates)
+  const D = !mbDis ? null : a.kind === 'all' ? mbDis.all : a.kind === 'region' ? mbDis.regions[a.key] : mbDis.basins[a.k]?.gated ? mbDis.basins[a.k].discharge : null;
+  if (D) {
+    const ts = mbDis.products.map(p => midYear({ start: Date.parse(p.start), end: Date.parse(p.end) + 864e5 }));
+    const n = out.length;
+    add('discharge', ts.map((t, i) => [t, D[i]]));
+    for (const [m, T] of Object.entries(mbTot)) {
+      const smb = a.kind === 'all' ? T.years.map((_, i) => T.basins.reduce((t, b) => t + b.total[i], 0)) : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
+      add('balance', ts.map((t, i) => [t, mbSmbAt(y => smb[T.years.indexOf(y)], t) - D[i]]).filter(p => Number.isFinite(p[1])), m);
+    }
+    out.slice(n).forEach(x => { x.pre = true; });
+  }
   if (mbIs2Kind === 'm' && mbIs2Mass) {
     const m = a.kind === 'all' ? mbIs2Mass.all : a.kind === 'region' ? mbIs2Mass.regions[a.key] : mbBasinsOf(mbIs2Mass)[a.k];
     if (m) add('icesat', mbIs2Mass.times.map((t, i) => [t, m.dM[i], m.sigma[i]]).filter(p => Number.isFinite(p[1])));
@@ -465,7 +504,7 @@ function mbOutline() {
 // Another ice sheet: its totals, and no areas or gates of the last.
 function mbReset() {
   mbStopDraw(); mbSetPick(false); mbDrawGate = null;
-  mbMar = mbIs2 = mbIs2Mass = null; mbTot = {}; mbSheet = null; mbGateN = 0;
+  mbMar = mbIs2 = mbIs2Mass = mbDis = null; mbTot = {}; mbSheet = null; mbGateN = 0;
   mbPicked.length = 0; mbGateList.length = 0; mbOff.clear(); mbOn.clear(); mbOn.add('all');
   mbSource.clear(); mbGateSource.clear(); mbPartFeatures.clear();
 }
@@ -482,7 +521,9 @@ async function mbRefresh() {
   mbTable(); mbGateFeatures(); mbOutline();
   $('mbClear').hidden = !mbPicked.length;
   $('mbSaveGates').hidden = !mbGateList.length;
-  const notes = () => { if (!mbPick && !mbDrawI) $('mbNote').textContent = [mbGateList.length ? mbBalanceNote : 'For discharge and mass balance, draw a gate (Draw gate).', ...mbGateList.map(g => g.note || '')].filter(Boolean).join(' '); };
+  const pre = mbDis ? `Discharge and mass balance of ${mbSheets[viewCode].all.replace(/^All of /, '')}, its regions and basins (in italics in the table, "precomputed" in the plot) are precomputed: the default gates (beta, ${mbDefGatesKm} km inland) on the ${mbDis.products.length} NSIDC-0725 annual mosaics, BedMachine thickness (made ${mbDis.made}); a gate's, picked or drawn, are computed here.`
+    : 'Discharge and mass balance are for gates only.';
+  const notes = () => { if (!mbPick && !mbDrawI) $('mbNote').textContent = [pre, mbGateList.length ? mbBalanceNote : 'For a glacier\'s own discharge, draw a gate (Draw gate).', ...mbGateList.map(g => g.note || '')].filter(Boolean).join(' '); };
   notes();
   // discharge again when the products in the time range change (another collection, or range)
   const key = mbFluxItems().map(it => it.id).join(',');
@@ -495,7 +536,7 @@ async function mbRefresh() {
     let y0 = ds.length ? Math.min(...ds) : sy[0], y1 = ds.length ? Math.max(...ds) : sy[1];
     if (ds.length && mbVarOn.has('icesat')) { y0 = Math.min(y0, 2019); y1 = Math.max(y1, 2025); }
     const years = [];
-    for (let y = Math.max(y0, sy[0]); y <= Math.min(y1, sy[1]); y++) years.push(y);
+    for (let y = Math.max(y0 - 1, sy[0]); y <= Math.min(y1 + 1, sy[1]); y++) years.push(y);  // a year each side: mbSmbAt
     $('mbNote').textContent = 'Summing the area upstream of the gates...';
     try { await Promise.all(gates.map(g => mbGateData(g, years))); } catch (e) { console.error(e); $('mbNote').textContent = `Could not sum the upstream area: ${e?.message || e}`; return; }
     if (token !== mbToken) return;
@@ -522,6 +563,7 @@ function mbTable() {
   const colorOf = m => m === 'racmo' ? mbLighter(mbStyle[v].color || fg, css.getPropertyValue('--panel').trim()) : mbStyle[v].color || fg;
   for (const m of ['mar', 'racmo']) $(`mbModel_${m}`).closest('label').style.color = both ? colorOf(m) : '';
   const fill = (td, ss, f) => {
+    if (ss[0].pre) { td.style.fontStyle = 'italic'; td.title = 'Precomputed: the default gates on the NSIDC-0725 annual mosaics'; }
     if (!both) { td.textContent = ss[0] ? fmt(f(ss[0])) : ''; return; }
     td.replaceChildren(...ss.flatMap((s, i) => { const x = document.createElement('span'); x.textContent = fmt(f(s)); x.style.color = colorOf(s.m); return i ? [' / ', x] : [x]; }));
   };
@@ -629,7 +671,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
   });
   const paneOf = s => panes.find(q => q.keys.includes(s.area.key));
   const dashOf = s => { const q = paneOf(s); return q.keys.length > 1 ? mbGateDashes[q.keys.indexOf(s.area.key) % mbGateDashes.length] : []; };
-  const rowOf = a => a.kind === 'gate' ? `gate ${a.g.n}` : 'basin';
+  const rowOf = a => a.kind === 'gate' ? `gate ${a.g.n}` : ser.some(s => s.area.key === a.key && s.pre) ? 'basin (precomputed)' : 'basin';  // its discharge and balance
   const L = Math.max(44, ...panes.map(q => yAxisLeft(ctx, ...q.l))), pw = W - L - R;
   // Legend rows, measured from the top of the pane's legend (dy). A pane of one area lists its curves after its name.
   // A basin with its gates gets a table under its name: the variables as column headings, a row per area (named at
@@ -641,7 +683,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     const titleW = ctx.measureText(q.label).width + 13 + 13 * q.as.length;
     ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
     const ent = q.all.map(s => {
-      const text = `${vName[s.b]}${both && s.m ? ` (${mName[s.m]})` : ''}${s.right ? ' (right axis)' : ''}${statsOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`;
+      const text = `${vName[s.b]}${s.pre ? ' (precomputed)' : ''}${both && s.m ? ` (${mName[s.m]})` : ''}${s.right ? ' (right axis)' : ''}${statsOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`;
       return { s, text, w: 28 + ctx.measureText(text).width + 12, off: mbOff.has(`${s.area.key}|${s.v}`) };
     });
     q.rows = [];

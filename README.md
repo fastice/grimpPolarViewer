@@ -477,13 +477,25 @@ come from the hemisphere's annual velocity collection (NSIDC-0725 in Greenland),
 *default gate N (beta)*; removing the basin removes it, and × deletes it alone). Each is the line 5 km inland of the
 ocean, the floating ice (BedMachine v7) and the glacier's latest front (NSIDC-0642 v2, winter 2020-21), kept where the
 2024-25 ice flows faster than 100 m/yr, following Mankoff et al. (2020); a basin with several outlets has a part across
-each. It is used as drawn (not extended to the basin outline), and its area is the basin ice whose flow crosses it.
-`tools/makeDefaultGates.py` builds them (189 basins) and integrates them the way the viewer does: Jakobshavn's gate
+each. It is used as drawn (not extended to the basin outline), and its area is not traced down the flow but is the
+basin less the ice within 5 km of the sea (the strip below the gate, the floating ice), so SMB and ICESat-2 are summed
+over the same area the gate drains (an edited default gate keeps it). `tools/makeDefaultGates.py` builds them (189 basins) and integrates them the way the viewer does: Jakobshavn's gate
 gives 42.4 Gt/yr there and 42.3 Gt/yr in the viewer. Summed over all basins, the 2024-25 discharge is 480 Gt/yr with the
 gates 4 to 6 km inland (477 Gt/yr at 10 km; 451 to 472 Gt/yr at 2 to 3 km, too close to fronts that have retreated
 since 2021). The 15 largest glaciers change by 1 to 6% between 3 and 8 km; about 20 smaller basins (over 1 Gt/yr) by
 20% or more, so check a default gate on the map before relying on it. The thickness is BedMachine's, not corrected for
 thinning since, which biases thinning glaciers high.
+
+**Precomputed discharge (Greenland).** All of Greenland, the regions and picked basins show discharge and mass balance
+**precomputed** (so marked in the plot's legend, in italics in the table, and in the note): every default gate on the
+11 NSIDC-0725 annual mosaics (`tools/makeDischargeTotals.py`, matching the viewer's own integration within 0.1%:
+481 Gt/yr in 2024-25), so no gates have to be traced. All of Greenland's balance uses the sum of the basins' SMB (MAR's
+total also holds the peripheral ice caps, which have no gates); basins without a default gate have none. A gate picked
+or drawn is computed on the fly from the velocity collection on the map, as before. The totals are rebuilt whenever an
+annual mosaic is added (Documents/grimpPolarViewer.md).
+
+A gate's date is left out (no point) when velocity covers under 80% of its cross-section (thickness times length,
+all parts together), rather than filled across the gap; smaller gaps are filled along the line, and the note counts both.
 
 **Save gates** writes the gates as GeoJSON (longitude and latitude; one MultiLineString per gate with its number, basin
 and, for a default gate, its basin index), and **Open gates** adds the gates of such a file, so a set of gates (the
@@ -495,7 +507,8 @@ ice shelves, basins you add with
 **Pick basins** (click them on the map; again to remove), and each flux gate's basin (the whole basin) with the area
 upstream of each of its gates indented under it. Tick an area to plot it and outline it on the map in its color (a region as its
 basins). Tick the variables: **discharge** through the gate and the **mass balance** (SMB − discharge, at the
-discharge dates; gates only), the **SMB** and **ablation** by calendar year of the **SMB model** ticked, in Gt/yr on the
+discharge dates, the annual SMB interpolated linearly between the middles of the years so quarterly or monthly
+discharge gives no step at January 1), the **SMB** and **ablation** by calendar year of the **SMB model** ticked, in Gt/yr on the
 left axis: MAR v3.14, RACMO (RACMO2.3p2 downscaled to 1 km in Greenland, its ablation the runoff; RACMO2.4p1 in
 Antarctica), or both, RACMO's curves then a lighter shade of MAR's; and the
 **ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis. The menu beside it switches to the

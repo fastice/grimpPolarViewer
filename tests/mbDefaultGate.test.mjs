@@ -19,10 +19,11 @@ await p.click('#mbPickBtn');
 await until(() => window.grimpViewer.gates()[0]?.flux.length === 11 && window.grimpViewer.gates()[0]?.region, 300);
 let g = (await gates())[0];
 const q25 = g?.flux.find(r => /Dec24/.test(r.id))?.q;
+await until(() => /within 5 km of the sea/.test(document.querySelector('#mbNote').textContent), 120);
 const row = await p.$$eval('#mbAreas span', s => s.map(e => e.textContent).find(t => /default gate/.test(t)));
 check('picking Jakobshavn adds its default gate: one part, not extended, 2024-25 discharge = makeDefaultGates (42.39 Gt/yr)',
   g && g.idx === 215 && g.parts.length === 1 && JSON.stringify(g.ext) === JSON.stringify(g.parts) && Math.abs(q25 / 42.394 - 1) < 0.02, { q25, n: g?.parts.length, idx: g?.idx });
-check('its row says default and beta, its area is the flow-traced basin ice', /default gate 1 \(beta\)/.test(row) && g.km2 > 50000 && g.km2 < 80000, [row, g.km2]);
+check('its row says default and beta, its area is the basin less the strip below the gate (no tracing)', /default gate 1 \(beta\)/.test(row) && g.km2 > 65000 && g.km2 < 80000 && /within 5 km of the sea/.test(await p.$eval('#mbNote', e => e.textContent)), [row, g.km2]);
 check('the basin and its gate are both ticked', ['b215', 'g1'].every(k => (async () => true)) && (await p.evaluate(() => window.grimpViewer.mb().on)).includes('g1'));
 await shot(p, 'mbDefaultGate');
 await p.$$eval('#mbAreas tr', r => r.find(t => t.querySelector('input')?.dataset.key === 'b215').querySelector('button.link').click());

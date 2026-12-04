@@ -58,11 +58,11 @@ async function gateFlux(pl, it) {
   }
   // fill velocity gaps on the ice between (or beyond) the read samples
   const good = [...vn.keys()].filter(k => Number.isFinite(vn[k]));
-  let iceLen = 0, readLen = 0;
+  let iceLen = 0, iceH = 0, readH = 0;
   for (let k = 0; k < n; k++) {
     if (!H[k]) continue;
-    iceLen += w[k];
-    if (Number.isFinite(vn[k])) { readLen += w[k]; continue; }
+    iceLen += w[k]; iceH += H[k] * w[k];
+    if (Number.isFinite(vn[k])) { readH += H[k] * w[k]; continue; }
     if (!good.length) continue;
     const j = good.findIndex(g => g > k);
     if (j <= 0) vn[k] = vn[good[j < 0 ? good.length - 1 : 0]];
@@ -76,7 +76,8 @@ async function gateFlux(pl, it) {
     if (ex && ey && Number.isFinite(ex[k]) && Number.isFinite(ey[k])) sv += H[k] * Math.hypot(ex[k] * nx[k], ey[k] * ny[k]) * w[k];
   }
   const gt = iceDensity * 1e-12, spd = k => H[k] && Number.isFinite(vx[k]) && Number.isFinite(vy[k]) ? Math.hypot(vx[k], vy[k]) : 0;
-  return { q: q * gt, e: Math.hypot(sh, sv) * gt, cover: iceLen ? readLen / iceLen : NaN, ice: iceLen, ends: [spd(0), spd(n - 1)] };  // ends: speeds there
+  // cover: the fraction of the ice's cross-section (thickness x length) with velocity read, not filled
+  return { q: q * gt, e: Math.hypot(sh, sv) * gt, cover: iceH ? readH / iceH : NaN, iceH, readH, ice: iceLen, ends: [spd(0), spd(n - 1)] };  // ends: speeds there
 }
 
 // A gate's area is, by default, the part of its basin above it: each part is extended along its end segments to the
@@ -213,9 +214,11 @@ async function gateCatchment(parts, ring, it, key) {
   return { key, org: o, res: r, W, H, mask, km2 };
 }
 // A polygon (open ring) as a region for regionSum: its cells (centers inside) on a res-m grid, with true areas.
-function polyRegion(poly, res, key) {
-  const ext = ol.extent.boundingExtent(poly), org = [Math.floor(ext[0] / res) * res, Math.ceil(ext[3] / res) * res];
-  const W = Math.ceil((ext[2] - org[0]) / res), H = Math.ceil((org[1] - ext[1]) / res), mask = polyMask([[...poly, poly[0]]], org, res, [0, 0, W, H]);
+function polyRegion(poly, res, key) { return ringsRegion([poly], res, key); }
+// The same for several open rings, filled even-odd (a hole is a ring inside another).
+function ringsRegion(rings, res, key) {
+  const ext = ol.extent.boundingExtent(rings.flat()), org = [Math.floor(ext[0] / res) * res, Math.ceil(ext[3] / res) * res];
+  const W = Math.ceil((ext[2] - org[0]) / res), H = Math.ceil((org[1] - ext[1]) / res), mask = polyMask(rings.map(r => [...r, r[0]]), org, res, [0, 0, W, H]);
   let km2 = 0;
   for (let c = 0; c < W * H; c++) if (mask[c]) km2 += res * res / psScale([org[0] + (c % W + 0.5) * res, org[1] - (Math.floor(c / W) + 0.5) * res]) ** 2 / 1e6;
   return { key, org, res, W, H, mask, km2 };

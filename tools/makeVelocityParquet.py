@@ -9,6 +9,9 @@ of them: the catalog is rewritten, not appended to.
     python makeVelocityParquet.py nsidc-0766.parquet \\
         /Volumes/insar9/ian/Sentinel1/Release/sixDayVelocities/Vel-2026-09-07.2026-09-18
 
+After adding an annual mosaic to NSIDC-0725, rerun tools/makeDischargeTotals.py and upload its file (the Mass budget's
+precomputed discharge); see Documents/grimpPolarViewer.md.
+
 TSX glacier-site products (NSIDC-0481) sit directly in Vel.<d1>.<d2>/ dirs; their site code (e.g. E63.85N)
 becomes grimp:site:
 
@@ -94,6 +97,9 @@ def main():
         await rustac.write(args.output, items)
     asyncio.run(write())
     print(f'{len(items)} items -> {args.output}')
+    if args.collection.startswith('nsidc-0725'):
+        print('\033[35mReminder: rerun tools/makeDischargeTotals.py on the annual vx files and upload its file '
+              '(the Mass budget\'s precomputed discharge); see Documents/grimpPolarViewer.md.\033[0m')
 
 
 if __name__ == '__main__':

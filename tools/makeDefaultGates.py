@@ -101,6 +101,36 @@ def gateFlux(xs, ys, nx, ny, step, f):
     return q, e
 
 
+def seaDistance(mask, vel, gt, termini):
+    """The sea (ocean, floating ice, each glacier's latest front and the fjord ice cut off below it) and every cell's
+    distance from it (m), on the velocity grid."""
+    # the latest front of each glacier, cutting the ice downstream of it off from the ice sheet
+    fronts = json.load(open(termini))['fronts']
+    latest = {}
+    for fr in fronts:
+        if fr[1] not in latest or fr[0] > latest[fr[1]][0]:
+            latest[fr[1]] = fr
+    lines = []
+    for fr in latest.values():
+        g = ogr.Geometry(ogr.wkbLineString)
+        for k in range(4, len(fr), 2):
+            g.AddPoint_2D(fr[k], fr[k + 1])
+        lines.append(g)
+    frontPix = rasterize(lines, vel, [1] * len(lines), allTouched=True) > 0
+    print(f'{len(latest)} glacier fronts, newest winter {max(fr[0] for fr in latest.values())}', flush=True)
+    ice = (mask == 2) & ~frontPix
+    lab, n = ndimage.label(ice)  # 4-connected: a front burnt with ALL_TOUCHED blocks it
+    size = np.bincount(lab.ravel())
+    size[0] = 0
+    sea = (mask == 0) | (mask == 3) | frontPix
+    touch = np.unique(lab[ndimage.binary_dilation(sea) & (lab > 0)])
+    cut = np.isin(lab, touch[(size[touch] < 0.2 * size.max()) & (size[touch] * 0.04 < 300)])  # fjord pieces under 300 km2
+    sea |= cut
+    print(f'{cut.sum() * 0.04:.0f} km2 of BedMachine ice downstream of the latest fronts', flush=True)
+    dist = ndimage.distance_transform_edt(~sea).astype(np.float32) * gt[1]
+    return sea, dist
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('vx'); ap.add_argument('bedMachine'); ap.add_argument('outDir')
@@ -125,30 +155,7 @@ def main():
     f = {'vx': Sampler(vx, gt), 'vy': Sampler(vy, gt), 'ex': Sampler(ex, gt), 'ey': Sampler(ey, gt),
          'h': Sampler(h, hgt), 'eh': Sampler(eh, hgt), 'mask': Sampler(mask, gt)}
 
-    # the latest front of each glacier, cutting the ice downstream of it off from the ice sheet
-    fronts = json.load(open(a.termini))['fronts']
-    latest = {}
-    for fr in fronts:
-        if fr[1] not in latest or fr[0] > latest[fr[1]][0]:
-            latest[fr[1]] = fr
-    lines = []
-    for fr in latest.values():
-        g = ogr.Geometry(ogr.wkbLineString)
-        for k in range(4, len(fr), 2):
-            g.AddPoint_2D(fr[k], fr[k + 1])
-        lines.append(g)
-    frontPix = rasterize(lines, vel, [1] * len(lines), allTouched=True) > 0
-    print(f'{len(latest)} glacier fronts, newest winter {max(fr[0] for fr in latest.values())}', flush=True)
-    ice = (mask == 2) & ~frontPix
-    lab, n = ndimage.label(ice)  # 4-connected: a front burnt with ALL_TOUCHED blocks it
-    size = np.bincount(lab.ravel())
-    size[0] = 0
-    sea = (mask == 0) | (mask == 3) | frontPix
-    touch = np.unique(lab[ndimage.binary_dilation(sea) & (lab > 0)])
-    cut = np.isin(lab, touch[(size[touch] < 0.2 * size.max()) & (size[touch] * 0.04 < 300)])  # fjord pieces under 300 km2
-    sea |= cut
-    print(f'{cut.sum() * 0.04:.0f} km2 of BedMachine ice downstream of the latest fronts', flush=True)
-    dist = ndimage.distance_transform_edt(~sea).astype(np.float32) * gt[1]
+    sea, dist = seaDistance(mask, vel, gt, a.termini)
     dRow, dCol = np.gradient(dist)
     gx, gy = Sampler(dCol / gt[1], gt), Sampler(dRow / gt[5], gt)  # dD/dx, dD/dy in map coordinates
 
@@ -227,9 +234,57 @@ def viewerGates(src, dst, tolerance=50., minLength=500.):
     print(f'{len(out)} basins, {sum(len(v) for v in out.values())} parts -> {dst} ({os.path.getsize(dst) / 1e3:.0f} kB)')
 
 
+def viewerAreas(vx, bedMachine, dst, termini=os.path.join(here, '../src/data/greenlandTermini.json'),
+                basins=os.path.join(here, '../src/data/greenlandBasins.json'), tolerance=100.):
+    """Adds to the viewer's default gates (dst, data/greenlandGates.json) each gated basin's area above its gate: the
+    basin outline less the ice within the gates' distance of the sea (the strip below the gate, the floating ice and the
+    ocean), as rings (even-odd: holes are rings too) simplified to tolerance m; and the land-terminating basins, those
+    whose grounded ice touches no sea anywhere (BedMachine v7 mask, the latest fronts) and that have no gate."""
+    from shapely.geometry import Polygon, MultiPolygon, shape
+    from shapely.ops import unary_union
+    G = json.load(open(dst))
+    d = G['distanceKm'] * 1000.
+    vel = gdal.Open(vx)
+    gt = vel.GetGeoTransform()
+    mask, _ = readBand(f'NETCDF:"{bedMachine}":mask', vel, 'mode')
+    sea, dist = seaDistance(mask, vel, gt, termini)
+    B = json.load(open(basins))['basins']
+    polys = [unary_union([Polygon(list(zip(r[::2], r[1::2]))).buffer(0) for r in b[1:]]) for b in B]
+    geoms = [ogr.CreateGeometryFromWkb(p.wkb) for p in polys]
+    bIdx = rasterize(geoms, vel, range(1, len(B) + 1))
+    contact = ndimage.binary_dilation(sea) & (mask == 2) & ~sea  # grounded ice beside the sea
+    nContact = np.bincount(bIdx[contact], minlength=len(B) + 1)[1:]
+    land = [k for k in range(len(B)) if nContact[k] == 0 and str(k) not in G['basins']]
+    below = (dist < d).astype(np.uint8)
+    areas = {}
+    for k in map(int, G['basins']):
+        x0, y0, x1, y1 = polys[k].bounds
+        c0, r0 = max(0, int((x0 - gt[0]) / gt[1]) - 2), max(0, int((y1 - gt[3]) / gt[5]) - 2)
+        c1, r1 = min(vel.RasterXSize, int((x1 - gt[0]) / gt[1]) + 3), min(vel.RasterYSize, int((y0 - gt[3]) / gt[5]) + 3)
+        win = gdal.GetDriverByName('MEM').Create('', c1 - c0, r1 - r0, 1, gdal.GDT_Byte)
+        win.SetGeoTransform((gt[0] + c0 * gt[1], gt[1], 0, gt[3] + r0 * gt[5], 0, gt[5]))
+        win.GetRasterBand(1).WriteArray(below[r0:r1, c0:c1])
+        srs = osr.SpatialReference(); srs.ImportFromEPSG(3413)
+        mem = ogr.GetDriverByName('Memory').CreateDataSource('')
+        lyr = mem.CreateLayer('b', srs); lyr.CreateField(ogr.FieldDefn('v', ogr.OFTInteger))
+        gdal.Polygonize(win.GetRasterBand(1), win.GetRasterBand(1), lyr, 0)
+        strip = unary_union([shape(json.loads(f.GetGeometryRef().ExportToJson())) for f in lyr]).simplify(tolerance / 2)
+        above = polys[k].difference(strip).simplify(tolerance)
+        above = [q for q in (above.geoms if hasattr(above, 'geoms') else [above]) if isinstance(q, Polygon) and q.area > 1e6]
+        areas[str(k)] = [[round(v) for xy in r.coords[:-1] for v in xy] for q in above for r in [q.exterior, *q.interiors]]
+    G['areas'] = areas
+    G['landTerminating'] = land
+    G['source'] += (f"; a gated basin's area is its outline less the ice within {G['distanceKm']:g} km of the sea; land-terminating "
+                    "basins: no grounded ice beside the sea")
+    json.dump(G, open(dst, 'w'), separators=(',', ':'))
+    print(f'{len(areas)} areas, {len(land)} land-terminating basins -> {dst} ({os.path.getsize(dst) / 1e3:.0f} kB)')
+
+
 if __name__ == '__main__':
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == 'viewer':  # python makeDefaultGates.py viewer gates_5km.json src/data/greenlandGates.json
         viewerGates(*sys.argv[2:4])
+    elif len(sys.argv) > 1 and sys.argv[1] == 'areas':  # python makeDefaultGates.py areas <vx.tif> <BedMachine.nc> src/data/greenlandGates.json
+        viewerAreas(*sys.argv[2:5])
     else:
         main()
