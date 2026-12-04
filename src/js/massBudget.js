@@ -170,8 +170,9 @@ function mbPickAt(coord) {
   else { for (const g of mbGateList) if (g.idx === k) mbOn.delete(`w${g.n}`); mbPicked.push(k); mbTick(`b${k}`); }  // its gates' basin row merges into it
   mbRefresh();
 }
-// draw the glacier basins (and load the outlines of the regions' basins with them)
-function mbBasinsOn() { if (!$('boundsOn').checked) { $('boundsOn').checked = true; return refreshBounds(); } return Promise.resolve(); }
+// draw the glacier basins (and load the outlines of the regions' basins with them); resolves once they are loaded,
+// also when they were already ticked but still loading (a shared link with them on restores its gates meanwhile)
+function mbBasinsOn() { $('boundsOn').checked = true; return refreshBounds(); }
 function mbSetPick(on) {
   mbPick = on;
   $('mbPickBtn').textContent = on ? 'Done picking' : 'Pick basins';
