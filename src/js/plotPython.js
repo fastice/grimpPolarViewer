@@ -118,7 +118,7 @@ for ax, ln in zip(axs[:, 0], lines):
         ax2 = ax.twinx()
         ax2.plot(ln['elev']['d'], toArray(ln['elev']['v']), '-', color='#a0683a', lw=STYLE['lw'])
         ax2.set_ylim(ln['elev']['ylim'])
-        ax2.set_ylabel('Elevation (m)', color='#a0683a')
+        ax2.set_ylabel(STYLE['zLabel'], color='#a0683a')
     ax.set_xlim(ln['xlim'])
     ax.set_ylim(ln['ylim'])
     ax.set_ylabel(STYLE['yLabel'])
@@ -176,7 +176,7 @@ function pfPython() {
   const anyElev = lines.some(l => l.elev);
   const style = { ...pyStyle($('pfCanvas'), 'pf'),
     title: plotLabel('pfTitle', `${multi ? 'Profiles' : shown[0]?.flow ? 'Flow line' : 'Profile A to B'}: ${label}` + (anyElev ? '; elevation (brown, right axis)' : '')),
-    xLabel: plotLabel('pfX', multi ? 'Distance (km)' : shown[0]?.flow ? 'Distance downstream of the point (km)' : 'Distance from A (km)'), yLabel: plotLabel('pfY', label, pfKey) };
+    xLabel: plotLabel('pfX', multi ? 'Distance (km)' : shown[0]?.flow ? 'Distance downstream of the point (km)' : 'Distance from A (km)'), yLabel: plotLabel('pfY', label, pfKey), zLabel: plotLabel('pfZ', 'El. (m)') };
   style.legend = style.legend && !pfLegendMin;  // a minimized legend is left out of saved plots
   return { data: { lines, legendPos: [...pfLegendPos] }, style, body: pyPf, what: `Profile${multi ? `s along ${lines.length} lines` : ''}, ${pfCurves[0]?.name || ''}` };
 }

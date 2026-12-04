@@ -528,10 +528,12 @@ plot** (PNG) or **SVG** (vector, for Illustrator or Inkscape): the saved **Size*
 or 600 dpi (left empty, the plot's size on screen), the **Font** (Atkinson Hyperlegible, Helvetica/Arial or
 Times) and its size in pt, a multiplier for **Lines and markers** and the background (the screen's colors,
 white, or transparent when saved) under **Both plots**; then, separately for the **Time-series plot** and the
-**Profile plot**, the **Title** (at left or centered), the **x axis** and **y axis** labels (left empty, the
-automatic ones), **Grid** and **Legend in saved plot**, and for the profile the **Legend dates**: start to
-end, the mid-date, or as on the time bar (2026-JJA). The PNG stores its dpi, so it comes in at its print size. The
-settings are kept in your browser for the next visit; **Reset** brings back the defaults.
+**Profile plot**, the **Title** (at left or centered), the **x axis** and **y axis** labels (for the profile, the
+**left y** and **right y** axes: the right one, El. (m), carries the elevation and bed), **Grid** and **Legend in
+saved plot**, and for the profile the **Legend dates**: as on the time bar (2026-JJA, the default), start to end,
+or the mid-date. An empty label field shows the automatic text in gray; click into it to start from that text.
+The PNG stores its dpi, so it comes in at its print size. The settings last for the page: a reload starts from
+the defaults (a plot's settings link carries its own), and **Reset** brings them back.
 
 ### 7. Make an animation
 

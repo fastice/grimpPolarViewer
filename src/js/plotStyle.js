@@ -7,21 +7,13 @@
 // Kept in this browser between visits.
 const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme', py: 'ipynb',
   tsTitle: '', tsX: '', tsY: '', tsYFor: '', pfYFor: '', tsGrid: true, tsLegend: true, tsTitleAlign: 'left',
-  pfTitle: '', pfX: '', pfY: '', pfGrid: true, pfLegend: true, pfTitleAlign: 'left', pfDates: 'period' };
+  pfTitle: '', pfX: '', pfY: '', pfZ: '', pfGrid: true, pfLegend: true, pfTitleAlign: 'left', pfDates: 'period' };
 const plotFonts = { atkinson: '"Atkinson Hyperlegible", sans-serif', helvetica: 'Helvetica, Arial, sans-serif', times: '"Times New Roman", Times, serif' };
+// The style lasts for the page: a reload starts from the defaults (none is kept in the browser), unless the link
+// carries one.
 const plotSt = { ...plotStyleDefaults };
-try {
-  // kept: the fields changed from the defaults (v 2). Older saves held every field, so their legend dates may only
-  // be the old default (start to end): that one is dropped, for the time bar's label.
-  const kept = JSON.parse(localStorage.getItem('grimpPlotStyle') || '{}');
-  if (!kept.v && kept.pfDates === 'range') delete kept.pfDates;
-  delete kept.v;
-  for (const k of ['grid', 'legend', 'titleAlign']) if (k in kept) {  // before each plot had its own
-    const K = k[0].toUpperCase() + k.slice(1); kept['ts' + K] ??= kept[k]; kept['pf' + K] ??= kept[k]; delete kept[k];
-  }
-  Object.assign(plotSt, kept);
-} catch (e) { /* storage blocked: defaults */ }
-try {  // a plot's settings link (ps): its style in place of this browser's, kept once a field is changed
+try { localStorage.removeItem('grimpPlotStyle'); } catch (e) { /* storage blocked */ }  // what earlier versions kept
+try {  // a plot's settings link (ps): its style
   const s = JSON.parse(startParams.get('ps') || 'null');
   if (s && typeof s === 'object') { Object.assign(plotSt, plotStyleDefaults); for (const k in s) if (typeof s[k] === typeof plotStyleDefaults[k]) plotSt[k] = s[k]; }
 } catch (e) { /* not a style */ }
@@ -31,6 +23,7 @@ const plotLw = w => w * plotSt.lw;  // line widths and marker sizes
 // A typed label, else the automatic one. A typed y-axis label belongs to the asset it was typed for (tsYFor,
 // pfYFor): another asset's plot (speed typed, SMB shown) gets its automatic label.
 const plotLabel = (key, auto, asset = null) => {
+  plotAutoText(key, auto);
   const v = plotSt[key]?.trim(), owner = plotSt[`${key}For`];
   return v && !(asset != null && owner && owner !== asset) ? v : auto;
 };
@@ -160,14 +153,13 @@ function svgContext(W, H) {
 // The Plot style section: every field is kept as typed and redraws the plots.
 const plotStyleFields = { psW: 'w', psH: 'h', psUnit: 'unit', psDpi: 'dpi', psFont: 'font', psPt: 'pt', psLw: 'lw', psBg: 'bg', psPy: 'py', 
   psTsTitle: 'tsTitle', psTsX: 'tsX', psTsY: 'tsY', psTsGrid: 'tsGrid', psTsLegend: 'tsLegend', psTsAlign: 'tsTitleAlign',
-  psPfTitle: 'pfTitle', psPfX: 'pfX', psPfY: 'pfY', psPfGrid: 'pfGrid', psPfLegend: 'pfLegend', psPfAlign: 'pfTitleAlign', psPfDates: 'pfDates' };
+  psPfTitle: 'pfTitle', psPfX: 'pfX', psPfY: 'pfY', psPfZ: 'pfZ', psPfGrid: 'pfGrid', psPfLegend: 'pfLegend', psPfAlign: 'pfTitleAlign', psPfDates: 'pfDates' };
 function plotStyleUi() {
   for (const [id, k] of Object.entries(plotStyleFields)) { const e = $(id); if (e.type === 'checkbox') e.checked = !!plotSt[k]; else e.value = String(plotSt[k]); }
   const [W, H, s] = plotSize({ clientWidth: 0 }), set = +plotSt.w > 0 && +plotSt.h > 0;
   $('psNote').textContent = set ? `Saved plots: ${Math.floor(W * s)} x ${Math.floor(H * s)} pixels at ${plotSt.dpi} dpi.` : 'Saved plots: the plot\'s size on screen (set a width and height for a fixed size).';
 }
 function plotStyleChanged() {
-  try { localStorage.setItem('grimpPlotStyle', JSON.stringify({ v: 2, ...plotStyleDiff() })); } catch (e) { /* storage blocked */ }  // only what differs from the defaults
   plotStyleUi();
   if (tsPlotInfo && !$('tsPlot').hidden) drawTsPlot();
   drawProfile();
@@ -180,6 +172,18 @@ for (const [id, k] of Object.entries(plotStyleFields)) {
     if (k === 'pfY') plotSt.pfYFor = pfKey || '';
     plotStyleChanged();
   });
+}
+// An empty label field shows the automatic text (its placeholder, as last drawn); clicking into it puts that text in,
+// to edit, and leaving it unchanged empties it again (still automatic).
+function plotAutoText(key, auto) {
+  const id = Object.keys(plotStyleFields).find(i => plotStyleFields[i] === key), e = id && $(id);
+  if (e && e.placeholder !== auto) e.placeholder = auto;
+}
+for (const [id, k] of Object.entries(plotStyleFields)) {
+  const e = $(id);
+  if (e.type !== 'text') continue;
+  e.addEventListener('focus', () => { if (!e.value && !plotSt[k] && e.placeholder && e.placeholder !== 'automatic') { e.value = e.placeholder; e.select(); } });
+  e.addEventListener('blur', () => { if (!plotSt[k] && e.value === e.placeholder) e.value = ''; });
 }
 $('psReset').onclick = () => { Object.assign(plotSt, plotStyleDefaults); plotStyleChanged(); };
 plotStyleUi();

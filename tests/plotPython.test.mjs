@@ -73,6 +73,6 @@ print(len(g['DATA']['lines'][0]['curves']), len(ax[0].lines), len(ax), ax[1].get
 b = ax[0].get_legend().get_window_extent().transformed(ax[0].transAxes.inverted())
 print(round(b.x0, 2), round(b.y0, 2))`);
 const [pf1, pf2] = pfOut.trim().split('\n');
-check('both dates plotted, the elevation on a right axis', pf1 === '2 2 2 Elevation (m)', pf1);
+check('both dates plotted, the elevation on a right axis', pf1 === '2 2 2 El. (m)', pf1);
 check('the legend at the bottom left, where it was dragged in the viewer', pf2.split(' ').every(v => Math.abs(+v) < 0.03), pf2);
 await finish(browser);

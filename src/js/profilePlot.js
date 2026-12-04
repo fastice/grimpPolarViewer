@@ -217,7 +217,7 @@ function pfPanel(ctx, q, { L, T, pw, ph, W, fg, muted, gridc, halo, brown, ref, 
       ctx.beginPath(); ctx.moveTo(L + pw, Z(v)); ctx.lineTo(L + pw + 4, Z(v)); ctx.stroke();
       ctx.fillText(fmtVal(+v.toPrecision(6)), L + pw + 6, Z(v));
     }
-    ctx.translate(W - 10 * k, T + ph / 2); ctx.rotate(Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText(multi ? 'Elevation (m)' : 'Elevation (m, ellipsoid)', 0, 0);
+    ctx.translate(W - 10 * k, T + ph / 2); ctx.rotate(Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText(plotLabel('pfZ', 'El. (m)'), 0, 0);
     ctx.restore();
   }
   // the travel-time marks as a time axis along the top: ticks up from the plot, every fifth one longer

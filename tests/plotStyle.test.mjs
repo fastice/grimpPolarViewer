@@ -1,7 +1,7 @@
 // Plot style (Jakobshavn, Greenland annual, a time-series point and a profile line): saved plots at the
 // screen size by default; a size in mm at 300 dpi gives the right pixel size and a pHYs chunk; white and
 // transparent backgrounds; typed titles (centered) and axis labels, the profile legend's dates, the font and no legend reach the SVG, which parses;
-// the settings are kept for the next visit, and Reset brings back the defaults.
+// a reload starts from the defaults, and Reset brings them back.
 import { openViewer, catalogs, check, toMap, toPixel, zoomTo, sleep, finish } from './lib.mjs';
 import fs from 'fs';
 
@@ -68,15 +68,22 @@ await setStyle({ psBg: 'clear' });
 b = await saved('pfPng', '_profile.png');
 check('transparent background when saved', (await pixel(b, 3, 3))[3] === 0, await pixel(b, 3, 3));
 
-// kept for the next visit; Reset brings back the defaults
+// empty label fields show the automatic text; clicking in puts it there to edit, leaving unchanged empties it again
+await p.evaluate(() => { document.getElementById('psSec').open = true; }); await sleep(200);
+const ph = await p.$eval('#psPfY', e => e.placeholder);
+await p.focus('#psPfY');
+const filled = await p.$eval('#psPfY', e => e.value);
+await p.focus('#psPfX');
+check('an empty label field shows its automatic text, put in to edit on a click, empty again when left unchanged', ph && ph !== 'automatic' && filled === ph && (await p.$eval('#psPfY', e => e.value)) === '', [ph, filled]);
+await p.evaluate(() => { document.getElementById('psSec').open = false; });
+
+// a reload starts from the defaults (a style an earlier version kept in the browser is dropped); Reset brings them back
 const p2 = await browser.newPage();
-await p2.goto(p.url(), { waitUntil: 'domcontentloaded' }); await p2.waitForSelector('#psW');
-check('settings kept for the next visit', (await p2.$eval('#psW', e => e.value)) === '89' && (await p2.$eval('#psFont', e => e.value)) === 'helvetica'
-  && !(await p2.$eval('#psTsGrid', e => e.checked)) && await p2.$eval('#psPfGrid', e => e.checked));
-await p2.evaluate(() => localStorage.setItem('grimpPlotStyle', JSON.stringify({ grid: false, legend: false, titleAlign: 'center' })));
+await p2.goto(p.url(), { waitUntil: 'domcontentloaded' }); await p2.evaluate(() => localStorage.setItem('grimpPlotStyle', JSON.stringify({ pt: 14, pfDates: 'range' })));
 await p2.reload({ waitUntil: 'domcontentloaded' }); await p2.waitForSelector('#psW');
-check('settings kept from before each plot had its own: applied to both', (await p2.$$eval('#psTsGrid, #psPfGrid, #psTsLegend, #psPfLegend', a => a.map(e => e.checked))).join() === 'false,false,false,false'
-  && (await p2.$$eval('#psTsAlign, #psPfAlign', a => a.map(e => e.value))).join() === 'center,center');
+check('a reload starts from the defaults, nothing kept in the browser', (await p2.$eval('#psW', e => e.value)) === '' && (await p2.$eval('#psFont', e => e.value)) === 'atkinson'
+  && (await p2.$eval('#psPt', e => e.value)) === '9' && (await p2.$eval('#psPfDates', e => e.value)) === 'period' && await p2.$eval('#psTsGrid', e => e.checked)
+  && (await p2.evaluate(() => localStorage.getItem('grimpPlotStyle'))) === null);
 await p2.close();
 await p.click('#psSec summary'); await p.click('#psReset'); await sleep(200);
 check('Reset: defaults', (await p.$eval('#psPt', e => e.value)) === '9' && (await p.$eval('#psTsAlign', e => e.value)) === 'left' && (await p.$eval('#psW', e => e.value)) === '' && await p.$eval('#psTsGrid', e => e.checked) && await p.$eval('#psTsLegend', e => e.checked));

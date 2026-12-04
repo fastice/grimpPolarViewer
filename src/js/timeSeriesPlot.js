@@ -99,6 +99,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1
   const head1 = title || `GrIMP (color): ${tsPlotInfo.key}${tsPlotInfo.unit ? ` (${tsPlotInfo.unit})` : ''}${tsPlotInfo.withErr ? ', error bars 1 sigma' : ''}`
     + (seasonal && yearsShown.length ? `; lines by year, ${yrs[0]} blue to ${yrs[1]} red; thick: monthly mean`
       + (selected && yearsShown.includes(midYear(selected)) ? `; ${midYear(selected)} on top (${fmtDate(selected.start)} shown)` : '') : '');
+  plotAutoText('tsTitle', head1);
   const head2 = itsOn && !title ? `ITS_LIVE (grey): pairs${+$('tsItsDt').value < 1e5 ? ` up to ${$('tsItsDt').value} d` : ''}` : '';
   const R = 14, L0 = 44, titleMax = Math.max(60, W - R - L0 - (!scr && !plotSt.tsLegend ? 0 : (scr ? 30 * tsPoints.length + 22 : 18 * tsPoints.length + 16) * plotK()));
   ctx.font = plotFont(12); ctx.fillStyle = fg; ctx.textBaseline = 'middle';
