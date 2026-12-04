@@ -4,7 +4,7 @@
 // area upstream of it and, if ticked, its whole basin. Variables, as ticked: discharge through the gate (Gt/yr of ice,
 // for every velocity product of the collection on the map in the time-bar range; gates only), the MAR SMB and ablation
 // (runoff + evaporation/sublimation; Gt/yr per calendar year), the mass balance (SMB - discharge, at the discharge
-// dates; gates only) on the left axis, and (Greenland) the ICESat-2 ATL15 volume change since Jan 1, 2020 (km3, monthly) or the
+// dates; gates only) on the left axis, and the ICESat-2 ATL15 volume change since Jan 1, 2020 (km3, monthly) or the
 // mass change (Gt, firn-air corrected) on the right axis, or their rates over a window (km3/yr right, Gt/yr left).
 // Ticked areas are outlined on the map in their colors; in the plot each has its own pane (at most three; a basin and
 // its gates share one, solid, dashed and dotted in list order) and each variable a color. Clicking a legend entry hides or shows its curve.
@@ -18,20 +18,19 @@
 // makeAtl15Layers.py totals); a gate's area is summed here, every cell by its true area (regionSum), as is the flux
 // (gateFlux, true lengths).
 // Display only: MAR, ATL15 and BedMachine are not GrIMP products, so nothing here is exported.
-// Per projection: the MAR totals, the area labels, and whether ICESat-2 (Greenland only) is offered.
+// ICESat-2 ATL15 of an ice sheet (h: gl, aa): its volume and mass totals per basin, and the per-cell COGs (pre: their
+// names' start) summed over a gate's area.
+const mbIs2Urls = (h, pre) => { const u = `https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-${h}-1mo/`;
+  return { is2: `${u}atl15-${h}-1mo-basinTotals.json`, is2Cog: `${u}${pre}_dh_`, is2Mass: `${u}atl15-${h}-1mo-massTotals.json`, is2MassCog: `${u}${pre}_` }; };
+// Per projection: the MAR totals, the area labels, and ICESat-2's URLs.
 const mbSheets = {
   'EPSG:3413': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb-basinTotals.json',
-    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json', all: 'All of Greenland', is2: true,
+    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json', all: 'All of Greenland', is2: mbIs2Urls('gl', 'ATL15_GL_0332_1mo_2.5km_006_02'),
     regions: Object.fromEntries(Object.entries({ NW: 'north-west', NO: 'north', NE: 'north-east', CE: 'central east', SE: 'south-east', SW: 'south-west', CW: 'central west' }).map(([k, v]) => [k, `Region ${k} (${v})`])) },
   'EPSG:3031': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant-basinTotals.json',
-    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant-basinTotals.json', all: 'All of Antarctica (grounded)', is2: false,
+    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant-basinTotals.json', all: 'All of Antarctica (grounded)', is2: mbIs2Urls('aa', 'ATL15_AA_0332_1mo_2.5km_006_03'),
     regions: { East: 'East Antarctica', West: 'West Antarctica', Peninsula: 'Antarctic Peninsula' }, shelves: 'Ice shelves' },
 };
-const mbUrls = {
-  is2: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-basinTotals.json',
-  is2Cog: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/ATL15_GL_0332_1mo_2.5km_006_02_dh_',
-  is2Mass: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-massTotals.json',
-  is2MassCog: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/ATL15_GL_0332_1mo_2.5km_006_02_' };
 const mbVars = [['discharge', 'discharge'], ['smb', 'SMB'], ['ablation', 'ablation'], ['balance', 'mass balance (SMB − discharge)'], ['icesat', 'ICESat-2:']];
 // In the plot each area has its pane and each variable its color (discharge: its gate's, as on the map; mass balance:
 // the text color, thick); discharge and mass balance, at the product dates, are marked with dots.
@@ -147,9 +146,9 @@ function mbLoad() {
   const code = `${viewCode}|${mbModelsOn()}`, sh = mbSheets[viewCode], json = u => fetch(u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
   if (mbLoadCode !== code) { mbLoading = null; mbLoadCode = code; }
   const now = () => code === `${viewCode}|${mbModelsOn()}`, models = mbModelsOn();
-  mbLoading ||= Promise.all([Promise.all(models.map(m => json(sh[m]))), sh.is2 ? json(mbUrls.is2) : null])
+  mbLoading ||= Promise.all([Promise.all(models.map(m => json(sh[m]))), sh.is2 ? json(sh.is2.is2) : null])
     .then(([ts, i]) => { if (!now()) return; mbTot = Object.fromEntries(models.map((m, k) => [m, ts[k]])); mbMar = ts[0]; mbIs2 = i; mbSheet = viewCode; mbRefresh(); })
-    .then(() => sh.is2 && now() ? fetch(mbUrls.is2Mass, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null)
+    .then(() => sh.is2 && now() ? fetch(sh.is2.is2Mass, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null)
     .then(j => { if (!now()) return; mbIs2Mass = j; const o = $('mbIs2Mode') && [...$('mbIs2Mode').options].filter(o => o.value[0] === 'm'); o?.forEach(x => { x.disabled = !j; }); if (j && mbIs2Kind === 'm') mbRefresh(); })
     .catch(e => { mbLoading = null; mbLoadCode = null; $('mbNote').textContent = `Could not read the basin totals (${e.message}).`; });
   return mbLoading;
@@ -341,17 +340,17 @@ async function mbGateArea(g, it) {
 // A gate's upstream sums: SMB and ablation over the years plotted, and its ICESat-2 volume change at every ATL15
 // epoch (when ticked), cached on the gate by polygon.
 async function mbGateData(g, years) {
-  const reg = g.region, key = reg.key;
+  const reg = g.region, key = reg.key, U = mbSheets[viewCode].is2;
   if (g.mbKey !== key) Object.assign(g, { mbKey: key, mbSmb: {}, mbAbl: {}, mbIs2: new Map(), mbIs2M: new Map() });
   const todo = [];
   for (const m of mbModelsOn()) {  // per model: year -> Gt/yr
     const S = g.mbSmb[m] ||= new Map(), A = g.mbAbl[m] ||= new Map();
     for (const y of years) if (!S.has(y)) todo.push(Promise.all([smbOver(reg, y, 'SMB', m), smbOver(reg, y, 'ablation', m)]).then(([s, a]) => { S.set(y, s); A.set(y, a); }));
   }
-  if (mbVarOn.has('icesat') && mbIs2 && mbIs2Kind === 'v') for (const t of mbIs2.times) if (!g.mbIs2.has(t)) todo.push(regionSum(`${mbUrls.is2Cog}${t}.tif`, reg).then(v => g.mbIs2.set(t, v * 1e-9)));
+  if (mbVarOn.has('icesat') && mbIs2 && mbIs2Kind === 'v') for (const t of mbIs2.times) if (!g.mbIs2.has(t)) todo.push(regionSum(`${U.is2Cog}${t}.tif`, reg).then(v => g.mbIs2.set(t, v * 1e-9)));
   // mass (kg/m2 per cell, firn-air corrected) and its FAC error, summed linearly as within a basin
   if (mbVarOn.has('icesat') && mbIs2 && mbIs2Kind === 'm') for (const t of mbIs2.times) if (!g.mbIs2M.has(t))
-    todo.push(Promise.all([regionSum(`${mbUrls.is2MassCog}mass_${t}.tif`, reg), regionSum(`${mbUrls.is2MassCog}massfacsigma_${t}.tif`, reg)]).then(([m, e]) => g.mbIs2M.set(t, [m * 1e-12, e * 1e-12])));
+    todo.push(Promise.all([regionSum(`${U.is2MassCog}mass_${t}.tif`, reg), regionSum(`${U.is2MassCog}massfacsigma_${t}.tif`, reg)]).then(([m, e]) => g.mbIs2M.set(t, [m * 1e-12, e * 1e-12])));
   await runPool(todo.map(p => () => p), 8);
 }
 
@@ -384,10 +383,10 @@ function mbAreaSeries(a) {
   }
   if (a.kind === 'shelves') return out;
   if (mbIs2Kind === 'm' && mbIs2Mass) {
-    const m = a.kind === 'all' ? mbIs2Mass.all : a.kind === 'region' ? mbIs2Mass.regions[a.key] : mbIs2Mass.basins[a.k];
+    const m = a.kind === 'all' ? mbIs2Mass.all : a.kind === 'region' ? mbIs2Mass.regions[a.key] : mbBasinsOf(mbIs2Mass)[a.k];
     if (m) add('icesat', mbIs2Mass.times.map((t, i) => [t, m.dM[i], m.sigma[i]]).filter(p => Number.isFinite(p[1])));
   } else if (mbIs2 && mbIs2Kind === 'v') {
-    const vol = a.kind === 'all' ? mbIs2.all : a.kind === 'region' ? mbIs2.regions[a.key] : mbIs2.basins[a.k].total;
+    const vol = a.kind === 'all' ? mbIs2.all : a.kind === 'region' ? mbIs2.regions[a.key] : mbBasinsOf(mbIs2)[a.k].total;
     add('icesat', mbIs2.times.map((t, i) => [decYear(Date.parse(t)), vol[i]]));
   }
   return out;

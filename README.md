@@ -478,7 +478,7 @@ basins). Tick the variables: **discharge** through the gate and the **mass balan
 discharge dates; gates only), the **SMB** and **ablation** by calendar year of the **SMB model** ticked, in Gt/yr on the
 left axis: MAR v3.14, RACMO (RACMO2.3p2 downscaled to 1 km in Greenland, its ablation the runoff; RACMO2.4p1 in
 Antarctica), or both, RACMO's curves then a lighter shade of MAR's; and the
-**ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis (Greenland only). The menu beside it switches to the
+**ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis. The menu beside it switches to the
 **mass** change (Gt, right axis): the height change less the firn-air change of the GSFC-FDM v1.2.1 firn model and
 the bedrock uplift, times 917 kg/m³ and the grounded ice area, by B. Smith's recipe, with its error in the hover
 (for a gate's area, the firn-air error only; its mass comes from the 2.5 km grids). Either
@@ -512,6 +512,18 @@ budget sums for a gate's area. It is display only.
 kg/m²/yr = mm w.e./yr): a least-squares line through the monthly mass changes above, fitted with an annual cycle,
 with its standard error (**massratesigma**; a lower bound, since the residuals are correlated in time). Summed over
 the grid it is −152 Gt/yr, the ice sheet's −125 Gt/yr plus the peripheral ice caps. It is display only.
+
+**Antarctica** has the same three monthly 2.5 km collections (height change, mass change and its trend), from the
+four ATL15 quadrant tiles (A1-A4) joined into one grid. ATL15 has no data on the large ice shelves (Ross,
+Filchner-Ronne), within about 250 km of the pole, and in places on the eastern Peninsula. The firn-air correction
+uses the GSFC-FDM v1.2.1 Antarctic run and the bedrock uplift Smith's Antarctic 10 km grid. Because the Antarctic
+floating mask is 1 over the ocean as well, a coastal cell's weight is its ice area, capped at its grounded area, rather than the
+ice area times the grounded fraction (Smith's weighting since December 2026), so its ice is not scaled down twice.
+Summed over the MEaSUREs basins, the mass grids match Smith's IMBIE 2026 basin totals at mid-2026 (e.g. A-Ap
+157.6 Gt, G-H −842.4 Gt). The two Peninsula basins Hp-I and I-Ipp differ, where the MEaSUREs and IMBIE outlines differ. The grounded ice sheet
+gains mass in winter and loses it in summer by several hundred Gt. Its trend over 2019-2026 is −6 Gt/yr, with
+January values falling from +344 Gt (2022) to −325 Gt (2026). In the Mass budget, the totals are summed per IMBIE basin, region and glacier
+basin. It is display only.
 
 ### Save a figure
 
