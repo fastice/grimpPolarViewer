@@ -67,7 +67,20 @@ const mbGateList = [];
 const mbSource = new ol.source.Vector();  // outlines of the ticked regions and basins
 const mbGateSource = new ol.source.Vector(), mbPartFeatures = new ol.Collection();  // gate parts (editable) and areas
 // zIndex 4: at 5 (with the basins and grounding lines) it stopped Digitize's Ctrl-drag from moving an opened point (gpkgOpen test)
-map.addLayer(new ol.layer.Vector({ source: mbSource, zIndex: 4, style: f => [
+// a diagonal hatch in a color (a ticked basin's fill, so it stands out from the basin outlines around it)
+const mbHatches = new Map();
+function mbHatch(color) {
+  if (!mbHatches.has(color)) {
+    const r = Math.max(1, Math.round(window.devicePixelRatio || 1)), n = 16 * r, c = document.createElement('canvas');
+    c.width = c.height = n;
+    const x = c.getContext('2d'), lines = () => { x.beginPath(); for (const o of [-n, 0, n]) { x.moveTo(o - 1, n + 1); x.lineTo(o + n + 1, -1); } x.stroke(); };
+    x.strokeStyle = '#ffffff'; x.globalAlpha = 0.5; x.lineWidth = 3.5 * r; lines();  // a light edge, so the hatch shows on any color
+    x.strokeStyle = color; x.globalAlpha = 0.95; x.lineWidth = 1.8 * r; lines();
+    mbHatches.set(color, x.createPattern(c, 'repeat'));
+  }
+  return mbHatches.get(color);
+}
+map.addLayer(new ol.layer.Vector({ source: mbSource, zIndex: 4, style: f => f.get('hatch') ? new ol.style.Style({ fill: new ol.style.Fill({ color: mbHatch(f.get('color')) }) }) : [
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.6)', width: 4.5 }) }),
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 2.5 }) })] }));
 map.addLayer(new ol.layer.Vector({ source: mbGateSource, zIndex: 4, style: f => f.get('area')  // a catchment: shaded cells, then their outline
@@ -394,17 +407,22 @@ function mbXRange(ser) {
   return [x0, x1];
 }
 
-// Outlines on the map: each ticked region (its basins), picked basin and whole gate basin, in its tick's color.
+// Outlines on the map: each ticked region (its basins), picked basin and whole gate basin, in its tick's color; the
+// basins (picked or a gate's whole basin) also hatched, and marked so when only one of their gates is ticked.
 function mbOutline() {
   mbSource.clear();
   const of = kind => boundsSets[viewCode].source.getFeatures().filter(f => f.get('kind') === kind && !f.get('label') && f.get('idx') != null);
   const feats = of('basins'), picks = of(mbPickKind());  // the regions' basins, the glacier basins (the same in Greenland)
-  if (!feats.length && mbAreas().some(a => mbOn.has(a.key) && (a.kind === 'region' || a.kind === 'basin'))) mbBasinsOn();  // its load outlines them
+  const marked = a => mbOn.has(a.key) || (a.kind === 'basin' && mbGateList.some(g => g.idx === a.k && mbOn.has(`g${g.n}`)));
+  if (!feats.length && mbAreas().some(a => marked(a) && (a.kind === 'region' || a.kind === 'basin'))) mbBasinsOn();  // its load outlines them
   if (!feats.length || !mbMar) return;
   for (const a of mbAreas()) {
-    if (!mbOn.has(a.key) || a.kind === 'all' || a.kind === 'gate' || a.kind === 'shelves') continue;
+    if (!marked(a) || a.kind === 'all' || a.kind === 'gate' || a.kind === 'shelves') continue;
     const ks = a.kind === 'region' ? mbMar.basins.map((b, k) => b.region === a.key ? k : -1).filter(k => k >= 0) : [a.k];
-    for (const f of a.kind === 'region' ? feats : picks) if (ks.includes(f.get('idx'))) mbSource.addFeature(new ol.Feature({ geometry: f.getGeometry(), color: a.color }));
+    for (const f of a.kind === 'region' ? feats : picks) if (ks.includes(f.get('idx'))) {
+      mbSource.addFeature(new ol.Feature({ geometry: f.getGeometry(), color: a.color }));
+      if (a.kind === 'basin') mbSource.addFeature(new ol.Feature({ geometry: new ol.geom.Polygon(f.getGeometry().getCoordinates()), color: a.color, hatch: true }));
+    }
   }
 }
 

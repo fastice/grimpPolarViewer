@@ -26,6 +26,7 @@ await draw([[-49.55, 68.95466], [-49.55, 69.44389]]);
 await until(() => window.grimpViewer.gates()[0]?.flux.length === 11 && window.grimpViewer.gates()[0]?.region);
 const on = await p.evaluate(() => window.grimpViewer.mb().on);
 check('a gate drawn in a picked basin: the gate ticked, the whole basin unticked', onBefore && !on.includes(bk) && on.includes('g1'), { bk, onBefore, on });
+check('the basin is still hatched on the map while its gate is ticked', (await p.evaluate(() => window.grimpViewer.mb().hatched)).length === 1);
 await draw([[-48.8, 68.98], [-48.8, 69.40]]);
 await until(() => window.grimpViewer.gates()[1]?.flux.length === 11 && window.grimpViewer.gates()[1]?.region);
 const tick = sel => p.evaluate(sel => { const b = document.querySelector(sel); if (b && !b.checked) b.click(); }, sel);
