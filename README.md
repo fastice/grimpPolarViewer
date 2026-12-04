@@ -4,7 +4,8 @@ Browse, compare, animate and download Greenland and Antarctic ice-sheet products
 [GrIMP](https://nsidc.org/grimp) and NISAR in your web browser, on maps drawn the way polar
 scientists draw them: centered on the pole, in polar stereographic coordinates.
 
-Created by Ian Joughin and Scott Henderson ([@scottyhq](https://github.com/scottyhq)).
+Created by Ian Joughin, Scott Henderson ([@scottyhq](https://github.com/scottyhq)), Ben Smith and Michalea King,
+with Claude (Anthropic's Claude Code).
 
 ## Open the viewer
 
