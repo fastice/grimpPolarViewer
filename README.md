@@ -485,6 +485,10 @@ since 2021). The 15 largest glaciers change by 1 to 6% between 3 and 8 km; about
 20% or more, so check a default gate on the map before relying on it. The thickness is BedMachine's, not corrected for
 thinning since, which biases thinning glaciers high.
 
+**Save gates** writes the gates as GeoJSON (longitude and latitude; one MultiLineString per gate with its number, basin
+and, for a default gate, its basin index), and **Open gates** adds the gates of such a file, so a set of gates (the
+defaults edited, say) can be kept and opened again later, or edited in QGIS. Lines from any GeoJSON file open as gates.
+
 Its table lists the areas: all of Greenland and the seven regions of Mouginot and Rignot (2019), or in Antarctica the
 grounded ice sheet, East and West Antarctica and the Peninsula (the IMBIE regions of Rignot et al., 2019) and the
 ice shelves, basins you add with

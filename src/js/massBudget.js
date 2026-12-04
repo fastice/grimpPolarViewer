@@ -481,6 +481,7 @@ async function mbRefresh() {
   const token = ++mbToken;
   mbTable(); mbGateFeatures(); mbOutline();
   $('mbClear').hidden = !mbPicked.length;
+  $('mbSaveGates').hidden = !mbGateList.length;
   const notes = () => { if (!mbPick && !mbDrawI) $('mbNote').textContent = [mbGateList.length ? mbBalanceNote : 'For discharge and mass balance, draw a gate (Draw gate).', ...mbGateList.map(g => g.note || '')].filter(Boolean).join(' '); };
   notes();
   // discharge again when the products in the time range change (another collection, or range)
@@ -843,6 +844,40 @@ function mbLighter(c, bg) {
   return `rgb(${a.map((v, i) => Math.round((v + b[i]) / 2)).join(',')})`;
 }
 $('mbGateMode').onchange = () => { for (const g of mbGateList) mbGateUpdate(g); };
+// Save gates: GeoJSON (RFC 7946, longitude and latitude), one MultiLineString per gate with its number, basin and, for a
+// default gate, its basin index; Open gates adds the lines of such a file (or any GeoJSON lines) as gates.
+$('mbSaveGates').onclick = () => {
+  const fs = mbGateList.map(g => new ol.Feature({ geometry: new ol.geom.MultiLineString(g.parts), gate: g.n, basin: g.idx != null ? mbName(g.idx) : null,
+    defaultBasin: g.def ? g.defIdx : null, epsg: +viewCode.split(':')[1] }));
+  const text = new ol.format.GeoJSON().writeFeatures(fs, { dataProjection: 'EPSG:4326', featureProjection: viewCode, decimals: 7 });
+  saveBlob(new Blob([text], { type: 'application/geo+json' }), `grimpGates_${viewCode === 'EPSG:3031' ? 'antarctica' : 'greenland'}.geojson`);
+  $('mbNote').textContent = `Saved ${fs.length} gate${fs.length > 1 ? 's' : ''}. Open gates adds them again (here or in another session).`;
+};
+$('mbOpenGates').onclick = () => $('mbGatesFile').click();
+$('mbGatesFile').onchange = async () => {
+  const file = $('mbGatesFile').files[0];
+  $('mbGatesFile').value = '';
+  if (!file) return;
+  try {
+    const json = JSON.parse(await file.text()), lats = [];
+    const fs = new ol.format.GeoJSON().readFeatures(json, { dataProjection: 'EPSG:4326', featureProjection: viewCode });
+    (json.features || [json]).forEach(f => JSON.stringify(f.geometry?.coordinates ?? []).replace(/\[(-?[\d.e]+),(-?[\d.e]+)\]/g, (m, x, y) => { lats.push(+y); return m; }));
+    if (lats.length && (lats.reduce((a, b) => a + b, 0) / lats.length > 0) !== (viewCode === 'EPSG:3413')) throw new Error(`its gates are in ${viewCode === 'EPSG:3413' ? 'Antarctica' : 'Greenland'}: switch hemisphere first`);
+    let n = 0;
+    for (const f of fs) {
+      const geom = f.getGeometry(), type = geom?.getType();
+      const parts = type === 'LineString' ? [geom.getCoordinates()] : type === 'MultiLineString' ? geom.getCoordinates() : [];
+      if (!parts.length || parts.some(p => p.length < 2)) continue;
+      const d = f.get('defaultBasin'), k = ++mbGateN;
+      const g = { n: k, color: mbGateColors[(k - 1) % mbGateColors.length], parts, ...(Number.isInteger(d) ? { def: true, defIdx: d, idx: d } : {}) };
+      if (!mbGateList.length) mbOn.delete('all');
+      mbGateList.push(g); mbTick(`g${k}`); n++;
+      mbGateUpdate(g);
+    }
+    $('mbNote').textContent = n ? `Opened ${n} gate${n > 1 ? 's' : ''} from ${file.name}.` : `No lines in ${file.name}.`;
+    mbRefresh();
+  } catch (e) { console.error(e); $('mbNote').textContent = `Could not open ${file.name}: ${e?.message || e}.`; }
+};
 $('mbClear').onclick = () => { for (const k of mbPicked) { mbOn.delete(`b${k}`); mbDropDefault(k); } mbPicked.length = 0; mbRefresh(); };
 $('mbSec').addEventListener('toggle', () => { if (!$('mbSec').open) { if (mbPick) mbSetPick(false); if (mbDrawI) mbStopDraw(); } else mbRefresh(); });
 floatingPlot($('mbPlot'), $('mbDrag'), $('mbSize'), () => mbDraw());

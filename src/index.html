@@ -114,6 +114,7 @@
     <summary>Mass budget</summary>
     <div class="block-inner">
       <div class="row"><button id="mbShow" type="button">Show plot</button><button id="mbDrawBtn" type="button">Draw gate</button><button id="mbPickBtn" type="button" class="link" title="Click basins on the map to add them. In Greenland a basin comes with its default gate (beta), 5 km inland of its front">Pick basins</button><button id="mbClear" type="button" class="link" hidden>Clear basins</button></div>
+      <div class="row"><button id="mbOpenGates" type="button" class="link" title="Open gates saved with Save gates (GeoJSON lines in longitude and latitude, e.g. edited in QGIS)">Open gates</button><button id="mbSaveGates" type="button" class="link" hidden title="Save the gates as GeoJSON (longitude, latitude): one feature per gate, its parts, number, basin and whether it is a default gate">Save gates</button><input id="mbGatesFile" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden></div>
       <div class="row"><span class="lab" style="margin:0;flex:none">SMB model</span>
         <label class="optrow"><input id="mbModel_mar" type="checkbox" checked> MAR v3.14</label>
         <label class="optrow"><input id="mbModel_racmo" type="checkbox"> <span id="mbRacmoName">RACMO</span></label></div>
