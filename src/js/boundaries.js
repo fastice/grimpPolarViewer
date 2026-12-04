@@ -179,7 +179,7 @@ function basinNote(coord) {
     if (!f) return '';
     if (!f.get('area')) f.set('area', basinArea(f.getGeometry().getCoordinates()), true);
     const t = f.get('area')[0], what = basinKinds[viewCode].region === kind && viewCode === 'EPSG:3413' ? 'region' : 'basin';  // the true area
-    return `<b>${what}${f.get('name') ? ` ${esc(f.get('name'))}` : ''}${kind === 'basins' ? mbNote(f) : ''}</b> ${Math.round(t).toLocaleString('en-US')} km<sup>2</sup>`;
+    return `<b>${what}${f.get('name') ? ` ${esc(f.get('name'))}` : ''}${kind === mbPickKind() ? mbNote(f) : ''}</b> ${Math.round(t).toLocaleString('en-US')} km<sup>2</sup>`;
   }).filter(Boolean).join('<br>');
 }
 map.on('change:view', refreshBounds);

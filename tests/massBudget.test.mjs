@@ -89,6 +89,7 @@ const racmo = await get('https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo
 await p.evaluate(() => document.getElementById('mbModel_racmo').click());
 await p.waitForFunction(() => window.grimpViewer.mb().series.some(s => s.key === 'all' && s.v === 'smb:racmo'), { timeout: 60000 });
 const rs = await series('all', 'smb:racmo'), ms = await series('all', 'smb');
+check('the RACMO box names Greenland\'s RACMO2.3p2', await p.$eval('#mbRacmoName', e => e.textContent) === 'RACMO2.3p2');
 check('both models: RACMO SMB (its totals) beside MAR\'s', rs && ms && same(rs.pts, racmo.all, racmo.years.map(y => y + 0.5)) && same(ms.pts, mar.all, mar.years.map(y => y + 0.5)), [rs?.pts.length, ms?.pts.length]);
 await p.evaluate(() => document.getElementById('mbModel_mar').click()); await sleep(1500);
 check('RACMO alone: no MAR curves', !(await mb()).series.some(s => s.v === 'smb') && !!(await series('all', 'smb:racmo')));

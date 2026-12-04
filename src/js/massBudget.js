@@ -1,6 +1,6 @@
 // Mass budget (Greenland and Antarctica): a floating plot, over time, of the mass budget of the areas ticked in the
 // section's table: all of Greenland and the seven Mouginot and Rignot (2019) regions, or the grounded Antarctic ice
-// sheet, its three IMBIE regions and the ice shelves; basins picked on the map; and for each flux gate the
+// sheet, its three IMBIE regions and the ice shelves; glacier basins picked on the map; and for each flux gate the
 // area upstream of it and, if ticked, its whole basin. Variables, as ticked: discharge through the gate (Gt/yr of ice,
 // for every velocity product of the collection on the map in the time-bar range; gates only), the MAR SMB and ablation
 // (runoff + evaporation/sublimation; Gt/yr per calendar year), the mass balance (SMB - discharge, at the discharge
@@ -45,7 +45,11 @@ const mbGateColors = ['#ff3ea5', '#00b4ff', '#ffb000', '#7cfc00', '#c77dff'];
 const mbMaxDates = 150;  // discharge for at most this many products (the newest in the time range)
 let mbMar = null, mbIs2 = null, mbLoading = null, mbLoadCode = null, mbSheet = null, mbPick = false, mbHover = null, mbGeom = null, mbToken = 0, mbIs2Rate = 0, mbIs2Mass = null, mbIs2Kind = 'v';
 let mbDrawI = null, mbDrawGate = null, mbGateN = 0, mbLegendHits = [], mbTrends = [];
-const mbPicked = [];  // basin indices into data/greenlandBasins.json (antarcticBoundaries.json), in the order picked
+const mbPicked = [];  // basin indices into data/greenlandBasins.json (antarcticBoundaries.json glacierBasins), in the order picked
+// Basins picked and gates' basins are glacier basins: Greenland's basins, Antarctica's glacierBasins (its basins are the
+// IMBIE basins, which make up the regions); their totals in the totals file under the same name.
+const mbPickKind = () => viewCode === 'EPSG:3031' ? 'glacierBasins' : 'basins';
+const mbBasinsOf = T => T?.[mbPickKind()];
 const mbOn = new Set(['all']);
 function mbTick(key) {
   mbOn.delete(key); mbOn.add(key);
@@ -82,7 +86,7 @@ map.addInteraction(mbModify);
 map.getInteractions().on('add', e => { if (mbDrawI && e.element !== mbDrawI && e.element instanceof ol.interaction.Draw) { mbStopDraw(); mbDrawGate = null; $('mbNote').textContent = ''; } });
 
 const decYear = t => { const d = new Date(t), y = d.getUTCFullYear(); return y + (d - Date.UTC(y, 0, 1)) / (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)); };
-const mbName = k => mbMar?.basins[k]?.name || `basin ${k + 1}`;
+const mbName = k => mbBasinsOf(mbMar)?.[k]?.name || `basin ${k + 1}`;
 const mbBalanceNote = 'Discharge and mass balance are for gates only. ICESat-2: the volume change since Jan 1, 2020 (km³) or the mass change (Gt, corrected for firn air and bedrock uplift), on the right axis, or their rates over the window chosen (km³/yr on the right, Gt/yr on the left). Click a legend entry to hide or show its curve.';
 // ICESat-2 as the volume change since 2020 (mbIs2Rate 0) or its rate over a window of mbIs2Rate months, centered on each
 // epoch: (V(t + dt/2) - V(t - dt/2)) / dt, V interpolated linearly between the monthly epochs (12 months removes the
@@ -135,11 +139,11 @@ function mbLoad() {
   return mbLoading;
 }
 
-// The basin under a map coordinate (its feature), with Basins drawn; null if none.
-const mbBasinAt = coord => basinFeatureAt(coord, 'basins');
+// The glacier basin under a map coordinate (its feature), with Basins drawn; null if none.
+const mbBasinAt = coord => basinFeatureAt(coord, mbPickKind());
 // the readout's addition for a basin: its name (unless the outline has it) and region
 function mbNote(f) {
-  const b = mbSheet === viewCode && mbMar?.basins[f.get('idx')];
+  const b = mbSheet === viewCode && mbBasinsOf(mbMar)?.[f.get('idx')];
   return b ? `${b.name !== f.get('name') ? ` ${esc(b.name)}` : ''}${b.region ? ` (${b.region})` : ''}` : '';
 }
 function mbPickAt(coord) {
@@ -150,8 +154,8 @@ function mbPickAt(coord) {
   else { for (const g of mbGateList) if (g.idx === k) mbOn.delete(`w${g.n}`); mbPicked.push(k); mbTick(`b${k}`); }  // its gates' basin row merges into it
   mbRefresh();
 }
-// draw the basins the totals are for: Greenland's glacier basins, Antarctica's IMBIE (regional) basins
-function mbBasinsOn() { const id = viewCode === 'EPSG:3031' ? 'regionsOn' : 'boundsOn'; if (!$(id).checked) { $(id).checked = true; return refreshBounds(); } return Promise.resolve(); }
+// draw the glacier basins (and load the outlines of the regions' basins with them)
+function mbBasinsOn() { if (!$('boundsOn').checked) { $('boundsOn').checked = true; return refreshBounds(); } return Promise.resolve(); }
 function mbSetPick(on) {
   mbPick = on;
   $('mbPickBtn').textContent = on ? 'Done picking' : 'Pick basins';
@@ -234,16 +238,18 @@ function mbGateFeatures() {
 // A gate drawn or edited: its basin, then its discharge and its catchment.
 async function mbGateUpdate(g) {
   await mbBasinsOn();
-  const p0 = g.parts[0], c0 = cumDist(p0), f = mbBasinAt(alongPath(p0, c0, c0[c0.length - 1] / 2)) || mbBasinAt(p0[0]) || mbBasinAt(p0[p0.length - 1]);
-  // in Antarctica the gate's glacier basin (an IMBIE basin holds many glaciers): the one under most of 21 points along
-  // its first part (glacier basins are grounded ice only; a gate's middle may be afloat)
-  let gf = null;
+  const p0 = g.parts[0], c0 = cumDist(p0);
+  let f = mbBasinAt(alongPath(p0, c0, c0[c0.length - 1] / 2)) || mbBasinAt(p0[0]) || mbBasinAt(p0[p0.length - 1]), ring = null;
+  // in Antarctica the glacier basin under most of 21 points along its first part (glacier basins are grounded ice only;
+  // a gate's middle may be afloat); with none, the IMBIE basin's outline, and no basin row
   if (viewCode === 'EPSG:3031') {
     const hits = new Map();
-    for (let k = 0; k <= 20; k++) { const h = basinFeatureAt(alongPath(p0, c0, c0[c0.length - 1] * k / 20), 'glacierBasins'); if (h) hits.set(h, (hits.get(h) || 0) + 1); }
-    gf = [...hits].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    for (let k = 0; k <= 20; k++) { const h = mbBasinAt(alongPath(p0, c0, c0[c0.length - 1] * k / 20)); if (h) hits.set(h, (hits.get(h) || 0) + 1); }
+    f = [...hits].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    const r = f ? null : basinFeatureAt(alongPath(p0, c0, c0[c0.length - 1] / 2), 'basins') || basinFeatureAt(p0[0], 'basins');
+    if (r) ring = basinRing(r);
   }
-  g.idx = f ? f.get('idx') : null; g.ring = gf ? basinRing(gf) : f ? basinRing(f) : null;
+  g.idx = f ? f.get('idx') : null; g.ring = f ? basinRing(f) : ring;
   if (g.fresh) { g.fresh = false; if (g.idx != null) mbOn.delete(`b${g.idx}`); }  // a new gate: its whole basin unticked (tick it to compare)
   // the lines the discharge crosses: each part extended to the basin outline (basin mode), else as drawn
   g.ext = mbGateMode() === 'basin' && g.ring ? g.parts.map(p => extendPart(g.ring, p) || p) : g.parts.map(p => p);
@@ -354,8 +360,8 @@ function mbAreaSeries(a) {
     return out;
   }
   for (const [m, T] of Object.entries(mbTot)) {
-    const smb = a.kind === 'all' ? T.all : a.kind === 'shelves' ? T.shelves : a.kind === 'region' ? T.regions[a.key] : T.basins[a.k].total;
-    const at = T.ablation || T.runoff, abl = a.kind === 'all' ? at.all : a.kind === 'shelves' ? at.shelves : a.kind === 'region' ? at.regions[a.key] : T.basins[a.k].ablation ?? T.basins[a.k].runoff;  // RACMO Greenland: its runoff
+    const smb = a.kind === 'all' ? T.all : a.kind === 'shelves' ? T.shelves : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
+    const at = T.ablation || T.runoff, abl = a.kind === 'all' ? at.all : a.kind === 'shelves' ? at.shelves : a.kind === 'region' ? at.regions[a.key] : mbBasinsOf(T)[a.k].ablation ?? mbBasinsOf(T)[a.k].runoff;  // RACMO Greenland: its runoff
     if (smb) add('smb', T.years.map((y, i) => [yr(y), smb[i]]), m);
     if (abl) add('ablation', T.years.map((y, i) => [yr(y), abl[i]]), m);
   }
@@ -388,13 +394,14 @@ function mbXRange(ser) {
 // Outlines on the map: each ticked region (its basins), picked basin and whole gate basin, in its tick's color.
 function mbOutline() {
   mbSource.clear();
-  const feats = boundsSets[viewCode].source.getFeatures().filter(f => f.get('kind') === 'basins' && !f.get('label') && f.get('idx') != null);
+  const of = kind => boundsSets[viewCode].source.getFeatures().filter(f => f.get('kind') === kind && !f.get('label') && f.get('idx') != null);
+  const feats = of('basins'), picks = of(mbPickKind());  // the regions' basins, the glacier basins (the same in Greenland)
   if (!feats.length && mbAreas().some(a => mbOn.has(a.key) && (a.kind === 'region' || a.kind === 'basin'))) mbBasinsOn();  // its load outlines them
   if (!feats.length || !mbMar) return;
   for (const a of mbAreas()) {
     if (!mbOn.has(a.key) || a.kind === 'all' || a.kind === 'gate' || a.kind === 'shelves') continue;
     const ks = a.kind === 'region' ? mbMar.basins.map((b, k) => b.region === a.key ? k : -1).filter(k => k >= 0) : [a.k];
-    for (const f of feats) if (ks.includes(f.get('idx'))) mbSource.addFeature(new ol.Feature({ geometry: f.getGeometry(), color: a.color }));
+    for (const f of a.kind === 'region' ? feats : picks) if (ks.includes(f.get('idx'))) mbSource.addFeature(new ol.Feature({ geometry: f.getGeometry(), color: a.color }));
   }
 }
 
@@ -412,6 +419,7 @@ async function mbRefresh() {
   if (mbSheet && mbSheet !== viewCode) mbReset();
   const is2 = $('mbVars').querySelector('input[data-v="icesat"]')?.closest('label');
   if (is2) is2.hidden = !mbSheets[viewCode].is2;
+  $('mbRacmoName').textContent = smbModels[viewCode].racmo.name;  // the hemisphere's RACMO
   if (!mbMar) { mbLoad(); return; }
   const token = ++mbToken;
   mbTable(); mbGateFeatures(); mbOutline();
@@ -703,7 +711,7 @@ $('mbCanvas').onclick = e => {  // a legend entry hides or shows its curve
 function mbShareState() {
   if (!mbSheets[viewCode] || (!mbGateList.length && !mbPicked.length && $('mbPlot').hidden)) return null;
   return { g: mbGateList.map(g => [g.n, g.parts.map(p => p.map(q => q.map(Math.round)))]), p: [...mbPicked], on: [...mbOn], v: [...mbVarOn], off: [...mbOff],
-    i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', s: $('mbPlot').hidden ? 0 : 1 };
+    i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', s: $('mbPlot').hidden ? 0 : 1, gb: 1 };
 }
 async function mbShareRestore(st) {
   try {
@@ -714,6 +722,8 @@ async function mbShareRestore(st) {
     if (st.i) { mbIs2Kind = st.i[0]; mbIs2Rate = +st.i.slice(1); $('mbIs2Mode').value = st.i; }
     if (st.t) { $('mbTrend').checked = true; $('mbTrendFit').value = st.t; }
     mbOff.clear(); (st.off || []).forEach(k => mbOff.add(k));
+    // links made before Antarctic picks were glacier basins (no gb) hold IMBIE basin indices: dropped
+    if (viewCode === 'EPSG:3031' && !st.gb) { st.p = []; st.on = st.on?.filter(k => k[0] !== 'b'); }
     mbPicked.length = 0; mbPicked.push(...(st.p || []));
     mbMar = null; mbTot = {}; mbLoading = null; mbLoadCode = null;
     await mbLoad();

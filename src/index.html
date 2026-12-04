@@ -116,7 +116,7 @@
       <div class="row"><button id="mbShow" type="button">Show plot</button><button id="mbDrawBtn" type="button">Draw gate</button><button id="mbPickBtn" type="button" class="link">Pick basins</button><button id="mbClear" type="button" class="link" hidden>Clear basins</button></div>
       <div class="row"><span class="lab" style="margin:0;flex:none">SMB model</span>
         <label class="optrow"><input id="mbModel_mar" type="checkbox" checked> MAR v3.14</label>
-        <label class="optrow"><input id="mbModel_racmo" type="checkbox"> RACMO (2.3p2 Greenland, 2.4p1 Antarctica)</label></div>
+        <label class="optrow"><input id="mbModel_racmo" type="checkbox"> <span id="mbRacmoName">RACMO</span></label></div>
       <div class="row"><label class="lab" for="mbGateMode" style="margin:0;flex:none">Gate area</label>
         <select id="mbGateMode" style="width:auto"><option value="basin" selected>basin above the gate</option><option value="flow">flow-traced catchment</option></select></div>
       <table id="mbTable" class="numTable"><thead><tr><th></th><th>Area (Gt/yr)</th><th class="num" id="mbColYear"></th><th class="num" id="mbColMean"></th><th></th></tr></thead><tbody id="mbAreas"></tbody></table>

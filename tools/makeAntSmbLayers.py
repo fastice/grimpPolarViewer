@@ -1,5 +1,6 @@
 """Antarctic surface mass balance for the viewer (display only: not a GrIMP product): yearly SMB and ablation COGs on a
-5 km EPSG:3031 grid, and their totals over the IMBIE basins of src/data/antarcticBoundaries.json (NSIDC-0709 v2), for
+5 km EPSG:3031 grid, and their totals over the IMBIE basins and the glacier basins of src/data/antarcticBoundaries.json
+(NSIDC-0709 v2), for
 
     mar    MARv3.14.3 ERA5 25 km daily (Fettweis; yearly sums from pullMarAntarctica.py): ablation = RU + SU (runoff and
            sublimation), ice where MSK >= 50%
@@ -13,10 +14,13 @@ elsewhere, so the model's coarse coast does not bleed into the edge. Values in m
 5 km cell's true area (the map area over the polar stereographic scale factor squared); a cell is in a basin when its
 center is inside an odd number of the basin's rings, as the viewer draws them. Regions (Rignot et al., 2019): West
 (Ep-F, F-G, G-H, H-Hp, J-Jpp), Peninsula (Hp-I, I-Ipp, Ipp-J), East (the rest); the unnamed first basin (islands)
-counts in all only. 'all' is the grounded ice sheet, 'shelves' the ice shelves. A partial last year is skipped.
+counts in all only; a glacier basin is in the region of the IMBIE basin holding most of its cells. 'all' is the grounded
+ice sheet, 'shelves' the ice shelves. A partial last year is skipped. --totals sums the COGs already in outDir again
+(srcDir is not read), rewriting only the totals.
 
     python makeAntSmbLayers.py mar /Volumes/insar10/ian/SMB/Antarctica/MARv3.14-ERA5-25km /Volumes/insar1/ian/viewerLayers/cogs/mar-smb-ant
     python makeAntSmbLayers.py racmo /Volumes/insar10/ian/SMB/Antarctica/RACMO2.4p1-ERA5-1960-2026 /Volumes/insar1/ian/viewerLayers/cogs/racmo-smb-ant
+    python makeAntSmbLayers.py racmo - /Volumes/insar1/ian/viewerLayers/cogs/racmo-smb-ant --totals
     python makeSmbLayers.py catalog /Volumes/insar1/ian/viewerLayers/cogs/mar-smb-ant https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant --model mar-ant
 
 writes the COGs and <cogDir>/<collection>-basinTotals.json.
@@ -60,7 +64,8 @@ def inside(rings, xx, yy):
 
 
 def targetGrid():
-    """The 5 km grid over the boundaries: geotransform, cell centers, basin index per cell (-1 none), shelf mask, true area (m2)."""
+    """The 5 km grid over the boundaries: geotransform, cell centers, basin index per cell (-1 none), shelf mask, true area
+    (m2), basin names, glacier basin index per cell (-1 none) and glacier basin names."""
     d = json.load(open(os.path.join(here, '..', 'src', 'data', 'antarcticBoundaries.json')))
     allXY = np.concatenate([np.array(r).reshape(-1, 2) for b in d['basins'] + d['iceShelves'] for r in b[1:]])
     x0, y0 = np.floor(allXY.min(axis=0) / res) * res - res
@@ -75,9 +80,12 @@ def targetGrid():
     for s in d['iceShelves']:
         shelf |= inside(s[1:], xx, yy)
     shelf &= basin < 0
+    glacier = np.full(xx.shape, -1, np.int16)
+    for k, b in enumerate(d['glacierBasins']):
+        glacier[inside(b[1:], xx, yy) & (glacier < 0)] = k
     lat, lon = pyproj.Transformer.from_crs('EPSG:3031', 'EPSG:4326').transform(xx, yy)
     area = res * res / pyproj.Proj(pyproj.CRS(3031)).get_factors(lon, lat).areal_scale
-    return gt, xx, yy, basin, shelf, area, [b[0] for b in d['basins']]
+    return gt, xx, yy, basin, shelf, area, [b[0] for b in d['basins']], glacier, [b[0] for b in d['glacierBasins']]
 
 
 def marYears(srcDir):
@@ -118,59 +126,78 @@ def main():
     parser.add_argument('model', choices=['mar', 'racmo'])
     parser.add_argument('srcDir')
     parser.add_argument('outDir')
+    parser.add_argument('--totals', action='store_true', help='sum the COGs already in outDir (srcDir is not read)')
     args = parser.parse_args()
     model = f'{args.model}-ant'
     os.makedirs(args.outDir, exist_ok=True)
-    gt, xx, yy, basin, shelf, area, names = targetGrid()
+    gt, xx, yy, basin, shelf, area, names, glacier, gNames = targetGrid()
     onIce = (basin >= 0) | shelf
     print(f'grid {xx.shape[1]} x {xx.shape[0]}; grounded {area[basin >= 0].sum() / 1e12:.3f}, shelves {area[shelf].sum() / 1e12:.3f} M km2', flush=True)
-    (mx, my, mIce, mGt), years = (marYears if args.model == 'mar' else racmoYears)(args.srcDir)
-    # nearest ice cell for every model cell, and the interpolation weights at the 5 km ice cells
-    src = np.column_stack([mx.ravel(), my.ravel()])
-    iceIdx = np.flatnonzero(mIce.ravel())
-    fill = iceIdx[cKDTree(src[iceIdx]).query(src)[1]]
-    tri = Delaunay(src)
-    tgt = np.column_stack([xx[onIce], yy[onIce]])
-    simp = tri.find_simplex(tgt)
-    assert (simp >= 0).all(), 'ice cells outside the model grid'
-    T = tri.transform[simp]
-    bary = np.einsum('ijk,ik->ij', T[:, :2], tgt - T[:, 2])
-    w = np.column_stack([bary, 1 - bary.sum(axis=1)])
-    vert = tri.simplices[simp]
+    if args.totals:
+        def cogYears():
+            for f in sorted(glob.glob(os.path.join(args.outDir, cogName('[0-9][0-9][0-9][0-9]', 'SMB', model)))):
+                year = int(re.search(r'_(\d{4})\.tif$', f).group(1))
+                yield year, *(gdal.Open(os.path.join(args.outDir, cogName(year, k, model))).ReadAsArray().astype(np.float64) for k in ('SMB', 'ablation'))
+        years = cogYears()
+    else:
+        (mx, my, mIce, mGt), years = (marYears if args.model == 'mar' else racmoYears)(args.srcDir)
+        # nearest ice cell for every model cell, and the interpolation weights at the 5 km ice cells
+        src = np.column_stack([mx.ravel(), my.ravel()])
+        iceIdx = np.flatnonzero(mIce.ravel())
+        fill = iceIdx[cKDTree(src[iceIdx]).query(src)[1]]
+        tri = Delaunay(src)
+        tgt = np.column_stack([xx[onIce], yy[onIce]])
+        simp = tri.find_simplex(tgt)
+        assert (simp >= 0).all(), 'ice cells outside the model grid'
+        T = tri.transform[simp]
+        bary = np.einsum('ijk,ik->ij', T[:, :2], tgt - T[:, 2])
+        w = np.column_stack([bary, 1 - bary.sum(axis=1)])
+        vert = tri.simplices[simp]
     srs = osr.SpatialReference()
     srs.ImportFromEPSG(3031)
     regions = sorted(set(regionOf.values()) | {'East'})
     regionK = [regionOf.get(n, 'East') if n else '' for n in names]
-    out = {'years': [], 'smb': {'all': [], 'shelves': [], 'regions': {r: [] for r in regions}, 'basins': [[] for _ in names]}}
+    gRegion = []
+    for k in range(len(gNames)):
+        inB = basin[(glacier == k) & (basin >= 0)]
+        gRegion.append(regionK[np.bincount(inB).argmax()] if len(inB) else '')
+    out = {'years': [], 'smb': {'all': [], 'shelves': [], 'regions': {r: [] for r in regions}, 'basins': [[] for _ in names],
+                                'glacierBasins': [[] for _ in gNames]}}
     out['ablation'] = json.loads(json.dumps(out['smb']))
     for year, smb, abl in years:
         out['years'].append(year)
         for kind, v in (('SMB', smb), ('ablation', abl)):
-            vf = np.nan_to_num(v.ravel())[fill]
-            a = np.full(xx.shape, noData, np.float32)
-            a[onIce] = (vf[vert] * w).sum(axis=1)
-            mem = gdal.GetDriverByName('MEM').Create('', xx.shape[1], xx.shape[0], 1, gdal.GDT_Float32)
-            mem.SetGeoTransform(gt)
-            mem.SetProjection(srs.ExportToWkt())
-            mem.GetRasterBand(1).WriteArray(a)
-            mem.GetRasterBand(1).SetNoDataValue(noData)
-            mem.GetRasterBand(1).SetUnitType('m w.e./yr')
-            opts = [o if o != 'EPSG:3413' else 'EPSG:3031' for o in cogOptions]  # cogOptions assigns Greenland's projection
-            gdal.Translate(os.path.join(args.outDir, cogName(year, kind, model)), mem,
-                           options=opts + ['-co', 'PREDICTOR=FLOATING_POINT', '-co', 'OVERVIEW_RESAMPLING=AVERAGE'])
+            if args.totals:
+                a = v
+            else:
+                vf = np.nan_to_num(v.ravel())[fill]
+                a = np.full(xx.shape, noData, np.float32)
+                a[onIce] = (vf[vert] * w).sum(axis=1)
+                mem = gdal.GetDriverByName('MEM').Create('', xx.shape[1], xx.shape[0], 1, gdal.GDT_Float32)
+                mem.SetGeoTransform(gt)
+                mem.SetProjection(srs.ExportToWkt())
+                mem.GetRasterBand(1).WriteArray(a)
+                mem.GetRasterBand(1).SetNoDataValue(noData)
+                mem.GetRasterBand(1).SetUnitType('m w.e./yr')
+                opts = [o if o != 'EPSG:3413' else 'EPSG:3031' for o in cogOptions]  # cogOptions assigns Greenland's projection
+                gdal.Translate(os.path.join(args.outDir, cogName(year, kind, model)), mem,
+                               options=opts + ['-co', 'PREDICTOR=FLOATING_POINT', '-co', 'OVERVIEW_RESAMPLING=AVERAGE'])
             g = np.where(onIce, a, 0.) * area * 1e-9  # Gt/yr per cell (m w.e. x 1000 kg/m3 / 1e12)
             s = out['smb' if kind == 'SMB' else 'ablation']
             tot = np.bincount(basin[basin >= 0], g[basin >= 0], minlength=len(names))
             for k, t in enumerate(tot):
                 s['basins'][k].append(round(float(t), 4))
+            for k, t in enumerate(np.bincount(glacier[glacier >= 0], g[glacier >= 0], minlength=len(gNames))):
+                s['glacierBasins'][k].append(round(float(t), 4))
             s['all'].append(round(float(tot.sum()), 3))
             s['shelves'].append(round(float(g[shelf].sum()), 3))
             for r in regions:
                 s['regions'][r].append(round(float(sum(t for t, rr in zip(tot, regionK) if rr == r)), 3))
-            if kind == 'SMB':
+            if kind == 'SMB' and not args.totals:
                 native = np.nansum(np.where(mIce, smb, 0) * mGt)
         sm, ab = out['smb'], out['ablation']
-        print(f"{year}: SMB grounded {sm['all'][-1]:.1f}, shelves {sm['shelves'][-1]:.1f} (model's own ice {native:.1f}); "
+        own = '' if args.totals else f" (model's own ice {native:.1f})"
+        print(f"{year}: SMB grounded {sm['all'][-1]:.1f}, shelves {sm['shelves'][-1]:.1f}{own}; "
               f"ablation grounded {ab['all'][-1]:.1f}, shelves {ab['shelves'][-1]:.1f} Gt/yr", flush=True)
     prefix, coll, what, second = models[model][:4]
     sm, ab = out['smb'], out['ablation']
@@ -178,11 +205,13 @@ def main():
           'basinFile': 'data/antarcticBoundaries.json', 'years': out['years'], 'all': sm['all'],
           'allName': 'the grounded ice sheet (the MEaSUREs basins, islands included)', 'shelves': sm['shelves'], 'regions': sm['regions'],
           'ablation': {'all': ab['all'], 'shelves': ab['shelves'], 'regions': ab['regions']},
-          'basins': [{'name': n or 'islands', 'region': r, 'total': t, 'ablation': q} for n, r, t, q in zip(names, regionK, sm['basins'], ab['basins'])]}
+          'basins': [{'name': n or 'islands', 'region': r, 'total': t, 'ablation': q} for n, r, t, q in zip(names, regionK, sm['basins'], ab['basins'])],
+          'glacierBasins': [{'name': n.replace('_', ' '), 'region': r, 'total': t, 'ablation': q}
+                            for n, r, t, q in zip(gNames, gRegion, sm['glacierBasins'], ab['glacierBasins'])]}
     name = os.path.join(args.outDir, f'{coll}-basinTotals.json')
     with open(name, 'w') as fp:
         json.dump(js, fp, separators=(',', ':'))
-    print(f'{len(names)} basins, {len(out["years"])} years -> {name}')
+    print(f'{len(names)} basins, {len(gNames)} glacier basins, {len(out["years"])} years -> {name}')
 
 
 if __name__ == '__main__':
