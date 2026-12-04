@@ -51,7 +51,7 @@ let pfPanelHits = [];  // the panels on screen: { pl, x, y, w, h }, for picking 
 const pfDateText = it => plotSt.pfDates === 'mid' ? fmtDate(new Date((+it.start + +it.end) / 2)) : plotSt.pfDates === 'period' ? periodLabel(it)
   : `${fmtDate(it.start)} to ${fmtDate(it.end)}`;
 let pfLastRanges = [];  // each panel's x, y (and elevation) range as last drawn on screen, for the Python export
-function drawProfile(canvas = $('pfCanvas'), scale = window.devicePixelRatio || 1) {
+function drawProfile(canvas = $('pfCanvas'), scale = canvas.ownerDocument.defaultView?.devicePixelRatio || 1) {
   const nc = pfCurves.length, nl = pfLines.length;  // dates on the plot, each drawn on every line
   $('pfCount').textContent = !nc ? '' : nl > 1 ? `(${nc} date${nc > 1 ? 's' : ''} on ${nl} lines)` : `(${nc} curve${nc > 1 ? 's' : ''})`;
   const lines = pfShownLines(), scr = canvas === $('pfCanvas');
@@ -442,6 +442,7 @@ $('pfAt').onkeydown = e => { if (e.key === 'Enter') $('pfAtGo').click(); };
 $('pfClear').onclick = () => { if (drawKind === 'profile' || drawKind === 'flow') stopDraw(); clearProfile(); };
 $('pfShow').onclick = () => setPfPlot($('pfPlot').hidden);
 $('pfHide').onclick = () => setPfPlot(false);
+$('pfPop').onclick = () => popOutPlot($('pfPlot'), $('pfCanvas'), () => drawProfile(), 'GrIMP profile');
 $('pfKill').onclick = () => $('pfClear').click();  // close the plot and remove its lines
 $('pfIts').onchange = () => refreshProfileIts();  // every line
 $('pfElevOn').onchange = $('pfBedOn').onchange = () => refreshProfileElev();

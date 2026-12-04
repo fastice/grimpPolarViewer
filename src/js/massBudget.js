@@ -30,7 +30,7 @@ const mbUrls = {
   is2: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-basinTotals.json',
   is2Cog: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/ATL15_GL_0332_1mo_2.5km_006_02_dh_',
   is2Mass: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-massTotals.json',
-  is2MassCog: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/ATL15_GL_0332_1mo_10km_006_02_' };
+  is2MassCog: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/ATL15_GL_0332_1mo_2.5km_006_02_' };
 const mbVars = [['discharge', 'discharge'], ['smb', 'SMB'], ['ablation', 'ablation'], ['balance', 'mass balance (SMB − discharge)'], ['icesat', 'ICESat-2:']];
 // In the plot each area has its pane and each variable its color (discharge: its gate's, as on the map; mass balance:
 // the text color, thick); discharge and mass balance, at the product dates, are marked with dots.
@@ -489,7 +489,7 @@ function mbFitPlot(n) {  // a taller plot for more panes, unless the user has re
   else { const r = plot.getBoundingClientRect(); plot.style.top = `${Math.max(0, Math.min(r.bottom - wrap.top - h, wrap.height - h))}px`; }
   plot.style.height = mbAutoH = `${h}px`;
 }
-function mbDraw(canvas = $('mbCanvas'), scale = window.devicePixelRatio || 1) {
+function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView?.devicePixelRatio || 1) {
   const every = mbSeries(true), ser = every.filter(s => !mbOff.has(`${s.area.key}|${s.v}`));
   const areas = mbAreas().filter(a => every.some(s => s.area.key === a.key)), groups = new Map();
   for (const a of areas) { const k = mbPaneKey(a); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(a); }
@@ -688,6 +688,7 @@ function mbShowPlot(show) { $('mbPlot').hidden = !show; $('mbShow').textContent 
 $('mbShow').onclick = () => mbShowPlot($('mbPlot').hidden);
 $('mbTrend').onchange = $('mbTrendFit').onchange = () => mbDraw();
 $('mbHide').onclick = () => mbShowPlot(false);
+$('mbPop').onclick = () => popOutPlot($('mbPlot'), $('mbCanvas'), () => mbDraw(), 'GrIMP mass budget');
 $('mbKill').onclick = () => {  // close the plot, delete the gates and picked basins, back to the ice sheet
   mbStopDraw(); mbSetPick(false); mbDrawGate = null;
   mbGateList.length = 0; mbPicked.length = 0; mbOff.clear(); mbOn.clear(); mbOn.add('all');

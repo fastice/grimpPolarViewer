@@ -135,16 +135,17 @@ def makeTotals(ncFile, cogDir, basinFile, shapefile):
     print(f'{len(basins)} basins, {len(days)} epochs -> {name}')
 
 
-def makeMassCatalog(ncFile, cogDir, baseUrl):
-    """The catalog of the 10 km mass-change COGs of makeAtl15MassGrid.py (firn-air corrected, kg/m2 = mm w.e., per
-    true area; assets mass and massfacsigma), one item per epoch of ncFile (the monthly product): atl15-gl-1mo-mass."""
+def makeMassCatalog(ncFile, cogDir, baseUrl, res='2.5km'):
+    """The catalog of the mass-change COGs of makeAtl15MassGrid.py (firn-air corrected, kg/m2 = mm w.e., per true area;
+    assets mass and massfacsigma; res 2.5km or 10km), one item per epoch of ncFile (the monthly product):
+    atl15-gl-1mo-mass."""
     nc, items, coll = netCDF4.Dataset(ncFile), [], collection(ncFile) + '-mass'
     for day in epochs(nc):
         item = None
-        for key, title in [('mass', 'mass change since 2020.0, firn-air corrected (kg/m2 = mm w.e., 10 km)'),
-                           ('massfacsigma', 'firn-air error of the mass change (kg/m2, 10 km)')]:
-            cog = os.path.join(cogDir, f'ATL15_GL_0332_1mo_10km_006_02_{key}_{day.isoformat()}.tif')
-            one = stacItem(cog, baseUrl.rstrip('/'), coll, f'ATL15_GL_0332_1mo_10km_006_02_mass_{day.isoformat()}', day.isoformat(), day.isoformat(), key, title)
+        for key, title in [('mass', f'mass change since 2020.0, firn-air corrected (kg/m2 = mm w.e., {res})'),
+                           ('massfacsigma', f'firn-air error of the mass change (kg/m2, {res})')]:
+            cog = os.path.join(cogDir, f'ATL15_GL_0332_1mo_{res}_006_02_{key}_{day.isoformat()}.tif')
+            one = stacItem(cog, baseUrl.rstrip('/'), coll, f'ATL15_GL_0332_1mo_{res}_006_02_mass_{day.isoformat()}', day.isoformat(), day.isoformat(), key, title)
             one.assets[key].extra_fields['raster:bands'][0]['unit'] = 'kg/m2'
             if item is None:
                 item = one
@@ -166,7 +167,7 @@ def main():
     parser.add_argument('step', choices=['cog', 'catalog', 'masscatalog', 'totals'])
     parser.add_argument('ncFile')
     parser.add_argument('cogDir')
-    parser.add_argument('more', nargs='*', help='catalog: base URL; totals: basin file, shapefile')
+    parser.add_argument('more', nargs='*', help='catalog: base URL; masscatalog: base URL [res, 2.5km]; totals: basin file, shapefile')
     args = parser.parse_args()
     if args.step == 'cog':
         makeCogs(args.ncFile, args.cogDir)

@@ -11,8 +11,8 @@ const presets = [
   ['NSIDC-0481 TSX glacier site velocity v5 (2008-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0481/v05/nsidc-0481.parquet', 'N', 'Velocity'],
   ['Greenland S1 backscatter (uncalibrated, 2020-Oct 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0723/v04/nsidc-0723.parquet', 'N', 'Images'],
   ['Greenland ICESat-2 ATL15 height change, monthly 2.5 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo.parquet', 'N', 'ICESat-2'],
-  ['Greenland ICESat-2 ATL15 mass change, firn-air corrected, monthly 10 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-mass.parquet', 'N', 'ICESat-2'],
-  ['Greenland ICESat-2 ATL15 mass change rate, firn-air corrected, trend 2019-2026, 10 km', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-massrate.parquet', 'N', 'ICESat-2'],
+  ['Greenland ICESat-2 ATL15 mass change, firn-air corrected, monthly 2.5 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-mass.parquet', 'N', 'ICESat-2'],
+  ['Greenland ICESat-2 ATL15 mass change rate, firn-air corrected, trend 2019-2026, 2.5 km', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-massrate.parquet', 'N', 'ICESat-2'],
   ['Greenland ICESat-2 ATL15 height change, quarterly 1 km (2019-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-3mo/atl15-gl-3mo.parquet', 'N', 'ICESat-2'],
   ['Greenland surface mass balance and ablation, MAR v3.14 ERA5 1 km (1940-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb.parquet', 'N', 'Surface mass balance'],
   ['Greenland surface mass balance and runoff, RACMO2.3p2 ERA5 downscaled to 1 km (1940-2025)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb.parquet', 'N', 'Surface mass balance'],
@@ -72,7 +72,8 @@ ol.proj.proj4.register(proj4);
 const gibsExtent = [-4194304, -4194304, 4194304, 4194304];
 for (const code of Object.keys(projDefs)) ol.proj.get(code).setExtent(gibsExtent);
 
-const $ = id => document.getElementById(id);
+const poppedEls = new Map();  // plot canvases moved into their own windows (popOutPlot), still found by id
+const $ = id => document.getElementById(id) || poppedEls.get(id);
 const num = v => typeof v === 'bigint' ? Number(v) : v;
 const fmtDate = d => d.toISOString().slice(0, 10);
 // A library script from the CDN, loaded the first time it is needed (once; a failed load is tried again next time).

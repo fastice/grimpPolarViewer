@@ -55,7 +55,7 @@ function refreshFrontPositions() {
     if (pfShownLines().length) drawProfile();
   });
 }
-function drawFrontPositions(canvas = $('fpCanvas'), scale = window.devicePixelRatio || 1) {
+function drawFrontPositions(canvas = $('fpCanvas'), scale = canvas.ownerDocument.defaultView?.devicePixelRatio || 1) {
   const W = canvas.clientWidth || 600, H = canvas.clientHeight || 285;
   canvas.width = W * scale; canvas.height = H * scale;
   const ctx = canvas.getContext('2d');
@@ -92,6 +92,7 @@ function drawFrontPositions(canvas = $('fpCanvas'), scale = window.devicePixelRa
 }
 for (const l of [frontsLayer, glLayer]) { l.on(['change', 'change:visible'], refreshFrontPositions); l.getSource().on('change', refreshFrontPositions); }
 $('fpShow').onclick = () => { $('fpPlot').hidden = !$('fpPlot').hidden; if (!$('fpPlot').hidden) drawFrontPositions(); };
+$('fpPop').onclick = () => popOutPlot($('fpPlot'), $('fpCanvas'), () => drawFrontPositions(), 'GrIMP front positions');
 $('fpHide').onclick = $('fpKill').onclick = () => { $('fpPlot').hidden = true; };  // it follows the profile line: nothing of its own to clear
 $('fpPng').onclick = () => {
   const c = document.createElement('canvas'); c.style.width = `${$('fpCanvas').clientWidth || 600}px`; c.style.height = `${$('fpCanvas').clientHeight || 285}px`;

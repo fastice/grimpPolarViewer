@@ -58,7 +58,7 @@ check('series: discharge and balance = SMB - discharge at the 11 dates, ICESat-2
 check('whole basin of gate 1: the Jakobshavn basin\'s MAR SMB', /JAKOBSHAVN/.test(jb.name) && Math.abs(ws.pts.find(q => q[0] === 2025.5)[1] - jb.total[mar.years.indexOf(2025)]) < 1e-9);
 check('the x range covers the discharge dates only (SMB back to 1940 is clipped)', /^mean\n2015/.test(await p.$eval('#mbColMean', e => e.textContent)), await p.$eval('#mbColMean', e => e.textContent));
 
-// ICESat-2 mass: the gate's upstream area summed from the 10 km mass grids (about 3% low for a basin, B. Smith), against
+// ICESat-2 mass: the gate's upstream area summed from the 2.5 km mass grids, against
 // the whole basin's mass totals (2.5 km route)
 const mass = await (await fetch('https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-massTotals.json')).json();
 await until(() => ![...document.querySelectorAll('#mbIs2Mode option')].find(o => o.value === 'm0').disabled, 60);

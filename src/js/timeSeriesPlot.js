@@ -74,7 +74,7 @@ function yAxisLeft(ctx, y0, y1) {
   for (let v = Math.ceil(y0 / ys) * ys; v <= y1; v += ys) w = Math.max(w, ctx.measureText(fmtVal(+v.toPrecision(6))).width);
   return Math.ceil(w) + 30 * plotK();  // and the rotated axis title
 }
-function drawTsPlot(canvas = $('tsCanvas'), scale = window.devicePixelRatio || 1) {
+function drawTsPlot(canvas = $('tsCanvas'), scale = canvas.ownerDocument.defaultView?.devicePixelRatio || 1) {
   if (!tsPlotInfo) return;
   const W = canvas.clientWidth || 600, H = canvas.clientHeight || 285;
   canvas.width = W * scale; canvas.height = H * scale;
@@ -610,7 +610,42 @@ function setTsPlot(show) {
   if (show) drawTsPlot();
 }
 $('tsHide').onclick = () => setTsPlot(false);
+$('tsPop').onclick = () => popOutPlot($('tsPlot'), $('tsCanvas'), () => drawTsPlot(), 'GrIMP time series');
 $('tsKill').onclick = () => $('tsClear').click();  // close the plot and remove its points
+// Pop out: the plot in its own window (or tab). Its canvas moves into the new window, listeners and all, so it keeps
+// redrawing there from this window's state (the product, time range, points, lines, gates...), hover and legend
+// clicks included; while it is away the floating plot is hidden. Closing that window, or hiding the plot here,
+// brings it back; leaving this page closes it.
+const popWins = new Map();  // plot div id -> its window
+function popOutPlot(plot, canvas, redraw, title) {
+  const open = popWins.get(plot.id);
+  if (open && !open.closed) { open.focus(); return; }
+  const r = canvas.getBoundingClientRect();
+  const w = window.open('', `grimp-${plot.id}`, `popup,width=${Math.round(Math.max(640, r.width))},height=${Math.round(Math.max(360, r.height))}`);
+  if (!w) { setStatus('The browser blocked the new window: allow pop-ups for this site to pop a plot out.'); return; }
+  w.document.open();
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>html,body{margin:0;height:100%;overflow:hidden;`
+    + `background:${getComputedStyle(document.documentElement).getPropertyValue('--panel')}}canvas{width:100vw;height:100vh;display:block}</style>`);
+  w.document.close();
+  const holder = canvas.parentNode, next = canvas.nextSibling;
+  w.document.body.append(w.document.adoptNode(canvas));
+  poppedEls.set(canvas.id, canvas); popWins.set(plot.id, w); plot.classList.add('poppedOut');
+  const back = () => {
+    if (popWins.get(plot.id) !== w) return;
+    popWins.delete(plot.id); poppedEls.delete(canvas.id);
+    holder.insertBefore(document.adoptNode(canvas), next);
+    plot.classList.remove('poppedOut');
+    if (!plot.hidden) redraw();
+  };
+  w.addEventListener('pagehide', back);
+  w.addEventListener('resize', () => redraw());
+  redraw();
+}
+// hiding a popped-out plot here closes its window
+new MutationObserver(ms => { for (const m of ms) if (m.target.hidden) popWins.get(m.target.id)?.close(); })
+  .observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
+window.addEventListener('pagehide', () => { for (const w of popWins.values()) w.close(); });
+
 function floatingPlot(plot, grip, corner, redraw) {
   // Drag the grip to move the plot anywhere over the map; double-click it to put the plot back.
   let d = null;

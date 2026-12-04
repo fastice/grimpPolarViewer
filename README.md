@@ -481,7 +481,7 @@ Antarctica), or both, RACMO's curves then a lighter shade of MAR's; and the
 **ICESat-2** ATL15 volume change since January 1, 2020, in km³ on the right axis (Greenland only). The menu beside it switches to the
 **mass** change (Gt, right axis): the height change less the firn-air change of the GSFC-FDM v1.2.1 firn model and
 the bedrock uplift, times 917 kg/m³ and the grounded ice area, by B. Smith's recipe, with its error in the hover
-(for a gate's area, the firn-air error only; its mass comes from 10 km grids, a few percent low for a basin). Either
+(for a gate's area, the firn-air error only; its mass comes from the 2.5 km grids). Either
 can be shown as its rate (km³/yr on the right, or Gt/yr on the left with the other fluxes) over a window of 3 to 36
 months centered on each date, the change across the window divided by its length (12 months removes the seasonal
 cycle; dates closer than half the window to either end are left out). The table gives, for each area,
@@ -500,13 +500,15 @@ the monthly product is better for basin averages, and with it **Basin totals** g
 the height change times the ice area of each cell) since 2020 of all of Greenland, the regions and the basins you
 pick, plotted over every date. It is display only.
 
-**Greenland ICESat-2 ATL15 mass change, firn-air corrected, monthly 10 km** maps the mass change since January 1,
-2020 of each 10 km cell (**mass**, kg/m², the same as mm of water; red where mass is lost) by B. Smith's recipe:
+**Greenland ICESat-2 ATL15 mass change, firn-air corrected, monthly 2.5 km** maps the mass change since January 1,
+2020 of each 2.5 km ATL15 cell (**mass**, kg/m², the same as mm of water; red where mass is lost) by B. Smith's recipe:
 the height change less the firn-air change (GSFC-FDM v1.2.1) and the bedrock uplift, times 917 kg/m³ and the
-cell's grounded ice fraction, per true area; **massfacsigma** is the firn-air error. These are the grids the Mass
+cell's grounded ice fraction, per true area; **massfacsigma** is the firn-air error. The firn-air change is
+interpolated to 2.5 km from the model's 12.5 km grid, and the uplift from Smith's 10 km ice-sheet grid. Summed over
+the Jakobshavn basin at mid-2026 they give −72.2 Gt, as his full calculation does. These are the grids the Mass
 budget sums for a gate's area. It is display only.
 
-**Greenland ICESat-2 ATL15 mass change rate, trend 2019-2026** is the mean dM/dt of each 10 km cell (**massrate**,
+**Greenland ICESat-2 ATL15 mass change rate, trend 2019-2026** is the mean dM/dt of each 2.5 km cell (**massrate**,
 kg/m²/yr = mm w.e./yr): a least-squares line through the monthly mass changes above, fitted with an annual cycle,
 with its standard error (**massratesigma**; a lower bound, since the residuals are correlated in time). Summed over
 the grid it is −152 Gt/yr, the ice sheet's −125 Gt/yr plus the peripheral ice caps. It is display only.
