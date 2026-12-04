@@ -9,7 +9,8 @@
 // Ticked areas are outlined on the map in their colors; in the plot each has its own pane (at most three; a basin and
 // its gates share one, solid, dashed and dotted in list order) and each variable a color. Clicking a legend entry hides or shows its curve.
 // Gates are drawn here (Draw gate: click points across the glacier, double-click to end; + part adds another line to
-// the same gate, e.g. across a second outlet; drag a vertex to move it). Gate area (mbGateMode): by default each part is
+// the same gate, e.g. across a second outlet; drag a vertex to move it, drag a side to add one, double-click or Alt-click
+// one to delete it). Gate area (mbGateMode): by default each part is
 // extended along its end segments to the outline of the basin its first part lies in (the glacier basins in
 // Antarctica) and the parts cut the basin, keeping the side the flow comes from (the piece holding most of the
 // catchment traced down the newest velocity product in the time range); or the flow-traced catchment itself, the
@@ -74,8 +75,10 @@ map.addLayer(new ol.layer.Vector({ source: mbGateSource, zIndex: 4, style: f => 
       Polygon: new ol.style.Style({ fill: new ol.style.Fill({ color: f.get('color') + '30' }), stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }) }) })[f.getGeometry().getType()]
     || new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }) })
   : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#ffffff', width: 5 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 2.5 }),
-    text: new ol.style.Text({ text: f.get('label'), placement: 'line', font: '700 12px sans-serif', fill: new ol.style.Fill({ color: '#ffffff' }), stroke: new ol.style.Stroke({ color: '#000000', width: 3 }) }) })] }));
-const mbModify = new ol.interaction.Modify({ features: mbPartFeatures, condition: e => !mbDrawI && !draw && ol.events.condition.primaryAction(e) });  // not while any line is drawn
+    text: new ol.style.Text({ text: f.get('label'), placement: 'line', font: '700 12px sans-serif', fill: new ol.style.Fill({ color: '#ffffff' }), stroke: new ol.style.Stroke({ color: '#000000', width: 3 }) }) }),
+    vertexMarks(f.get('color'), '#ffffff')] }));
+const mbModify = new ol.interaction.Modify({ features: mbPartFeatures, deleteCondition: e => !mbDrawI && !draw && vertexDelete(e),
+  condition: e => !mbDrawI && !draw && ol.events.condition.primaryAction(e) });  // not while any line is drawn
 mbModify.on('modifyend', e => {
   const done = new Set();
   for (const f of e.features.getArray()) { const g = f.get('gate'); g.parts[f.get('part')] = f.getGeometry().getCoordinates(); done.add(g); }

@@ -16,6 +16,7 @@ const dgLayer = new ol.layer.Vector({ source: dgSource, zIndex: 7, style: f => {
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.7)', width: 4.5 }),
     image: new ol.style.Circle({ radius: 6, fill: new ol.style.Fill({ color: c }), stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.8)', width: 2 }) }) }),
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: c, width: 2.5 }), fill: new ol.style.Fill({ color: c + '1f' }) }),
+  vertexMarks(c, 'rgba(0, 0, 0, 0.8)'),
   new ol.style.Style({ geometry: g => dgLabelAt(g.getGeometry()), text: new ol.style.Text({ text: f.get('name'), font: '600 13px system-ui, sans-serif',
     textAlign: 'left', offsetX: 9, offsetY: -10, fill: new ol.style.Fill({ color: '#fff' }), stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.85)', width: 3 }) }) }),
 ]; } });
@@ -258,8 +259,7 @@ function dgStart(btn) {
   }[shape] + ` Click Stop when done${free && !freehand ? ' (hold Shift to draw freehand)' : ''}. Each shape is added to the list below, where you can type a new name for it.`;
 }
 const dgEditNote = 'To rename a shape, type over its name in the list (× deletes it). On the map, drag a point to move it, drag a side to add a point, double-click (or Alt-click) a point to delete it; drag a circle\'s edge to resize it. To move a whole shape, drag inside it, or Ctrl-drag (⌘-drag on a Mac) any shape.';
-const dgModify = new ol.interaction.Modify({ source: dgSource, pixelTolerance: 8,
-  deleteCondition: e => ol.events.condition.doubleClick(e) || (ol.events.condition.altKeyOnly(e) && ol.events.condition.singleClick(e)) });
+const dgModify = new ol.interaction.Modify({ source: dgSource, pixelTolerance: 8, deleteCondition: vertexDelete });
 map.addInteraction(dgModify);
 // Moving a whole shape: drag inside a polygon, rectangle or circle (away from its edge, where a drag edits
 // it instead), or Ctrl-drag (Cmd-drag on a Mac) any shape, lines and points included.

@@ -11,6 +11,7 @@ const msLabelAt = g => g.getType() === 'Polygon' ? g.getInteriorPoint() : new ol
 map.addLayer(new ol.layer.Vector({ source: msSource, zIndex: 7, style: f => [
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.7)', width: 4.5 }) }),
   new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#ffd400', width: 2.5 }), fill: new ol.style.Fill({ color: 'rgba(255, 212, 0, 0.12)' }) }),
+  vertexMarks('#ffd400', 'rgba(0, 0, 0, 0.8)'),
   new ol.style.Style({ geometry: g => msLabelAt(g.getGeometry()), text: new ol.style.Text({ text: f.get('label'), font: '600 13px system-ui, sans-serif',
     textAlign: 'left', offsetX: 8, offsetY: -10, fill: new ol.style.Fill({ color: '#fff' }), stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.85)', width: 3 }) }) }),
 ] }));
@@ -77,8 +78,7 @@ function msStart(kind) {
 }
 // Editing: a Modify interaction on the measurements, off while any shape is being drawn (on the map, by
 // any tool); each edit relabels its measurement.
-const msModify = new ol.interaction.Modify({ source: msSource, pixelTolerance: 8,
-  deleteCondition: e => ol.events.condition.doubleClick(e) || (ol.events.condition.altKeyOnly(e) && ol.events.condition.singleClick(e)) });
+const msModify = new ol.interaction.Modify({ source: msSource, pixelTolerance: 8, deleteCondition: vertexDelete });
 map.addInteraction(msModify);
 const msDrawing = () => map.getInteractions().getArray().some(i => i instanceof ol.interaction.Draw);
 map.getInteractions().on(['add', 'remove'], () => msModify.setActive(!msDrawing()));

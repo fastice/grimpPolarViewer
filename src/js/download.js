@@ -5,6 +5,18 @@ const boxSource = new ol.source.Vector();
 // cyan for the area used by the anomaly, stack and animation.
 const outline = color => new ol.style.Style({ stroke: new ol.style.Stroke({ color, width: 2.5 }),
   image: new ol.style.Circle({ radius: 5, fill: new ol.style.Fill({ color }) }) });
+// Dots on the vertices of an editable line or polygon (gates, measurements, digitized shapes), the points that can be
+// dragged; none on circles or points, or on a freehand shape (over 100 vertices).
+const vertexMarks = (fill, stroke) => new ol.style.Style({ geometry: f => {
+  const g = f.getGeometry();
+  if (!/LineString|Polygon/.test(g.getType())) return null;
+  const fc = g.getFlatCoordinates(), s = g.getStride(), pts = [];
+  if (fc.length / s > 100) return null;
+  for (let k = 0; k < fc.length; k += s) pts.push([fc[k], fc[k + 1]]);
+  return new ol.geom.MultiPoint(pts);
+}, image: new ol.style.Circle({ radius: 4, fill: new ol.style.Fill({ color: fill }), stroke: new ol.style.Stroke({ color: stroke, width: 1.5 }) }) });
+// the delete gesture for a vertex, the same in every editable shape: double-click, or Alt-click (Option-click on a Mac)
+const vertexDelete = e => ol.events.condition.doubleClick(e) || (ol.events.condition.altKeyOnly(e) && ol.events.condition.singleClick(e));
 const boxLayer = new ol.layer.Vector({ source: boxSource, zIndex: 5, visible: false, style: outline('#e8a33d') });
 map.addLayer(boxLayer);
 const areaSource = new ol.source.Vector();

@@ -65,7 +65,7 @@ const tips = {
   footOn: 'Outlines of the items in the time range; click one to show it',
   arrowsOn: 'Flow direction of the shown velocity product (its vx and vy), averaged over each arrow\'s cell; longer arrows are faster (log scale up to the fastest 5% in view); none below 5 m/yr',
   olAdd: 'Draw your own GeoJSON, KML or GPX outlines on the map (they stay in this browser tab, nothing is uploaded)',
-  mbDrawBtn: 'Draw a flux gate across a glacier: click points (it may bend), double-click to end; + part in the table adds another line to the gate',
+  mbDrawBtn: 'Draw a flux gate across a glacier: click points (it may bend), double-click to end; + part in the table adds another line to the gate. To edit a gate: drag a point to move it, drag a side to add a point, double-click or Alt-click a point to delete it',
   mbShow: 'Show the mass budget of the ticked areas over time, in a plot you can move and resize',
   mbPickBtn: 'Click basins on the map to list their totals and plot them over the years (click a picked basin again to remove it)',
   boundsOn: 'Glacier drainage basins from UC Irvine: the 199 glacier basins of NSIDC-0709 v2 (UCI AIV) in Antarctica, Mouginot and Rignot (2019, UCI) glacier basins in Greenland; point at a basin for its area in km2: the true area on the ground, corrected for the polar stereographic map\'s scale distortion',
