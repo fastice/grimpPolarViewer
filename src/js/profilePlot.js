@@ -479,5 +479,5 @@ $('pfCsv').onclick = () => {
   saveBlob(new Blob([rows.map(r => r.join(',')).join('\n') + '\n'], { type: 'text/csv' }), `${items[0]?.raw?.collection || 'grimp'}_${pfKey}_profile.csv`);
 };
 for (const [id, svg] of [['pfPng', false], ['pfSvg', true]])
-  $(id).onclick = () => savePlot(drawProfile, $('pfCanvas'), `${items[0]?.raw?.collection || 'grimp'}_${pfKey}_profile`, svg);
+  $(id).onclick = () => savePlot(drawProfile, $('pfCanvas'), `${items[0]?.raw?.collection || 'grimp'}_${pfKey}_profile`, svg, 'pf');
 

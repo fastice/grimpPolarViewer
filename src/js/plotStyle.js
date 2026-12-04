@@ -1,11 +1,11 @@
 // Plot style: how the time-series and profile plots look, on screen and when saved, for figures in papers
-// and talks: the saved size (mm or inches, or else the plot's size on screen) and resolution, the font and
+// and talks: each plot's saved size (mm or inches, or else its size on screen), the resolution, the font and
 // its size, line and marker size, background (the screen's colors, white, or transparent when saved),
 // and for each plot its title and axis labels (empty: the automatic ones), title at the left or centered, grid
 // and legend in saved plots, and the profile legend's dates (start to end, mid-date, or the time bar's label). Plots
 // save as PNG (with its DPI recorded) or SVG (svgContext: a vector copy of what the canvas drawing does).
 // Kept in this browser between visits.
-const plotStyleDefaults = { w: '', h: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme', py: 'ipynb',
+const plotStyleDefaults = { tsW: '', tsH: '', pfW: '', pfH: '', unit: 'mm', dpi: 300, font: 'atkinson', pt: 9, lw: 1, bg: 'theme', py: 'ipynb',
   tsTitle: '', tsX: '', tsY: '', tsYFor: '', pfYFor: '', tsGrid: true, tsLegend: true, tsTitleAlign: 'left',
   pfTitle: '', pfX: '', pfY: '', pfZ: '', pfGrid: true, pfLegend: true, pfTitleAlign: 'left', pfDates: 'period' };
 const plotFonts = { atkinson: '"Atkinson Hyperlegible", sans-serif', helvetica: 'Helvetica, Arial, sans-serif', times: '"Times New Roman", Times, serif' };
@@ -15,7 +15,11 @@ const plotSt = { ...plotStyleDefaults };
 try { localStorage.removeItem('grimpPlotStyle'); } catch (e) { /* storage blocked */ }  // what earlier versions kept
 try {  // a plot's settings link (ps): its style
   const s = JSON.parse(startParams.get('ps') || 'null');
-  if (s && typeof s === 'object') { Object.assign(plotSt, plotStyleDefaults); for (const k in s) if (typeof s[k] === typeof plotStyleDefaults[k]) plotSt[k] = s[k]; }
+  if (s && typeof s === 'object') {
+    Object.assign(plotSt, plotStyleDefaults);
+    for (const [o, ks] of [['w', ['tsW', 'pfW']], ['h', ['tsH', 'pfH']]]) if (typeof s[o] === 'string') for (const k of ks) plotSt[k] = s[o];  // one size for both, as links made it before
+    for (const k in s) if (typeof s[k] === typeof plotStyleDefaults[k]) plotSt[k] = s[k];
+  }
 } catch (e) { /* not a style */ }
 const plotK = () => plotSt.pt * 4 / 3 / 12;  // text size and the room for it, relative to the default (9 pt = 12 px)
 const plotFont = (px, weight = 400) => `${weight} ${+(px * plotK()).toFixed(2)}px ${plotFonts[plotSt.font] || plotFonts.atkinson}`;
@@ -41,14 +45,14 @@ function plotBackground(ctx, W, H, scr) {  // the panel color under the plot (tr
   ctx.fillStyle = panel; ctx.fillRect(0, 0, W, H);
 }
 
-// The size of a saved plot in whole CSS px (96 per inch; a canvas lays out in whole px) and the pixel scale:
-// the size set here at its DPI (within a pixel of the size asked for), or the plot's size on screen at twice its pixels.
-function plotSize(screen) {
-  const f = plotSt.unit === 'mm' ? 96 / 25.4 : 96, w = +plotSt.w, h = +plotSt.h;
+// The size of a saved plot (p: 'ts' or 'pf') in whole CSS px (96 per inch; a canvas lays out in whole px) and the pixel
+// scale: the size set here for that plot at its DPI (within a pixel of the size asked for), or its size on screen at twice its pixels.
+function plotSize(screen, p) {
+  const f = plotSt.unit === 'mm' ? 96 / 25.4 : 96, w = +plotSt[p + 'W'], h = +plotSt[p + 'H'];
   return w > 0 && h > 0 ? [Math.round(w * f), Math.round(h * f), plotSt.dpi / 96, `${w}${plotSt.unit}`, `${h}${plotSt.unit}`] : [screen.clientWidth || 600, screen.clientHeight || 285, 2, null, null];
 }
-function savePlot(draw, screen, name, svg) {
-  const [W, H, scale, pw, ph] = plotSize(screen);
+function savePlot(draw, screen, name, svg, p) {
+  const [W, H, scale, pw, ph] = plotSize(screen, p);
   if (svg) {
     const g = svgContext(W, H);
     draw({ clientWidth: W, clientHeight: H, width: 0, height: 0, getContext: () => g }, 1);
@@ -151,13 +155,15 @@ function svgContext(W, H) {
 }
 
 // The Plot style section: every field is kept as typed and redraws the plots.
-const plotStyleFields = { psW: 'w', psH: 'h', psUnit: 'unit', psDpi: 'dpi', psFont: 'font', psPt: 'pt', psLw: 'lw', psBg: 'bg', psPy: 'py', 
+const plotStyleFields = { psTsW: 'tsW', psTsH: 'tsH', psPfW: 'pfW', psPfH: 'pfH', psUnit: 'unit', psDpi: 'dpi', psFont: 'font', psPt: 'pt', psLw: 'lw', psBg: 'bg', psPy: 'py', 
   psTsTitle: 'tsTitle', psTsX: 'tsX', psTsY: 'tsY', psTsGrid: 'tsGrid', psTsLegend: 'tsLegend', psTsAlign: 'tsTitleAlign',
   psPfTitle: 'pfTitle', psPfX: 'pfX', psPfY: 'pfY', psPfZ: 'pfZ', psPfGrid: 'pfGrid', psPfLegend: 'pfLegend', psPfAlign: 'pfTitleAlign', psPfDates: 'pfDates' };
 function plotStyleUi() {
   for (const [id, k] of Object.entries(plotStyleFields)) { const e = $(id); if (e.type === 'checkbox') e.checked = !!plotSt[k]; else e.value = String(plotSt[k]); }
-  const [W, H, s] = plotSize({ clientWidth: 0 }), set = +plotSt.w > 0 && +plotSt.h > 0;
-  $('psNote').textContent = set ? `Saved plots: ${Math.floor(W * s)} x ${Math.floor(H * s)} pixels at ${plotSt.dpi} dpi.` : 'Saved plots: the plot\'s size on screen (set a width and height for a fixed size).';
+  for (const p of ['ts', 'pf']) {
+    const [W, H, s] = plotSize({ clientWidth: 0 }, p), set = +plotSt[p + 'W'] > 0 && +plotSt[p + 'H'] > 0;
+    $(p === 'ts' ? 'psTsNote' : 'psPfNote').textContent = set ? `Saved: ${Math.floor(W * s)} x ${Math.floor(H * s)} pixels at ${plotSt.dpi} dpi.` : 'Saved: its size on screen (set a width and height for a fixed size).';
+  }
 }
 function plotStyleChanged() {
   plotStyleUi();

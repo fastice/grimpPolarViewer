@@ -138,7 +138,7 @@ function setEnds(pl) {
   if (pl.ends) { map.removeInteraction(pl.ends); pl.ends = null; }
   const f = pfLineFeature(pl);
   if (!f || pl.flow || pl.point) return;
-  pl.ends = new ol.interaction.Modify({ features: new ol.Collection([f]), pixelTolerance: 10, condition: e => !draw && ol.events.condition.primaryAction(e),
+  pl.ends = new ol.interaction.Modify({ features: new ol.Collection([f]), pixelTolerance: 10, condition: e => !draw && !mbDrawI && ol.events.condition.primaryAction(e),
     insertVertexCondition: ol.events.condition.never, deleteCondition: ol.events.condition.never });
   pl.ends.on('modifyend', () => {
     pfDrawnAt = performance.now();  // the release is not a map click
@@ -321,7 +321,7 @@ function newFlowProfile(p0, want = [-pfFlowStart, pfFlowStart], accept = false) 
 }
 function setAdjust(on, pl = pfA) {
   if (on && !pl.adjust) {
-    pl.adjust = new ol.interaction.Translate({ features: new ol.Collection([pl.point]), hitTolerance: 8 });
+    pl.adjust = new ol.interaction.Translate({ features: new ol.Collection([pl.point]), hitTolerance: 8, condition: () => !draw && !mbDrawI });
     pl.adjust.on('translatestart', () => { if (pfA !== pl) setActive(pl); });
     pl.adjust.on(['translating', 'translateend'], () => retrace(pl));
     map.addInteraction(pl.adjust);

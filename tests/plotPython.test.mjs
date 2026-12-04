@@ -35,7 +35,7 @@ await p.evaluate(() => { const t = document.querySelectorAll('#tticks .tick'); t
 await p.waitForFunction(() => { const q = window.grimpViewer.pf(); return q.pfCurves.length === 2 && q.pfCurves.every(c => c.v); }, { timeout: 180000 });
 await p.click('#pfElevOn');
 await p.waitForFunction(() => window.grimpViewer.pf().pfElev?.n > 0, { timeout: 120000 });
-await setStyle({ psW: '89', psH: '60', psUnit: 'mm', psDpi: '300', psPy: 'py', psTsTitle: 'Jakobshavn speed' });
+await setStyle({ psTsW: '89', psTsH: '60', psPfW: '89', psPfH: '60', psUnit: 'mm', psDpi: '300', psPy: 'py', psTsTitle: 'Jakobshavn speed' });
 
 // the time-series plot as a script
 let f = await saved('tsPy', '.py');

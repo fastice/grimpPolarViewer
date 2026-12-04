@@ -11,7 +11,7 @@ const pyFonts = { atkinson: ['Atkinson Hyperlegible', 'Arial', 'Helvetica', 'Dej
 
 // the style as matplotlib takes it: inches, dpi, points, colors
 function pyStyle(screen, p) {
-  const [W, H, scale] = plotSize(screen), { fg, muted, line, panel, clear } = plotColors();
+  const [W, H, scale] = plotSize(screen, p), { fg, muted, line, panel, clear } = plotColors();
   return { figSize: [+(W / 96).toFixed(3), +(H / 96).toFixed(3)], dpi: Math.round(scale * 96), fonts: pyFonts[plotSt.font] || pyFonts.atkinson,
     pt: plotSt.pt, lw: plotSt.lw, fg, muted, gridColor: line, background: panel, transparent: clear,
     grid: plotSt[p + 'Grid'], legend: plotSt[p + 'Legend'], titleLoc: plotSt[p + 'TitleAlign'] === 'center' ? 'center' : 'left' };

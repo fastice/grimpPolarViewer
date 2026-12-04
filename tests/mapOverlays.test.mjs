@@ -9,6 +9,12 @@ const fx = () => p.evaluate(() => { const q = window.grimpViewer.fx(); return { 
 const P = await toMap(p, -49.4, 69.15);
 await zoomTo(p, P, 50e3); await sleep(1500);
 
+check('the Asset and overlays panel starts open', await p.$eval('#assetSec', e => e.open));
+await p.click('#assetSec > summary'); await sleep(200);
+const shut = await p.$eval('#assetSec', e => ({ open: e.open, h: e.offsetHeight }));
+await p.click('#assetSec > summary'); await sleep(200);
+check('its heading closes it and opens it again', !shut.open && shut.h < 40 && await p.$eval('#assetSec', e => e.open), shut);
+
 await p.click('#contourOn');
 await p.waitForFunction(() => window.grimpViewer.fx().contourLevels.length > 0, { timeout: 60000 });
 let f = await fx();

@@ -768,5 +768,5 @@ $('tsCsv').onclick = () => {
 };
 // Save plot: PNG or SVG, at the size and resolution set under Plot style (else the plot's size on screen).
 for (const [id, svg] of [['tsPng', false], ['tsSvg', true]])
-  $(id).onclick = () => savePlot(drawTsPlot, $('tsCanvas'), `${items[0]?.raw?.collection || 'grimp'}_${tsPlotInfo.key}_points`, svg);
+  $(id).onclick = () => savePlot(drawTsPlot, $('tsCanvas'), `${items[0]?.raw?.collection || 'grimp'}_${tsPlotInfo.key}_points`, svg, 'ts');
 

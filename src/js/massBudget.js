@@ -71,13 +71,15 @@ map.addLayer(new ol.layer.Vector({ source: mbGateSource, zIndex: 4, style: f => 
     || new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 1.5 }) })
   : [new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#ffffff', width: 5 }) }), new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color'), width: 2.5 }),
     text: new ol.style.Text({ text: f.get('label'), placement: 'line', font: '700 12px sans-serif', fill: new ol.style.Fill({ color: '#ffffff' }), stroke: new ol.style.Stroke({ color: '#000000', width: 3 }) }) })] }));
-const mbModify = new ol.interaction.Modify({ features: mbPartFeatures, condition: e => !mbDrawI && ol.events.condition.primaryAction(e) });
+const mbModify = new ol.interaction.Modify({ features: mbPartFeatures, condition: e => !mbDrawI && !draw && ol.events.condition.primaryAction(e) });  // not while any line is drawn
 mbModify.on('modifyend', e => {
   const done = new Set();
   for (const f of e.features.getArray()) { const g = f.get('gate'); g.parts[f.get('part')] = f.getGeometry().getCoordinates(); done.add(g); }
   for (const g of done) mbGateUpdate(g);
 });
 map.addInteraction(mbModify);
+// another drawing tool (profile line, measure, box...) ends a gate being drawn, so a click never goes to both
+map.getInteractions().on('add', e => { if (mbDrawI && e.element !== mbDrawI && e.element instanceof ol.interaction.Draw) { mbStopDraw(); mbDrawGate = null; $('mbNote').textContent = ''; } });
 
 const decYear = t => { const d = new Date(t), y = d.getUTCFullYear(); return y + (d - Date.UTC(y, 0, 1)) / (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)); };
 const mbName = k => mbMar?.basins[k]?.name || `basin ${k + 1}`;
@@ -185,7 +187,7 @@ function mbAddPart(pts) {
   if (pts.length < 2) return;
   let g = g0;
   if (!g) {
-    g = { n: ++mbGateN, color: mbGateColors[(mbGateN - 1) % mbGateColors.length], parts: [] };
+    g = { n: ++mbGateN, color: mbGateColors[(mbGateN - 1) % mbGateColors.length], parts: [], fresh: true };
     // the first gate replaces the ice sheet in the plot: its totals (hundreds of Gt/yr) would squash the gate's curves
     if (!mbGateList.length) mbOn.delete('all');
     mbGateList.push(g); mbTick(`g${g.n}`);
@@ -242,6 +244,7 @@ async function mbGateUpdate(g) {
     gf = [...hits].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   }
   g.idx = f ? f.get('idx') : null; g.ring = gf ? basinRing(gf) : f ? basinRing(f) : null;
+  if (g.fresh) { g.fresh = false; if (g.idx != null) mbOn.delete(`b${g.idx}`); }  // a new gate: its whole basin unticked (tick it to compare)
   // the lines the discharge crosses: each part extended to the basin outline (basin mode), else as drawn
   g.ext = mbGateMode() === 'basin' && g.ring ? g.parts.map(p => extendPart(g.ring, p) || p) : g.parts.map(p => p);
   g.fluxKey = null; g.region = null; g.areaKey = null;
@@ -504,12 +507,16 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
   // RACMO's curves: the variable's color, lighter (mixed half with the panel)
   const colorOf = s => s.b === 'discharge' ? s.area.color : s.m === 'racmo' && both ? mbLighter(mbStyle[s.b].color || fg, tok('--panel')) : mbStyle[s.b].color || fg;
   ctx.fillStyle = tok('--panel'); ctx.fillRect(0, 0, W, H);
+  // the plot's buttons (top right; none when popped out or saved): text level with them stops short of them
+  const cr = canvas.getBoundingClientRect?.(), bs = cr ? [...(canvas.parentElement?.querySelectorAll('.tspop, .tskill, .tsclose') || [])].filter(b => b.offsetParent).map(b => b.getBoundingClientRect()) : [];
+  const btnL = bs.length ? Math.min(...bs.map(b => b.left)) - cr.left - 6 : W - 10, btnB = bs.length ? Math.max(...bs.map(b => b.bottom)) - cr.top : 0;
+  const rightAt = yy => yy - 7 < btnB ? Math.min(W - 10, btnL) : W - 10;
   ctx.font = '12px "Atkinson Hyperlegible", sans-serif'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText(`Mass budget: ${mbModelsOn().map(m => smbModels[viewCode]?.[m]?.name).join(' and ')} SMB and ablation${viewCode === 'EPSG:3413' && mbModelsOn().includes('racmo') ? ' (RACMO: runoff)' : ''}, discharge (BedMachine), ICESat-2 ATL15`, 44, 12, W - 74);
+  ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText(`Mass budget: ${mbModelsOn().map(m => smbModels[viewCode]?.[m]?.name).join(' and ')} SMB and ablation${viewCode === 'EPSG:3413' && mbModelsOn().includes('racmo') ? ' (RACMO: runoff)' : ''}, discharge (BedMachine), ICESat-2 ATL15`, 44, 12, Math.min(W - 74, rightAt(12) - 44));
   mbLegendHits = [];
   if (!every.length) { ctx.fillStyle = muted; ctx.fillText('Tick an area and a variable in the Mass budget section.', 60, H / 2); mbGeom = null; return; }
   ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
-  const vName = { discharge: 'discharge', smb: 'SMB', ablation: 'ablation', balance: 'mass balance', icesat: mbIs2Kind === 'm' ? (mbIs2Rate ? 'ICESat-2 dM/dt' : 'ICESat-2 mass') : (mbIs2Rate ? 'ICESat-2 dV/dt' : 'ICESat-2 volume') };
+  const vName = { discharge: 'discharge', smb: 'SMB', ablation: 'ablation', balance: 'mass bal.', icesat: mbIs2Kind === 'm' ? (mbIs2Rate ? 'ICESat-2 dM/dt' : 'ICESat-2 mass') : (mbIs2Rate ? 'ICESat-2 dV/dt' : 'ICESat-2 volume') };
   const [x0, x1] = mbXRange(ser.length ? ser : every);
   mbTrends = $('mbTrend').checked ? ser.map(s => ({ s, f: mbTrend(s, x0, x1) })).filter(x => x.f) : [];
   const unitOf = s => s.b === 'icesat' ? mbIs2Unit() : 'Gt/yr';
@@ -534,24 +541,56 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
   });
   const paneOf = s => panes.find(q => q.keys.includes(s.area.key));
   const dashOf = s => { const q = paneOf(s); return q.keys.length > 1 ? mbGateDashes[q.keys.indexOf(s.area.key) % mbGateDashes.length] : []; };
-  const nameOf = s => (paneOf(s).keys.length > 1 ? (s.area.kind === 'gate' ? `gate ${s.area.g.n} ` : 'basin ') : '') + vName[s.b] + (both && s.m ? ` (${mName[s.m]})` : '');
+  const rowOf = a => a.kind === 'gate' ? `gate ${a.g.n}` : 'basin';
   const L = Math.max(44, ...panes.map(q => yAxisLeft(ctx, ...q.l))), pw = W - L - R;
-  for (const q of panes) {  // legend rows, measured from the top of the pane's legend (dy)
+  // Legend rows, measured from the top of the pane's legend (dy). A pane of one area lists its curves after its name.
+  // A basin with its gates gets a table under its name: the variables as column headings, a row per area (named at
+  // the left) holding each curve's line (and its trend); when that is too wide, a row per area of named curves, wrapped.
+  panes.forEach((q, k) => {
+    const lim = ly => k ? W - 10 : rightAt(26 + ly);  // the first pane's legend starts level with the buttons
     ctx.font = '600 11px "Atkinson Hyperlegible", sans-serif';
-    let lx = L + ctx.measureText(q.label).width + 13 + 13 * q.as.length, ly = 0;
+    q.labelMax = lim(0) - L - 13 * q.as.length;
+    const titleW = ctx.measureText(q.label).width + 13 + 13 * q.as.length;
     ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
-    q.legend = q.all.map(s => {
-      const text = `${nameOf(s)}${s.right ? ' (right axis)' : ''}${trendOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`, w = 28 + ctx.measureText(text).width + 12;
-      if (lx + w > W - 10 && lx > L) { lx = L; ly += 15; }
-      const at = [lx, ly]; lx += w;
-      return { s, text, at, w, off: mbOff.has(`${s.area.key}|${s.v}`) };
+    const ent = q.all.map(s => {
+      const text = `${vName[s.b]}${both && s.m ? ` (${mName[s.m]})` : ''}${s.right ? ' (right axis)' : ''}${trendOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`;
+      return { s, text, w: 28 + ctx.measureText(text).width + 12, off: mbOff.has(`${s.area.key}|${s.v}`) };
     });
-    q.legendH = ly + 16;
-  }
+    q.rows = [];
+    if (q.keys.length === 1) {
+      let lx = L + titleW, ly = 0;
+      for (const e of ent) { if (lx + e.w > lim(ly) && lx > L) { lx = L; ly += 15; } e.at = [lx, ly]; lx += e.w; }
+      q.legend = ent; q.legendH = ly + 16;
+      return;
+    }
+    const order = Object.keys(vName), ofV = v => ent.find(e => e.s.v === v).s;
+    const cols = [...new Set(ent.map(e => e.s.v))].sort((a, b) => { const sa = ofV(a), sb = ofV(b); return order.indexOf(sa.b) - order.indexOf(sb.b) || (sa.m === 'racmo') - (sb.m === 'racmo'); });
+    const head = v => { const s = ofV(v); return `${vName[s.b]}${both && s.m ? ` (${mName[s.m]})` : ''}${s.right ? ' (right axis)' : ''}`; };
+    const cell = e => trendOf(ser.find(x => x.area.key === e.s.area.key && x.v === e.s.v)).trim();
+    const colW = cols.map(c => Math.max(ctx.measureText(head(c)).width + 14, ...ent.filter(e => e.s.v === c).map(e => { const t = cell(e); return t ? 26 + ctx.measureText(t).width + 12 : 36; })));
+    const colX = cols.map((c, i) => colW.slice(0, i).reduce((t, w) => t + w, 0));
+    const labW = Math.max(...q.as.map(a => ctx.measureText(rowOf(a)).width)) + 10;
+    const table = L + labW + colW.reduce((t, w) => t + w, 0) <= lim(15);
+    let ly = 0;
+    if (table) { ly = 15; cols.forEach((c, i) => q.rows.push({ text: head(c), at: [L + labW + colX[i], ly], head: true })); }
+    for (const key of q.keys) {
+      const row = ent.filter(e => e.s.area.key === key);
+      if (!row.length) continue;
+      ly += 15; q.rows.push({ text: rowOf(row[0].s.area), at: [L, ly] });
+      let lx = L + labW;
+      for (const e of row) {
+        if (table) { const i = cols.indexOf(e.s.v); Object.assign(e, { text: cell(e), w: colW[i] }); lx = L + labW + colX[i]; }
+        else if (lx + e.w > lim(ly) && lx > L + labW) { lx = L + labW; ly += 15; }
+        e.at = [lx, ly]; lx += e.w;
+      }
+    }
+    q.legend = ent; q.legendH = ly + 16;
+  });
   const ph = Math.max(40, (H - 26 - B - panes.reduce((t, q) => t + q.legendH, 0) - gap * (panes.length - 1)) / panes.length);
   let y = 26;
   for (const q of panes) {  // each legend right above its pane
     q.title = [L, y];
+    for (const r of q.rows) r.at[1] += y;
     for (const l of q.legend) { l.at[1] += y; mbLegendHits.push({ x: l.at[0] - 2, y: l.at[1] - 7, w: l.w - 8, h: 14, id: `${l.s.area.key}|${l.s.v}` }); }
     q.T = y + q.legendH - 6; y = q.T + ph + gap;
   }
@@ -593,8 +632,9 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     // the legend line: the area (in its map color), then its curves
     ctx.textAlign = 'left'; ctx.font = '600 11px "Atkinson Hyperlegible", sans-serif';
     q.as.forEach((a, j) => { ctx.fillStyle = a.color; ctx.fillRect(L + 13 * j, q.title[1] - 4, 9, 9); });
-    ctx.fillStyle = fg; ctx.fillText(q.label, L + 13 * q.as.length, q.title[1]);
+    ctx.fillStyle = fg; ctx.fillText(q.label, L + 13 * q.as.length, q.title[1], q.labelMax);
     ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
+    for (const { text, at: [x, yy], head } of q.rows) { ctx.fillStyle = head ? fg : muted; ctx.fillText(text, x, yy); }
     for (const { s, text, at: [x, yy], off } of q.legend) {
       const st = mbStyle[s.b];
       ctx.globalAlpha = off ? 0.3 : 1;
