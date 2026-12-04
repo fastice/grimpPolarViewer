@@ -45,7 +45,7 @@ const mbPalette = ['#1f77b4', '#d62728', '#2ca02c', '#9467bd', '#ff7f0e', '#17be
 const mbGateColors = ['#ff3ea5', '#00b4ff', '#ffb000', '#7cfc00', '#c77dff'];
 const mbMaxDates = 150;  // discharge for at most this many products (the newest in the time range)
 let mbMar = null, mbIs2 = null, mbLoading = null, mbLoadCode = null, mbSheet = null, mbPick = false, mbHover = null, mbGeom = null, mbToken = 0, mbIs2Rate = 0, mbIs2Mass = null, mbIs2Kind = 'v';
-let mbDrawI = null, mbDrawGate = null, mbGateN = 0, mbLegendHits = [], mbTrends = [];
+let mbDrawI = null, mbDrawGate = null, mbGateN = 0, mbLegendHits = [], mbTrends = [], mbMeans = [];
 const mbPicked = [];  // basin indices into data/greenlandBasins.json (antarcticBoundaries.json glacierBasins), in the order picked
 // Basins picked and gates' basins are glacier basins: Greenland's basins, Antarctica's glacierBasins (its basins are the
 // IMBIE basins, which make up the regions); their totals in the totals file under the same name.
@@ -535,6 +535,11 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     const d = tr.f.se > 0 ? Math.max(0, 1 - Math.floor(Math.log10(tr.f.se))) : 2;
     return ` ${tr.f.rate >= 0 ? '+' : '−'}${Math.abs(tr.f.rate).toFixed(d)} ± ${tr.f.se.toFixed(d)} ${perYear(unitOf(s))}`; };
   const inX = p => p[0] >= x0 && p[0] <= x1;
+  // Means (ticked): each curve's mean over its points in the plotted years, drawn flat over their span
+  mbMeans = $('mbMean').checked ? ser.map(s => { const v = s.pts.filter(p => inX(p) && Number.isFinite(p[1]));
+    return v.length ? { s, mean: v.reduce((t, p) => t + p[1], 0) / v.length, n: v.length, ta: v[0][0], tb: v[v.length - 1][0] } : null; }).filter(Boolean) : [];
+  const meanOf = s => { const m = s && mbMeans.find(x => x.s === s); return m ? ` mean ${m.mean.toFixed(Math.abs(m.mean) < 10 ? 2 : 1)} ${unitOf(s)}` : ''; };
+  const statsOf = s => trendOf(s) + meanOf(s);
   const range = ss => {
     const v = ss.flatMap(s => s.pts.filter(inX).map(p => p[1])).filter(Number.isFinite);
     let lo = Math.min(0, ...v), hi = Math.max(0, ...v);
@@ -564,7 +569,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     const titleW = ctx.measureText(q.label).width + 13 + 13 * q.as.length;
     ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
     const ent = q.all.map(s => {
-      const text = `${vName[s.b]}${both && s.m ? ` (${mName[s.m]})` : ''}${s.right ? ' (right axis)' : ''}${trendOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`;
+      const text = `${vName[s.b]}${both && s.m ? ` (${mName[s.m]})` : ''}${s.right ? ' (right axis)' : ''}${statsOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`;
       return { s, text, w: 28 + ctx.measureText(text).width + 12, off: mbOff.has(`${s.area.key}|${s.v}`) };
     });
     q.rows = [];
@@ -577,7 +582,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     const order = Object.keys(vName), ofV = v => ent.find(e => e.s.v === v).s;
     const cols = [...new Set(ent.map(e => e.s.v))].sort((a, b) => { const sa = ofV(a), sb = ofV(b); return order.indexOf(sa.b) - order.indexOf(sb.b) || (sa.m === 'racmo') - (sb.m === 'racmo'); });
     const head = v => { const s = ofV(v); return `${vName[s.b]}${both && s.m ? ` (${mName[s.m]})` : ''}${s.right ? ' (right axis)' : ''}`; };
-    const cell = e => trendOf(ser.find(x => x.area.key === e.s.area.key && x.v === e.s.v)).trim();
+    const cell = e => statsOf(ser.find(x => x.area.key === e.s.area.key && x.v === e.s.v)).trim();
     const colW = cols.map(c => Math.max(ctx.measureText(head(c)).width + 14, ...ent.filter(e => e.s.v === c).map(e => { const t = cell(e); return t ? 26 + ctx.measureText(t).width + 12 : 36; })));
     const colX = cols.map((c, i) => colW.slice(0, i).reduce((t, w) => t + w, 0));
     const labW = Math.max(...q.as.map(a => ctx.measureText(rowOf(a)).width)) + 10;
@@ -638,6 +643,11 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
       ctx.strokeStyle = colorOf(s); ctx.lineWidth = 1.2; ctx.globalAlpha = 0.85; ctx.setLineDash([5, 3]); ctx.beginPath();
       for (let j = 0; j <= m; j++) { const x = ta + (tb - ta) * j / m, yy = Y(f.model(mbMs(x))); if (j) ctx.lineTo(X(x), yy); else ctx.moveTo(X(x), yy); }
       ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+    for (const { s, mean, ta, tb } of mbMeans.filter(x => q.keys.includes(x.s.area.key))) {  // the means: dotted, in the curve's color
+      const Y = s.right ? YR : YL;
+      ctx.strokeStyle = colorOf(s); ctx.lineWidth = 1.4; ctx.globalAlpha = 0.85; ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(X(ta), Y(mean)); ctx.lineTo(X(tb), Y(mean)); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
     }
     ctx.restore();
     // the legend line: the area (in its map color), then its curves
@@ -714,7 +724,7 @@ $('mbCanvas').onclick = e => {  // a legend entry hides or shows its curve
 function mbShareState() {
   if (!mbSheets[viewCode] || (!mbGateList.length && !mbPicked.length && $('mbPlot').hidden)) return null;
   return { g: mbGateList.map(g => [g.n, g.parts.map(p => p.map(q => q.map(Math.round)))]), p: [...mbPicked], on: [...mbOn], v: [...mbVarOn], off: [...mbOff],
-    i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', s: $('mbPlot').hidden ? 0 : 1, gb: 1 };
+    i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', mn: $('mbMean').checked ? 1 : 0, s: $('mbPlot').hidden ? 0 : 1, gb: 1 };
 }
 async function mbShareRestore(st) {
   try {
@@ -724,6 +734,7 @@ async function mbShareRestore(st) {
     if (st.v) { mbVarOn.clear(); st.v.forEach(v => mbVarOn.add(v)); for (const b of document.querySelectorAll('#mbVars input')) b.checked = mbVarOn.has(b.dataset.v); }
     if (st.i) { mbIs2Kind = st.i[0]; mbIs2Rate = +st.i.slice(1); $('mbIs2Mode').value = st.i; }
     if (st.t) { $('mbTrend').checked = true; $('mbTrendFit').value = st.t; }
+    if (st.mn) $('mbMean').checked = true;
     mbOff.clear(); (st.off || []).forEach(k => mbOff.add(k));
     // links made before Antarctic picks were glacier basins (no gb) hold IMBIE basin indices: dropped
     if (viewCode === 'EPSG:3031' && !st.gb) { st.p = []; st.on = st.on?.filter(k => k[0] !== 'b'); }
@@ -739,7 +750,7 @@ async function mbShareRestore(st) {
 }
 function mbShowPlot(show) { $('mbPlot').hidden = !show; $('mbShow').textContent = show ? 'Hide plot' : 'Show plot'; if (show) mbDraw(); }
 $('mbShow').onclick = () => mbShowPlot($('mbPlot').hidden);
-$('mbTrend').onchange = $('mbTrendFit').onchange = () => mbDraw();
+$('mbTrend').onchange = $('mbTrendFit').onchange = $('mbMean').onchange = () => mbDraw();
 $('mbHide').onclick = () => mbShowPlot(false);
 $('mbPop').onclick = () => popOutPlot($('mbPlot'), $('mbCanvas'), () => mbDraw(), 'GrIMP mass budget');
 $('mbKill').onclick = () => {  // close the plot, delete the gates and picked basins, back to the ice sheet

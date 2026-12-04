@@ -2,7 +2,7 @@
 // its plot floats outside the panel. All of Greenland's MAR SMB is the totals file's; ticking region CE outlines its
 // basins on the map in its color and plots its SMB; a basin picked on the map (Jakobshavn) is named in the list and
 // readout and plots its SMB and ablation; ICESat-2 adds the volume change on the right axis (the ATL15 totals).
-import { openViewer, catalogs, check, toMap, toPixel, zoomTo, text, sleep, finish } from './lib.mjs';
+import { openViewer, catalogs, check, toMap, toPixel, zoomTo, text, shot, sleep, finish } from './lib.mjs';
 
 const { browser, page: p } = await openViewer(catalogs.glAnnual);
 const get = async u => (await fetch(u)).json();
@@ -61,7 +61,12 @@ const yi = mar.years.map((y, i) => [y + 0.5, mar.all[i]]).filter(([x]) => x > 20
 const mx = xs0.reduce((a, b) => a + b) / xs0.length, my = ys0.reduce((a, b) => a + b) / ys0.length;
 const ols = xs0.reduce((a, x, i) => a + (x - mx) * (ys0[i] - my), 0) / xs0.reduce((a, x) => a + (x - mx) ** 2, 0);
 check('Trends: all of Greenland SMB rate = the least-squares slope over the time-bar range (2015-2025), with its error', tr && xs0.length === 11 && Math.abs(tr.rate - ols) < 1e-2 * Math.abs(ols) + 1e-6 && tr.se > 0, [tr, ols]);
-await p.evaluate(() => document.getElementById('mbTrend').click());
+// means: the all-of-Greenland SMB mean over the same years, in the legend beside the trend
+await p.evaluate(() => document.getElementById('mbMean').click()); await sleep(500);
+const mn = (await mb()).means.find(x => x.id === 'all|smb');
+check('Means: all of Greenland SMB mean over the plotted years (2015-2025)', mn && mn.n === 11 && Math.abs(mn.mean - my) < 1e-9, [mn, my]);
+await shot(p, 'mbMeans');
+await p.evaluate(() => { document.getElementById('mbMean').click(); document.getElementById('mbTrend').click(); });
 
 // ICESat-2 as a rate over 12 months: (V(t + 0.5) - V(t - 0.5)) / 1 yr, V interpolated between epochs
 await p.select('#mbIs2Mode', 'v12'); await sleep(500);
