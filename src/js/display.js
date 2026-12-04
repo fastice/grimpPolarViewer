@@ -87,7 +87,7 @@ function showAsset(key) {
   clipMoved = false;
   $('logRow').hidden = stretchMode !== 'zero'; $('logScale').checked = logScale;
   clipWhere();
-  const diverging = key === 'smb' || key === 'dh' || key === 'mass' ? 'red-white-blue' : 'blue-white-red', isDiv = c => c === 'blue-white-red' || c === 'red-white-blue';
+  const diverging = key === 'smb' || key === 'dh' || key === 'mass' || key === 'massrate' ? 'red-white-blue' : 'blue-white-red', isDiv = c => c === 'blue-white-red' || c === 'red-white-blue';
   if (stretchMode === 'symmetric') {
     if ($('cmap').value !== diverging) { if (!isDiv($('cmap').value)) lastSeqCmap = $('cmap').value; $('cmap').value = diverging; }
   } else if (!cmapChosen) {

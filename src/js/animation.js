@@ -1,4 +1,4 @@
-const zeroFloorAssets = new Set(['vv', 'ex', 'ey', 'runoff', 'ablation', 'dh_sigma', 'massfacsigma']), signedAssets = new Set(['vx', 'vy', 'smb', 'dh', 'bed', 'mass']);
+const zeroFloorAssets = new Set(['vv', 'ex', 'ey', 'runoff', 'ablation', 'dh_sigma', 'massfacsigma', 'massratesigma']), signedAssets = new Set(['vx', 'vy', 'smb', 'dh', 'bed', 'mass', 'massrate']);
 let stretchMode = 'both', lastSeqCmap = 'gray', cmapChosen = false;
 // Speeds open on a log scale in the browse colors over the browse images' 1-3000 m/yr, until the log box is
 // changed (logChosen). Every image (and ticking the box) starts at 1-3000; moving the clip (clipMoved) fits

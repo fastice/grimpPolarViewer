@@ -506,6 +506,11 @@ the height change less the firn-air change (GSFC-FDM v1.2.1) and the bedrock upl
 cell's grounded ice fraction, per true area; **massfacsigma** is the firn-air error. These are the grids the Mass
 budget sums for a gate's area. It is display only.
 
+**Greenland ICESat-2 ATL15 mass change rate, trend 2019-2026** is the mean dM/dt of each 10 km cell (**massrate**,
+kg/m²/yr = mm w.e./yr): a least-squares line through the monthly mass changes above, fitted with an annual cycle,
+with its standard error (**massratesigma**; a lower bound, since the residuals are correlated in time). Summed over
+the grid it is −152 Gt/yr, the ice sheet's −125 Gt/yr plus the peripheral ice caps. It is display only.
+
 ### Save a figure
 
 The **Save map as figure** section makes a picture of part of the map at a higher resolution than the screen, for a

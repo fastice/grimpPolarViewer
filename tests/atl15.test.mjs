@@ -24,5 +24,18 @@ await browser.close();
   await p.waitForFunction(() => !/reading value/.test(document.getElementById('roText').textContent), { timeout: 30000 });
   const ro = await text(p, 'roText'), v = +(/mass (-?[\d.]+)/.exec(ro)?.[1]);
   check('mass readout: the 2026-07-02 COG at 69.2 N 48 W (-4043 kg/m2, GDAL)', Math.abs(v + 4042.971) < 1, ro.slice(0, 160));
+  await browser.close();
+}
+
+// its trend (mean dM/dt 2019-2026, kg/m2/yr): massrate in red-white-blue, the readout the COG's value
+{
+  const { browser, page: p } = await openViewer('https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-gl-1mo/atl15-gl-1mo-massrate.parquet');
+  check('mass rate shown, red-white-blue', (await p.$eval('#asset', e => e.value)) === 'massrate' && (await p.$eval('#cmap', e => e.value)) === 'red-white-blue');
+  await zoomTo(p, await toMap(p, -48.0, 69.2), 30e3);
+  const px = await toPixel(p, await toMap(p, -48.0, 69.2));
+  await p.mouse.move(px[0] + 1, px[1]); await p.mouse.move(px[0], px[1]); await sleep(300);
+  await p.waitForFunction(() => !/reading value/.test(document.getElementById('roText').textContent), { timeout: 30000 });
+  const ro = await text(p, 'roText'), v = +(/massrate (-?[\d.]+)/.exec(ro)?.[1]);
+  check('mass rate readout at 69.2 N 48 W: the COG (-751.3 kg/m2/yr, GDAL)', Math.abs(v + 751.308) < 0.5, ro.slice(0, 160));
   await finish(browser);
 }

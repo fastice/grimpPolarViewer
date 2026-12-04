@@ -350,7 +350,7 @@ function pickAsset(it) {
   // A link can choose the starting asset with &asset=<name>; it applies to the first item shown.
   const wanted = startAsset && keys.includes(startAsset) ? startAsset : null;
   startAsset = null;
-  $('asset').value = wanted || (keys.includes(prev) ? prev : (['image', 'vv', 'gamma0', 'smb', 'thickness', 'dh', 'mass'].find(k => keys.includes(k)) || keys[0] || ''));
+  $('asset').value = wanted || (keys.includes(prev) ? prev : (['image', 'vv', 'gamma0', 'smb', 'thickness', 'dh', 'mass', 'massrate'].find(k => keys.includes(k)) || keys[0] || ''));
   return $('asset').value;
 }
 
