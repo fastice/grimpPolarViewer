@@ -489,8 +489,8 @@ thinning since, which biases thinning glaciers high.
 **Precomputed discharge (Greenland).** All of Greenland, the regions and picked basins show discharge and mass balance
 **precomputed** (so marked in the plot's legend, in italics in the table, and in the note): every default gate on the
 11 NSIDC-0725 annual mosaics (`tools/makeDischargeTotals.py`, matching the viewer's own integration within 0.1%:
-481 Gt/yr in 2024-25), so no gates have to be traced. All of Greenland's balance uses the sum of the basins' SMB (MAR's
-total also holds the peripheral ice caps, which have no gates); basins without a default gate have none. A gate picked
+481 Gt/yr in 2024-25), so no gates have to be traced. All of Greenland's balance uses the models' whole SMB, peripheral
+ice caps included (they have no gates); the **Greenland Ice Sheet (no ice caps)** row uses the sum of the basins' SMB; basins without a default gate have none. A gate picked
 or drawn is computed on the fly from the velocity collection on the map, as before. The totals are rebuilt whenever an
 annual mosaic is added (Documents/grimpPolarViewer.md).
 
@@ -507,8 +507,9 @@ vs -68 Gt/yr); the default gate's own row compares like with like.
 
 **GRACE (beta).** Tick **GRACE** for the GRACE/GRACE-FO mass change since 2020.0 (Gt, GIA removed with ICE-6G_D)
 of all of Greenland and the regions, or the grounded Antarctic ice sheet and East, West and the Peninsula, from three solutions in one color: JPL mascons (solid) and GSFC mascons (dashed),
-which in Greenland include the peripheral glaciers and ice caps, and COST-G GravIS (dotted; the ice sheet total only),
-which in Greenland leaves them out. Antarctic GIA is large and uncertain, and all three use the same model. GRACE resolves about 300 km, so it is not shown for basins or gates. It shares ICESat-2's mass axis and rate
+which in Greenland include the peripheral glaciers and ice caps and so are drawn for All of Greenland, and COST-G
+GravIS (dotted; the ice sheet total only), which leaves them out and so is drawn for the Greenland Ice Sheet (no ice
+caps) row. Antarctic GIA is large and uncertain, and all three use the same model. GRACE resolves about 300 km, so it is not shown for basins or gates. It shares ICESat-2's mass axis and rate
 window (ticking it switches ICESat-2 to mass; choosing an ICESat-2 volume unticks it); a 12-month rate compares
 directly with the mass balance. The 2017-2018 gap between the missions is left open. The totals are made offline by
 `tools/makeGraceTotals.py`; display only.
@@ -519,8 +520,10 @@ mass-balance trends (Gt/yr) over a period you set with the boxes or the slider b
 discharge) for each SMB model ticked; the mean of each technique's estimates (gravimetry, altimetry, input-output); and
 the reconciled value, their equal-weight mean ± the standard error of the three means (not a full error). GRACE and
 ICESat-2 get the slope of the Trends fit to the monthly mass change, input-output the mean of its annual values; an
-estimate whose data do not span the period is left blank. In Greenland the JPL and GSFC sums (†) include the peripheral
-ice caps and the others do not; input-output is Greenland only. It is a quick look, not a published assessment.
+estimate whose data do not span the period is left blank. In Greenland, All of Greenland includes the peripheral
+glaciers and ice caps in every estimate (GRACE JPL and GSFC; ICESat-2 with their volume change at 850 kg/m3,
+`tools/addAtl15IceCaps.py`; input-output with the whole SMB, as they have no discharge), and the Greenland Ice Sheet
+(no ice caps) row leaves them out (GRACE COST-G; ICESat-2 and SMB over the basins). It is a quick look, not a published assessment.
 
 A gate's date is left out (no point) when velocity covers under 80% of its cross-section (thickness times length,
 all parts together), rather than filled across the gap; smaller gaps are filled along the line, and the note counts both.

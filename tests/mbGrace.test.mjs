@@ -15,14 +15,14 @@ if (local) {  // before the page's scripts run (the totals load with the catalog
 const G = local ? JSON.parse(local) : await (await fetch('https://s3.kopah.uw.edu/ianj-grimp/public/display/grace/grace-gl-massTotals.json')).json();
 await p.$eval('#mbSec', e => { e.open = true; });
 await until(() => window.grimpViewer.mb().loaded, 120);
-await p.evaluate(() => { const b = document.querySelector('#mbTable input[data-key="NW"]'); if (b && !b.checked) b.click(); });
+await p.evaluate(() => { for (const k of ['NW', 'sheet']) { const b = document.querySelector(`#mbTable input[data-key="${k}"]`); if (b && !b.checked) b.click(); } });
 await p.click('#mbVars input[data-v="grace"]');
 await until(() => window.grimpViewer.mb().series.filter(s => s.v.startsWith('grace')).length >= 5, 120);
 let ser = (await p.evaluate(() => window.grimpViewer.mb().series)).filter(s => s.v.startsWith('grace'));
 const mode = await p.$eval('#mbIs2Mode', e => e.value);
-const all = ser.filter(s => s.key === 'all').map(s => s.v).sort(), nw = ser.filter(s => s.key === 'NW').map(s => s.v).sort();
-check('ticking GRACE: ICESat-2 switches to mass; all of Greenland gets JPL, GSFC and COST-G, a region JPL and GSFC, on the right axis',
-  mode === 'm0' && all.join() === 'grace:costg,grace:gsfc,grace:jpl' && nw.join() === 'grace:gsfc,grace:jpl' && ser.every(s => s.right), { mode, all, nw });
+const all = ser.filter(s => s.key === 'all').map(s => s.v).sort(), nw = ser.filter(s => s.key === 'NW').map(s => s.v).sort(), sheet = ser.filter(s => s.key === 'sheet').map(s => s.v);
+check('ticking GRACE: ICESat-2 switches to mass; all of Greenland gets JPL and GSFC (with the ice caps), the ice sheet COST-G, a region JPL and GSFC, on the right axis',
+  mode === 'm0' && all.join() === 'grace:gsfc,grace:jpl' && sheet.join() === 'grace:costg' && nw.join() === 'grace:gsfc,grace:jpl' && ser.every(s => s.right), { mode, all, sheet, nw });
 const j = ser.find(s => s.key === 'all' && s.v === 'grace:jpl');
 const at = (pts, t) => { const k = pts.findIndex(q => q[0] >= t); const [a, b] = [pts[k - 1], pts[k]]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); };
 const gap = j.pts.slice(1).map((q, i) => q[0] - j.pts[i][0]).filter(d => d > 0.4);
@@ -30,7 +30,7 @@ check('JPL, all of Greenland: the file\'s months, zero at 2020.0, with one gap (
   j.pts.length === G.sources.jpl.times.length && Math.abs(at(j.pts, 2020)) < 0.05 && gap.length === 1 && gap[0] > 0.8, { n: j.pts.length, at2020: at(j.pts, 2020), gap });
 await p.click('#mbShow'); await sleep(2000);
 const legend = await p.evaluate(() => window.grimpViewer.mb().legend.map(h => h.id));
-check('the legend lists the GRACE curves', ['all|grace:jpl', 'all|grace:gsfc', 'all|grace:costg', 'NW|grace:jpl'].every(k => legend.includes(k)), legend);
+check('the legend lists the GRACE curves', ['all|grace:jpl', 'all|grace:gsfc', 'sheet|grace:costg', 'NW|grace:jpl'].every(k => legend.includes(k)), legend);
 await shot(p, 'mbGrace');
 // a 12-month rate: Gt/yr on the left axis, none from across the gap
 await p.select('#mbIs2Mode', 'm12'); await sleep(1500);

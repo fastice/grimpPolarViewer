@@ -28,7 +28,7 @@ const mbIs2Urls = (h, pre) => { const u = `https://s3.kopah.uw.edu/ianj-grimp/pu
 // Per projection: the MAR totals, the area labels, and ICESat-2's URLs.
 const mbSheets = {
   'EPSG:3413': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb-basinTotals.json',
-    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json', all: 'All of Greenland',
+    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json', all: 'All of Greenland', sheet: 'Greenland Ice Sheet (no ice caps)',
     discharge: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/discharge/discharge-basinTotals.json', gates: 'data/greenlandGates.json',
     grace: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/grace/grace-gl-massTotals.json', is2: mbIs2Urls('gl', 'ATL15_GL_0332_1mo_2.5km_006_02'),
     regions: Object.fromEntries(Object.entries({ NW: 'north-west', NO: 'north', NE: 'north-east', CE: 'central east', SE: 'south-east', SW: 'south-west', CW: 'central west' }).map(([k, v]) => [k, `Region ${k} (${v})`])) },
@@ -139,7 +139,7 @@ function mbRate(pts, months, maxGap = Infinity) {
 // The areas listed: { key, label, color, kind, k (basin index), g (gate) }; colors in list order, gates in their own.
 function mbAreas() {
   const sh = mbSheets[viewCode] || mbSheets['EPSG:3413'];
-  const a = [{ key: 'all', label: sh.all, kind: 'all' }, ...Object.keys(mbMar?.regions || sh.regions).sort().map(r => ({ key: r, label: sh.regions[r] || r, kind: 'region' })),
+  const a = [{ key: 'all', label: sh.all, kind: 'all' }, ...(sh.sheet ? [{ key: 'sheet', label: sh.sheet, kind: 'sheet' }] : []), ...Object.keys(mbMar?.regions || sh.regions).sort().map(r => ({ key: r, label: sh.regions[r] || r, kind: 'region' })),
     ...(mbMar?.shelves ? [{ key: 'shelves', label: sh.shelves, kind: 'shelves' }] : []), ...mbPicked.map(k => ({ key: `b${k}`, label: mbName(k), kind: 'basin', k }))];
   a.forEach((x, i) => { x.color = mbPalette[i % mbPalette.length]; });
   // gates under their basin: a picked basin's row, else the basin's own row (the whole basin, keyed by its first gate),
@@ -438,25 +438,31 @@ function mbSmbAt(get, t) {
 }
 // An area's series of the ticked variables: { area, v (variable), pts [[decimal year, value]], right }.
 // An area row's precomputed discharge (the default gates on the annual mosaics; null without it) at the products'
-// mid-dates, and the balance against each SMB model's: all of Greenland's SMB for the balance is the sum of its basins
-// (MAR's total includes the peripheral ice caps, which have no gates).
+// mid-dates, and the balance against each SMB model's: all of Greenland's takes the models' whole SMB, peripheral ice caps
+// included (they have no gates), the ice sheet's (no ice caps) the sum of its basins.
 function mbPreBalance(a) {
-  const D = !mbDis ? null : a.kind === 'all' ? mbDis.all : a.kind === 'region' ? mbDis.regions?.[a.key] : mbDis.basins[a.k]?.gated ? mbDis.basins[a.k].discharge : null;
+  const D = !mbDis ? null : a.kind === 'all' || a.kind === 'sheet' ? mbDis.all : a.kind === 'region' ? mbDis.regions?.[a.key] : mbDis.basins[a.k]?.gated ? mbDis.basins[a.k].discharge : null;
   if (!D) return null;  // (the Amundsen Sea totals have basins only; a basin's year with too little velocity is null)
   const ts = mbDis.products.map(p => midYear({ start: Date.parse(p.start), end: Date.parse(p.end) + 864e5 }));
   const bal = Object.fromEntries(Object.entries(mbTot).map(([m, T]) => {
-    const smb = a.kind === 'all' ? T.years.map((_, i) => T.basins.reduce((t, b) => t + b.total[i], 0)) : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
+    const smb = a.kind === 'all' ? T.all : a.kind === 'sheet' ? mbSheetSum(T, 'total') : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
     return [m, ts.map((t, i) => [t, D[i] == null ? NaN : mbSmbAt(y => smb[T.years.indexOf(y)], t) - D[i]]).filter(p => Number.isFinite(p[1]))];
   }));
   return { dis: ts.map((t, i) => [t, D[i]]).filter(p => p[1] != null), bal };
 }
-// An area row's ICESat-2 mass change [t, Gt, sigma], and a GRACE source's (the ice sheet and its regions only)
+// Greenland's ice sheet without its ice caps: the sum over its basins of a basin field of the SMB totals
+const mbSheetSum = (T, f) => T.years.map((_, i) => T.basins.reduce((t, b) => t + (b[f] ?? b.runoff)[i], 0));
+// An area row's ICESat-2 mass change [t, Gt, sigma]: all of Greenland adds the ice caps (addAtl15IceCaps.py; their
+// sigma not estimated) to the ice sheet (the file's all); and a GRACE source's (the ice sheet and its regions only): in
+// Greenland the sources with the ice caps (JPL, GSFC) for all of Greenland, those without (COST-G) for the ice sheet.
 function mbIs2MassPts(a) {
-  const m = !mbIs2Mass ? null : a.kind === 'all' ? mbIs2Mass.all : a.kind === 'region' ? mbIs2Mass.regions[a.key] : mbBasinsOf(mbIs2Mass)[a.k];
-  return m ? mbIs2Mass.times.map((t, i) => [t, m.dM[i], m.sigma[i]]).filter(p => Number.isFinite(p[1])) : [];
+  const m = !mbIs2Mass ? null : a.kind === 'all' || a.kind === 'sheet' ? mbIs2Mass.all : a.kind === 'region' ? mbIs2Mass.regions[a.key] : mbBasinsOf(mbIs2Mass)[a.k];
+  const c = a.kind === 'all' && mbIs2Mass?.iceCaps;
+  return m ? mbIs2Mass.times.map((t, i) => [t, m.dM[i] + (c ? c.dM[i] : 0), m.sigma[i]]).filter(p => Number.isFinite(p[1])) : [];
 }
 function mbGracePts(a, src) {
-  const g = a.kind === 'all' ? src.all : a.kind === 'region' ? src.regions?.[a.key] : null;
+  const gl = !!mbSheets[viewCode]?.sheet;
+  const g = a.kind === 'all' ? (!gl || src.iceCaps ? src.all : null) : a.kind === 'sheet' ? (src.iceCaps ? null : src.all) : a.kind === 'region' ? src.regions?.[a.key] : null;
   return g ? src.times.map((t, i) => [t, g.dM[i], g.sigma[i]]) : [];
 }
 function mbAreaSeries(a) {
@@ -480,8 +486,8 @@ function mbAreaSeries(a) {
     return out;
   }
   for (const [m, T] of Object.entries(mbTot)) {
-    const smb = a.kind === 'all' ? T.all : a.kind === 'shelves' ? T.shelves : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
-    const at = T.ablation || T.runoff, abl = a.kind === 'all' ? at.all : a.kind === 'shelves' ? at.shelves : a.kind === 'region' ? at.regions[a.key] : mbBasinsOf(T)[a.k].ablation ?? mbBasinsOf(T)[a.k].runoff;  // RACMO Greenland: its runoff
+    const smb = a.kind === 'all' ? T.all : a.kind === 'sheet' ? mbSheetSum(T, 'total') : a.kind === 'shelves' ? T.shelves : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
+    const at = T.ablation || T.runoff, abl = a.kind === 'all' ? at.all : a.kind === 'sheet' ? mbSheetSum(T, 'ablation') : a.kind === 'shelves' ? at.shelves : a.kind === 'region' ? at.regions[a.key] : mbBasinsOf(T)[a.k].ablation ?? mbBasinsOf(T)[a.k].runoff;  // RACMO Greenland: its runoff
     if (smb) add('smb', T.years.map((y, i) => [yr(y), smb[i]]), m);
     if (abl) add('ablation', T.years.map((y, i) => [yr(y), abl[i]]), m);
   }
@@ -495,7 +501,10 @@ function mbAreaSeries(a) {
   }
   if (mbIs2Kind === 'm' && mbIs2Mass) add('icesat', mbIs2MassPts(a));
   else if (mbIs2 && mbIs2Kind === 'v') {
-    const vol = a.kind === 'all' ? mbIs2.all : a.kind === 'region' ? mbIs2.regions[a.key] : mbBasinsOf(mbIs2)[a.k].total;
+    // all of Greenland: the ice sheet (its regions) and the ice caps when the file has them, else the product grid
+    const sheetV = () => mbIs2.times.map((_, i) => Object.values(mbIs2.regions).reduce((t, r) => t + r[i], 0));
+    const vol = a.kind === 'sheet' ? sheetV() : a.kind === 'all' ? (mbIs2.iceCaps ? sheetV().map((v, i) => v + mbIs2.iceCaps.dV[i]) : mbIs2.all)
+      : a.kind === 'region' ? mbIs2.regions[a.key] : mbBasinsOf(mbIs2)[a.k].total;
     add('icesat', mbIs2.times.map((t, i) => [decYear(Date.parse(t)), vol[i]]));
   }
   if (mbGrace && mbIs2Kind === 'm') for (const [k, src] of Object.entries(mbGrace.sources)) {
@@ -531,7 +540,7 @@ function mbOutline() {
   if (!feats.length && mbAreas().some(a => marked(a) && (a.kind === 'region' || a.kind === 'basin'))) mbBasinsOn();  // its load outlines them
   if (!feats.length || !mbMar) return;
   for (const a of mbAreas()) {
-    if (!marked(a) || a.kind === 'all' || a.kind === 'gate' || a.kind === 'shelves') continue;
+    if (!marked(a) || a.kind === 'all' || a.kind === 'sheet' || a.kind === 'gate' || a.kind === 'shelves') continue;
     const ks = a.kind === 'region' ? mbMar.basins.map((b, k) => b.region === a.key ? k : -1).filter(k => k >= 0) : [a.k];
     for (const f of a.kind === 'region' ? feats : picks) if (ks.includes(f.get('idx'))) {
       mbSource.addFeature(new ol.Feature({ geometry: f.getGeometry(), color: a.color }));
@@ -651,16 +660,16 @@ function mbTrend(s, x0, x1) {
 function mbCompareTable() {
   if ($('mbCompare').hidden || !mbMar) return;
   const x0 = +$('mbCompareFrom').value, x1 = +$('mbCompareTo').value;
-  const areas = mbAreas().filter(a => mbOn.has(a.key) && (a.kind === 'all' || a.kind === 'region' || a.kind === 'basin'));
+  const areas = mbAreas().filter(a => mbOn.has(a.key) && ['all', 'sheet', 'region', 'basin'].includes(a.kind));
   const spans = (q, tol) => q.length > 2 && Math.min(...q.map(p => p[0])) <= x0 + tol && Math.max(...q.map(p => p[0])) >= x1 - tol;
   const inP = pts => pts.filter(p => p[0] >= x0 && p[0] <= x1 && Number.isFinite(p[1]));
   const slope = pts => { const q = inP(pts); return spans(q, 0.25) ? mbTrend({ pts: q }, x0, x1)?.rate ?? NaN : NaN; };
   const mean = v => { const f = v.filter(Number.isFinite); return f.length ? f.reduce((s, x) => s + x, 0) / f.length : NaN; };
-  const ice = viewCode === 'EPSG:3413';  // Greenland: the JPL and GSFC sums include the peripheral ice caps
+  const ice = !!mbSheets[viewCode]?.sheet;  // Greenland: with and without the peripheral ice caps
   const rows = [];  // { name, cls, v: per area, e: per area (reconciled) }
   const est = (name, f) => { const r = { name, v: areas.map(f) }; rows.push(r); return r.v; };
   const tech = (name, parts) => { const v = areas.map((_, i) => mean(parts.map(p => p[i]))); rows.push({ name, cls: 'tech', v }); return v; };
-  const g = Object.entries(mbGrace?.sources || {}).map(([k, src]) => est(`GRACE ${mbGraceSrc[k]?.name ?? k}${ice && src.iceCaps ? ' †' : ''}`, a => slope(mbGracePts(a, src))));
+  const g = Object.entries(mbGrace?.sources || {}).map(([k, src]) => est(`GRACE ${mbGraceSrc[k]?.name ?? k}`, a => slope(mbGracePts(a, src))));
   const gmb = tech('Gravimetry (GRACE mean)', g);
   const alt = est('Altimetry (ICESat-2)', a => slope(mbIs2MassPts(a)));
   rows[rows.length - 1].cls = 'tech';
@@ -701,7 +710,7 @@ function mbCompareTable() {
     'An estimate counts only when its data span the period. Reconciled: the mean of the techniques, ± the standard error of their means (not the full error).',
     Object.keys(mbTot).length < 2 && mbDis ? 'Tick both SMB models for both input–output estimates.' : '',
     !mbDis ? 'Input–output needs the precomputed discharge (Greenland only).' : '',
-    ice ? '† Includes the peripheral glaciers and ice caps (about −30 Gt/yr from ICESat-2 for 2019–2025); the other estimates are of the ice sheet only. GRACE has no basin values (about 300 km resolution).' : 'GRACE has no basin values (about 300 km resolution).',
+    ice ? 'All of Greenland includes the peripheral glaciers and ice caps: GRACE JPL and GSFC, ICESat-2 with their volume change at 850 kg/m³, input–output with the whole SMB (they have no discharge). The ice sheet row leaves them out: GRACE COST-G, ICESat-2 and SMB of the basins. Regions are the ice sheet, but GRACE\'s take in nearby ice caps. GRACE has no basin values (about 300 km resolution).' : 'GRACE has no basin values (about 300 km resolution).',
   ].filter(Boolean).join(' ');
 }
 function mbShowCompare(show) {
@@ -920,7 +929,7 @@ $('mbVars').replaceChildren(...mbVars.map(([v, label]) => {
     if (v === 'grace' && box.checked && mbIs2Kind !== 'm') { mbIs2Kind = 'm'; $('mbIs2Mode').value = `m${mbIs2Rate}`; }  // GRACE is mass: ICESat-2 too, same window
     mbRefresh();
   };
-  if (v === 'grace') lab.title = 'Beta. GRACE/GRACE-FO mass change since 2020.0 (Gt; GIA removed with ICE-6G_D, which is uncertain in Antarctica) of the ice sheet and its regions only: GRACE resolves about 300 km, coarser than a basin. Three solutions in one color: JPL mascons (solid) and GSFC mascons (dashed), which in Greenland include the peripheral glaciers and ice caps, and COST-G GravIS (dotted; total only), in Greenland the ice sheet alone. It shares ICESat-2\'s mass axis and rate window (choosing an ICESat-2 volume unticks it); the 2017-2018 gap between the missions is left open';
+  if (v === 'grace') lab.title = 'Beta. GRACE/GRACE-FO mass change since 2020.0 (Gt; GIA removed with ICE-6G_D, which is uncertain in Antarctica) of the ice sheet and its regions only: GRACE resolves about 300 km, coarser than a basin. Three solutions in one color: JPL mascons (solid) and GSFC mascons (dashed), which in Greenland include the peripheral glaciers and ice caps and so are drawn for All of Greenland, and COST-G GravIS (dotted; total only), in Greenland the ice sheet alone and so drawn for the ice sheet row. It shares ICESat-2\'s mass axis and rate window (choosing an ICESat-2 volume unticks it); the 2017-2018 gap between the missions is left open';
   lab.querySelector('span').textContent = label;
   if (v === 'icesat') {  // what to plot: the volume change, or its rate over a window
     const sel = document.createElement('select'); sel.id = 'mbIs2Mode'; sel.style.width = 'auto';

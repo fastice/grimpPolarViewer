@@ -16,8 +16,15 @@ const d = ser.find(s => s.key === 'all' && s.v === 'discharge'), b = ser.find(s 
 const sumY = y => M.basins.reduce((t, x) => t + x.total[M.years.indexOf(y)], 0), t25 = d?.pts[10][0], sum25 = sumY(2024) + (sumY(2025) - sumY(2024)) * (t25 - 2024.5), y25 = M.years.indexOf(2025);
 check('all of Greenland: the precomputed discharge (11 annual mosaics, 2024-25 as in the file)',
   d?.pts.length === 11 && Math.abs(d.pts[10][1] - T.all[10]) < 1e-6, d?.pts.slice(-2));
-check('its balance: the sum of the basins\' MAR SMB (interpolated to the mosaic\'s middle) less the discharge (not MAR\'s all, which has the ice caps)',
-  b && Math.abs(b.pts.find(q => Math.floor(q[0]) === 2025)[1] - (sum25 - T.all[10])) < 0.01, { b: b?.pts.slice(-1), want: sum25 - T.all[10], marAll: M.all[y25] });
+const all25 = M.all[M.years.indexOf(2024)] + (M.all[y25] - M.all[M.years.indexOf(2024)]) * (t25 - 2024.5);
+check('its balance: MAR\'s whole SMB, ice caps included (interpolated to the mosaic\'s middle), less the discharge',
+  b && Math.abs(b.pts.find(q => Math.floor(q[0]) === 2025)[1] - (all25 - T.all[10])) < 0.01, { b: b?.pts.slice(-1), want: all25 - T.all[10] });
+await p.evaluate(() => { const x = document.querySelector('#mbTable input[data-key="sheet"]'); if (x && !x.checked) x.click(); });
+await until(() => window.grimpViewer.mb().series.some(s => s.key === 'sheet' && s.v === 'balance'), 60);
+const bs = (await p.evaluate(() => window.grimpViewer.mb().series)).find(s => s.key === 'sheet' && s.v === 'balance');
+check('the ice sheet row (no ice caps): the sum of the basins\' MAR SMB less the same discharge',
+  bs && Math.abs(bs.pts.find(q => Math.floor(q[0]) === 2025)[1] - (sum25 - T.all[10])) < 0.01, { bs: bs?.pts.slice(-1), want: sum25 - T.all[10] });
+await p.evaluate(() => document.querySelector('#mbTable input[data-key="sheet"]').click()); await sleep(500);  // untick it again
 await p.click('#mbShow'); await sleep(1500);
 await p.click('#mbVars input[data-v="smb"]'); await sleep(800);  // the table's column: the balance
 const note = await p.$eval('#mbNote', e => e.textContent);
