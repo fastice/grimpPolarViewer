@@ -17,7 +17,10 @@
 // gate as drawn (gateCatchment in fluxGate.js). The discharge is through the extended (or drawn) lines. Basins, regions and Greenland use totals summed offline (tools/makeSmbBasinTotals.py --model mar,
 // makeAtl15Layers.py totals); a gate's area is summed here, every cell by its true area (regionSum), as is the flux
 // (gateFlux, true lengths).
-// Display only: MAR, ATL15 and BedMachine are not GrIMP products, so nothing here is exported.
+// GRACE/GRACE-FO (tools/makeGraceTotals.py): the monthly mass change since 2020.0 of all of Greenland and its regions from
+// three solutions (JPL and GSFC mascons, COST-G GravIS), one color, a dash each; only for those areas, since GRACE resolves
+// about 300 km, coarser than a basin. It shares ICESat-2's axis and rate window (so it needs ICESat-2's mass mode).
+// Display only: MAR, ATL15, GRACE and BedMachine are not GrIMP products, so nothing here is exported.
 // ICESat-2 ATL15 of an ice sheet (h: gl, aa): its volume and mass totals per basin, and the per-cell COGs (pre: their
 // names' start) summed over a gate's area.
 const mbIs2Urls = (h, pre) => { const u = `https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-${h}-1mo/`;
@@ -26,17 +29,23 @@ const mbIs2Urls = (h, pre) => { const u = `https://s3.kopah.uw.edu/ianj-grimp/pu
 const mbSheets = {
   'EPSG:3413': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb-basinTotals.json',
     racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json', all: 'All of Greenland',
-    discharge: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/discharge/discharge-basinTotals.json', is2: mbIs2Urls('gl', 'ATL15_GL_0332_1mo_2.5km_006_02'),
+    discharge: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/discharge/discharge-basinTotals.json',
+    grace: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/grace/grace-gl-massTotals.json', is2: mbIs2Urls('gl', 'ATL15_GL_0332_1mo_2.5km_006_02'),
     regions: Object.fromEntries(Object.entries({ NW: 'north-west', NO: 'north', NE: 'north-east', CE: 'central east', SE: 'south-east', SW: 'south-west', CW: 'central west' }).map(([k, v]) => [k, `Region ${k} (${v})`])) },
   'EPSG:3031': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant-basinTotals.json',
     racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant-basinTotals.json', all: 'All of Antarctica (grounded)', is2: mbIs2Urls('aa', 'ATL15_AA_0332_1mo_2.5km_006_03'),
     regions: { East: 'East Antarctica', West: 'West Antarctica', Peninsula: 'Antarctic Peninsula' }, shelves: 'Ice shelves' },
 };
-const mbVars = [['discharge', 'discharge'], ['smb', 'SMB'], ['ablation', 'ablation'], ['balance', 'mass balance (SMB − discharge)'], ['icesat', 'ICESat-2:']];
+const mbVars = [['discharge', 'discharge'], ['smb', 'SMB'], ['ablation', 'ablation'], ['balance', 'mass balance (SMB − discharge)'], ['icesat', 'ICESat-2:'], ['grace', 'GRACE (beta; Greenland, regions)']];
 // In the plot each area has its pane and each variable its color (discharge: its gate's, as on the map; mass balance:
 // the text color, thick); discharge and mass balance, at the product dates, are marked with dots.
 const mbStyle = { discharge: { marker: 'circle' }, smb: { color: '#009e73' }, ablation: { color: '#8c510a' },
-  balance: { width: 2.6, marker: 'circle' }, icesat: { color: '#0072b2', right: true } };
+  balance: { width: 2.6, marker: 'circle' }, icesat: { color: '#0072b2', right: true }, grace: { color: '#cc79a7', right: true } };
+// GRACE's solutions: their names and dashes (see the file's sources)
+const mbGraceSrc = { jpl: { name: 'JPL', dash: [] }, gsfc: { name: 'GSFC', dash: [7, 3] }, costg: { name: 'COST-G', dash: [2, 2] } };
+// a curve's name in the legend and readout: its variable, its SMB model when both are ticked, GRACE's solution
+const mbCurveName = (s, vName, both) => s.b === 'grace' ? `GRACE ${mbGraceSrc[s.m]?.name ?? s.m}${s.ice ? '' : ' (ice sheet)'}`
+  : `${vName[s.b]}${both && s.m ? ` (${{ mar: 'MAR', racmo: 'RACMO' }[s.m]})` : ''}`;
 const mbMaxPanes = 3;  // panes in the plot: ticking an area that needs another unticks the one ticked first
 const mbGateDashes = [[], [7, 4], [2, 3], [10, 3, 2, 3]];  // areas sharing a pane: solid, dashed, dotted... in list order
 // an area's pane: a basin (picked, or a gate's) shares one with its gates, every other area has its own
@@ -46,6 +55,7 @@ const mbGateColors = ['#ff3ea5', '#00b4ff', '#ffb000', '#7cfc00', '#c77dff'];
 const mbMinCover = 0.8;  // a gate's date needs velocity over this fraction of its cross-section (gateFlux cover)
 const mbMaxDates = 150;  // discharge for at most this many products (the newest in the time range)
 let mbDis = null;  // precomputed discharge (Greenland: tools/makeDischargeTotals.py), for the area rows
+let mbGrace = null;  // GRACE totals (tools/makeGraceTotals.py)
 let mbMar = null, mbIs2 = null, mbLoading = null, mbLoadCode = null, mbSheet = null, mbPick = false, mbHover = null, mbGeom = null, mbToken = 0, mbIs2Rate = 0, mbIs2Mass = null, mbIs2Kind = 'v';
 let mbDrawI = null, mbDrawGate = null, mbGateN = 0, mbLegendHits = [], mbTrends = [], mbMeans = [];
 const mbPicked = [];  // basin indices into data/greenlandBasins.json (antarcticBoundaries.json glacierBasins), in the order picked
@@ -113,12 +123,14 @@ const mbBalanceNote = 'ICESat-2: the volume change since Jan 1, 2020 (km³) or t
 // its rate (Gt/yr) on the left axis with the other fluxes.
 const mbIs2Unit = () => mbIs2Kind === 'm' ? (mbIs2Rate ? 'Gt/yr' : 'Gt') : (mbIs2Rate ? 'km\u00b3/yr' : 'km\u00b3');
 const mbIs2Right = () => !(mbIs2Kind === 'm' && mbIs2Rate);
-function mbRate(pts, months) {
+// maxGap (years): no rate from values interpolated across a longer gap (GRACE's 2017-2018 gap between the missions)
+function mbRate(pts, months, maxGap = Infinity) {
   const dt = months / 12, at = t => {
     const k = pts.findIndex(p => p[0] >= t);
     if (k < 0) return NaN;
     if (pts[k][0] === t || k === 0) return pts[k][0] === t ? pts[k][1] : NaN;
-    const [a, b] = [pts[k - 1], pts[k]]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]);
+    const [a, b] = [pts[k - 1], pts[k]]; if (b[0] - a[0] > maxGap) return NaN;
+    return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]);
   };
   return pts.map(([t]) => [t, (at(t + dt / 2) - at(t - dt / 2)) / dt]).filter(p => Number.isFinite(p[1]));
 }
@@ -155,6 +167,8 @@ function mbLoad() {
     .then(j => { if (!now()) return; mbIs2Mass = j; const o = $('mbIs2Mode') && [...$('mbIs2Mode').options].filter(o => o.value[0] === 'm'); o?.forEach(x => { x.disabled = !j; }); if (j && mbIs2Kind === 'm') mbRefresh(); })
     .then(() => sh.discharge && now() ? fetch(sh.discharge, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null)
     .then(j => { if (!now()) return; mbDis = j; if (j) mbRefresh(); })
+    .then(() => sh.grace && now() ? fetch(sh.grace, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null) : null)
+    .then(j => { if (!now()) return; mbGrace = j; if (j && mbVarOn.has('grace')) mbRefresh(); })
     .catch(e => { mbLoading = null; mbLoadCode = null; $('mbNote').textContent = `Could not read the basin totals (${e.message}).`; });
   return mbLoading;
 }
@@ -421,8 +435,8 @@ function mbAreaSeries(a) {
   // a series: { area, v (its id: the variable, with ':racmo' for RACMO's), b (the variable), m (the SMB model), pts, right }
   const out = [], yr = y => y + 0.5, byX = (p, q) => p[0] - q[0];
   const add = (b, pts, m = null) => {
-    if (b === 'icesat' && mbIs2Rate) pts = mbRate(pts, mbIs2Rate);
-    if (mbVarOn.has(b) && pts.length) out.push({ area: a, v: m && m !== 'mar' ? `${b}:${m}` : b, b, m, pts, right: b === 'icesat' ? mbIs2Right() : !!mbStyle[b].right });
+    if ((b === 'icesat' || b === 'grace') && mbIs2Rate) pts = mbRate(pts, mbIs2Rate, b === 'grace' ? 0.4 : Infinity);
+    if (mbVarOn.has(b) && pts.length) out.push({ area: a, v: m && m !== 'mar' ? `${b}:${m}` : b, b, m, pts, right: b === 'icesat' || b === 'grace' ? mbIs2Right() : !!mbStyle[b].right });
   };
   if (a.kind === 'gate') {
     const g = a.g, fl = [...(g.flux || [])].sort((p, q) => p[0].start - q[0].start);
@@ -464,6 +478,13 @@ function mbAreaSeries(a) {
     const vol = a.kind === 'all' ? mbIs2.all : a.kind === 'region' ? mbIs2.regions[a.key] : mbBasinsOf(mbIs2)[a.k].total;
     add('icesat', mbIs2.times.map((t, i) => [decYear(Date.parse(t)), vol[i]]));
   }
+  if (mbGrace && mbIs2Kind === 'm' && (a.kind === 'all' || a.kind === 'region')) for (const [k, src] of Object.entries(mbGrace.sources)) {
+    const g = a.kind === 'all' ? src.all : src.regions?.[a.key];
+    if (!g) continue;
+    const n = out.length;
+    add('grace', src.times.map((t, i) => [t, g.dM[i], g.sigma[i]]), k);
+    if (out.length > n) out[n].ice = src.iceCaps;
+  }
   return out;
 }
 // The plotted series: those of the ticked areas, less the curves hidden from the legend (all: with them).
@@ -504,7 +525,7 @@ function mbOutline() {
 // Another ice sheet: its totals, and no areas or gates of the last.
 function mbReset() {
   mbStopDraw(); mbSetPick(false); mbDrawGate = null;
-  mbMar = mbIs2 = mbIs2Mass = mbDis = null; mbTot = {}; mbSheet = null; mbGateN = 0;
+  mbMar = mbIs2 = mbIs2Mass = mbDis = mbGrace = null; mbTot = {}; mbSheet = null; mbGateN = 0;
   mbPicked.length = 0; mbGateList.length = 0; mbOff.clear(); mbOn.clear(); mbOn.add('all');
   mbSource.clear(); mbGateSource.clear(); mbPartFeatures.clear();
 }
@@ -515,6 +536,8 @@ async function mbRefresh() {
   if (mbSheet && mbSheet !== viewCode) mbReset();
   const is2 = $('mbVars').querySelector('input[data-v="icesat"]')?.closest('label');
   if (is2) is2.hidden = !mbSheets[viewCode].is2;
+  const gr = $('mbVars').querySelector('input[data-v="grace"]')?.closest('label');
+  if (gr) gr.hidden = !mbSheets[viewCode].grace;
   $('mbRacmoName').textContent = smbModels[viewCode].racmo.name;  // the hemisphere's RACMO
   if (!mbMar) { mbLoad(); return; }
   const token = ++mbToken;
@@ -625,7 +648,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const css = getComputedStyle(document.documentElement), tok = n => css.getPropertyValue(n).trim();
   const fg = tok('--fg'), muted = tok('--muted'), line = tok('--line');
-  const both = mbModelsOn().length > 1, mName = { mar: 'MAR', racmo: 'RACMO' };
+  const both = mbModelsOn().length > 1;
   // RACMO's curves: the variable's color, lighter (mixed half with the panel)
   const colorOf = s => s.b === 'discharge' ? s.area.color : s.m === 'racmo' && both ? mbLighter(mbStyle[s.b].color || fg, tok('--panel')) : mbStyle[s.b].color || fg;
   ctx.fillStyle = tok('--panel'); ctx.fillRect(0, 0, W, H);
@@ -634,14 +657,14 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
   const btnL = bs.length ? Math.min(...bs.map(b => b.left)) - cr.left - 6 : W - 10, btnB = bs.length ? Math.max(...bs.map(b => b.bottom)) - cr.top : 0;
   const rightAt = yy => yy - 7 < btnB ? Math.min(W - 10, btnL) : W - 10;
   ctx.font = '12px "Atkinson Hyperlegible", sans-serif'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText(`Mass budget: ${mbModelsOn().map(m => smbModels[viewCode]?.[m]?.name).join(' and ')} SMB and ablation${viewCode === 'EPSG:3413' && mbModelsOn().includes('racmo') ? ' (RACMO: runoff)' : ''}, discharge (BedMachine), ICESat-2 ATL15`, 44, 12, Math.min(W - 74, rightAt(12) - 44));
+  ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText(`Mass budget: ${mbModelsOn().map(m => smbModels[viewCode]?.[m]?.name).join(' and ')} SMB and ablation${viewCode === 'EPSG:3413' && mbModelsOn().includes('racmo') ? ' (RACMO: runoff)' : ''}, discharge (BedMachine), ICESat-2 ATL15${mbVarOn.has('grace') && mbGrace ? ', GRACE (beta)' : ''}`, 44, 12, Math.min(W - 74, rightAt(12) - 44));
   mbLegendHits = [];
   if (!every.length) { ctx.fillStyle = muted; ctx.fillText('Tick an area and a variable in the Mass budget section.', 60, H / 2); mbGeom = null; return; }
   ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
-  const vName = { discharge: 'discharge', smb: 'SMB', ablation: 'ablation', balance: 'mass bal.', icesat: mbIs2Kind === 'm' ? (mbIs2Rate ? 'ICESat-2 dM/dt' : 'ICESat-2 mass') : (mbIs2Rate ? 'ICESat-2 dV/dt' : 'ICESat-2 volume') };
+  const vName = { discharge: 'discharge', smb: 'SMB', ablation: 'ablation', balance: 'mass bal.', icesat: mbIs2Kind === 'm' ? (mbIs2Rate ? 'ICESat-2 dM/dt' : 'ICESat-2 mass') : (mbIs2Rate ? 'ICESat-2 dV/dt' : 'ICESat-2 volume'), grace: 'GRACE' };
   const [x0, x1] = mbXRange(ser.length ? ser : every);
   mbTrends = $('mbTrend').checked ? ser.map(s => ({ s, f: mbTrend(s, x0, x1) })).filter(x => x.f) : [];
-  const unitOf = s => s.b === 'icesat' ? mbIs2Unit() : 'Gt/yr';
+  const unitOf = s => s.b === 'icesat' || s.b === 'grace' ? mbIs2Unit() : 'Gt/yr';
   const trendOf = s => { const tr = s && mbTrends.find(x => x.s === s); if (!tr) return '';
     const d = tr.f.se > 0 ? Math.max(0, 1 - Math.floor(Math.log10(tr.f.se))) : 2;
     return ` ${tr.f.rate >= 0 ? '+' : '−'}${Math.abs(tr.f.rate).toFixed(d)} ± ${tr.f.se.toFixed(d)} ${perYear(unitOf(s))}`; };
@@ -670,7 +693,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     return { as, keys, label, all, on, left, right, l: left.length ? range(left) : [-1, 1], r: right.length ? range(right) : [-1, 1] };
   });
   const paneOf = s => panes.find(q => q.keys.includes(s.area.key));
-  const dashOf = s => { const q = paneOf(s); return q.keys.length > 1 ? mbGateDashes[q.keys.indexOf(s.area.key) % mbGateDashes.length] : []; };
+  const dashOf = s => { if (s.b === 'grace') return mbGraceSrc[s.m]?.dash ?? []; const q = paneOf(s); return q.keys.length > 1 ? mbGateDashes[q.keys.indexOf(s.area.key) % mbGateDashes.length] : []; };
   const rowOf = a => a.kind === 'gate' ? `gate ${a.g.n}` : ser.some(s => s.area.key === a.key && s.pre) ? 'basin (precomputed)' : 'basin';  // its discharge and balance
   const L = Math.max(44, ...panes.map(q => yAxisLeft(ctx, ...q.l))), pw = W - L - R;
   // Legend rows, measured from the top of the pane's legend (dy). A pane of one area lists its curves after its name.
@@ -683,7 +706,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     const titleW = ctx.measureText(q.label).width + 13 + 13 * q.as.length;
     ctx.font = '11px "Atkinson Hyperlegible", sans-serif';
     const ent = q.all.map(s => {
-      const text = `${vName[s.b]}${s.pre ? ' (precomputed)' : ''}${both && s.m ? ` (${mName[s.m]})` : ''}${s.right ? ' (right axis)' : ''}${statsOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`;
+      const text = `${mbCurveName(s, vName, both)}${s.pre ? ' (precomputed)' : ''}${s.right ? ' (right axis)' : ''}${statsOf(ser.find(x => x.area.key === s.area.key && x.v === s.v))}`;
       return { s, text, w: 28 + ctx.measureText(text).width + 12, off: mbOff.has(`${s.area.key}|${s.v}`) };
     });
     q.rows = [];
@@ -695,7 +718,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     }
     const order = Object.keys(vName), ofV = v => ent.find(e => e.s.v === v).s;
     const cols = [...new Set(ent.map(e => e.s.v))].sort((a, b) => { const sa = ofV(a), sb = ofV(b); return order.indexOf(sa.b) - order.indexOf(sb.b) || (sa.m === 'racmo') - (sb.m === 'racmo'); });
-    const head = v => { const s = ofV(v); return `${vName[s.b]}${both && s.m ? ` (${mName[s.m]})` : ''}${s.right ? ' (right axis)' : ''}`; };
+    const head = v => { const s = ofV(v); return `${mbCurveName(s, vName, both)}${s.right ? ' (right axis)' : ''}`; };
     const cell = e => statsOf(ser.find(x => x.area.key === e.s.area.key && x.v === e.s.v)).trim();
     const colW = cols.map(c => Math.max(ctx.measureText(head(c)).width + 14, ...ent.filter(e => e.s.v === c).map(e => { const t = cell(e); return t ? 26 + ctx.measureText(t).width + 12 : 36; })));
     const colX = cols.map((c, i) => colW.slice(0, i).reduce((t, w) => t + w, 0));
@@ -749,7 +772,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     for (const s of q.on) {
       const st = mbStyle[s.b], Y = s.right ? YR : YL, pts = s.pts.filter(inX);
       ctx.strokeStyle = colorOf(s); ctx.lineWidth = st.width || 1.6; ctx.setLineDash(dashOf(s));
-      ctx.beginPath(); pts.forEach(([t, v], j) => { if (j) ctx.lineTo(X(t), Y(v)); else ctx.moveTo(X(t), Y(v)); }); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); pts.forEach(([t, v], j) => { if (j && !(s.b === 'grace' && t - pts[j - 1][0] > 0.4)) ctx.lineTo(X(t), Y(v)); else ctx.moveTo(X(t), Y(v)); }); ctx.stroke(); ctx.setLineDash([]);  // GRACE: not across its gap
       if (st.marker) for (const [t, v] of pts) { ctx.fillStyle = colorOf(s); tsMarker(ctx, st.marker, X(t), Y(v), 3, true); }
     }
     for (const { s, f } of mbTrends.filter(x => q.keys.includes(x.s.area.key))) {  // the fits: a thin line in the curve's color, over the span fitted
@@ -789,7 +812,7 @@ function mbDraw(canvas = $('mbCanvas'), scale = canvas.ownerDocument.defaultView
     ctx.setLineDash([]);
     const rows = near.map(([s, [t, v, e]]) => {
       const err = s.b === 'discharge' || s.b === 'balance' ? [...(s.area.g?.flux || [])].find(([it]) => midYear(it) === t)?.[1].e : e;
-      return `${s.area.label}: ${vName[s.b]}${both && s.m ? ` (${mName[s.m]})` : ''} ${fmtVal(+v.toPrecision(4))}${err ? ` ± ${fmtVal(+err.toPrecision(2))}` : ''} ${unitOf(s)} (${t.toFixed(2)})`;
+      return `${s.area.label}: ${mbCurveName(s, vName, both)} ${fmtVal(+v.toPrecision(4))}${err ? ` ± ${fmtVal(+err.toPrecision(2))}` : ''} ${unitOf(s)} (${t.toFixed(2)})`;
     });
     if (rows.length) {
       const w = Math.max(...rows.map(r => ctx.measureText(r).width)) + 12, h = rows.length * 15 + 6, bx = Math.min(X(mbHover) + 8, W - w - 4), by = panes[0].T + 4;
@@ -803,7 +826,12 @@ $('mbVars').replaceChildren(...mbVars.map(([v, label]) => {
   const lab = document.createElement('label'); lab.className = 'optrow';
   lab.innerHTML = '<input type="checkbox"><span></span>';
   const box = lab.querySelector('input'); box.checked = mbVarOn.has(v); box.dataset.v = v;
-  box.onchange = () => { if (box.checked) mbVarOn.add(v); else mbVarOn.delete(v); mbRefresh(); };
+  box.onchange = () => {
+    if (box.checked) mbVarOn.add(v); else mbVarOn.delete(v);
+    if (v === 'grace' && box.checked && mbIs2Kind !== 'm') { mbIs2Kind = 'm'; $('mbIs2Mode').value = `m${mbIs2Rate}`; }  // GRACE is mass: ICESat-2 too, same window
+    mbRefresh();
+  };
+  if (v === 'grace') lab.title = 'Beta. GRACE/GRACE-FO mass change since 2020.0 (Gt; GIA removed with ICE-6G_D) of all of Greenland and its regions only: GRACE resolves about 300 km, coarser than a basin. Three solutions in one color: JPL mascons (solid) and GSFC mascons (dashed), which include the peripheral glaciers and ice caps, and COST-G GravIS (dotted), the ice sheet. It shares ICESat-2\'s mass axis and rate window (choosing an ICESat-2 volume unticks it); the 2017-2018 gap between the missions is left open';
   lab.querySelector('span').textContent = label;
   if (v === 'icesat') {  // what to plot: the volume change, or its rate over a window
     const sel = document.createElement('select'); sel.id = 'mbIs2Mode'; sel.style.width = 'auto';
@@ -813,7 +841,11 @@ $('mbVars').replaceChildren(...mbVars.map(([v, label]) => {
       new Option('mass since 2020 (Gt)', 'm0'), ...ms.map(m => new Option(`mass rate, ${m} months (Gt/yr)`, `m${m}`)));
     for (const o of sel.options) if (o.value[0] === 'm') o.disabled = !mbIs2Mass;
     sel.value = `${mbIs2Kind}${mbIs2Rate}`;
-    sel.onchange = () => { mbIs2Kind = sel.value[0]; mbIs2Rate = +sel.value.slice(1); mbRefresh(); };
+    sel.onchange = () => {
+      mbIs2Kind = sel.value[0]; mbIs2Rate = +sel.value.slice(1);
+      if (mbIs2Kind === 'v' && mbVarOn.delete('grace')) $('mbVars').querySelector('input[data-v="grace"]').checked = false;  // GRACE is mass only
+      mbRefresh();
+    };
     lab.append(sel);
   }
   return lab;
