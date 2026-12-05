@@ -1,4 +1,5 @@
-"""Default flux gates for the Greenland basins (Mouginot and Rignot, 2019) and their ice discharge.
+"""Default flux gates for the Greenland basins (Mouginot and Rignot, 2019), or with --sheet aa the Antarctic glacier
+basins (MEaSUREs) inside an Antarctic velocity mosaic (the Amundsen Sea annual mosaics), and their ice discharge.
 
 A gate is the line a fixed distance d inland of the ocean, the floating ice and each glacier's latest front
 (NSIDC-0642 v2, the newest winter, 2020-21), kept where the ice is grounded and flows faster than --minSpeed,
@@ -7,6 +8,12 @@ summed every --step metres in ice (917 kg/m3), as the viewer's Draw gate does. R
 how much a basin's discharge depends on where its gate is.
 
     python makeDefaultGates.py <vx.tif> <BedMachineGreenland-v7.nc> <outDir> [--dist 2 3 4 5 6 8] [--minSpeed 100]
+    python makeDefaultGates.py --sheet aa <ASE annual vx.tif> <BedMachineAntarctica v4 .nc> <outDir> --dist 5
+
+In Antarctica the sea is the ocean and floating ice of BedMachine Antarctica v4 and the newest NSIDC-0498 v2.1 grounding
+line of each Amundsen Sea glacier (src/data/aseGroundingLines.json), in place of the fronts; a basin gets a gate only
+when its whole gate lies inside the mosaic (--minCover of its grounded-ice gate samples inside the mosaic's footprint,
+its gaps filled; the gaps along a gate are filled when its discharge is summed).
 
 Writes <outDir>/gates_<d>km.json (per basin: discharge, error and the gate's parts as flat [x0, y0, ...] lines
 in EPSG:3413 metres), <outDir>/discharge.csv (basin by distance) and prints the totals. The vy and ex/ey files are
@@ -26,6 +33,15 @@ from scipy import ndimage
 gdal.UseExceptions()
 here = os.path.dirname(os.path.abspath(__file__))
 rhoIce = 917.
+cogs = '/Volumes/insar1/ian/viewerLayers/cogs'
+sheets = {
+    'gl': {'epsg': 3413, 'key': 'basins', 'basins': os.path.join(here, '../src/data/greenlandBasins.json'), 'thickness': 'BedMachine v7',
+           'termini': os.path.join(here, '../src/data/greenlandTermini.json'), 'names': f'{cogs}/mar-smb/mar-smb-basinTotals.json',
+           'seaText': 'the NSIDC-0642 v2 2020-21 fronts, ocean and floating ice (BedMachine v7)'},
+    'aa': {'epsg': 3031, 'key': 'glacierBasins', 'basins': os.path.join(here, '../src/data/antarcticBoundaries.json'), 'thickness': 'BedMachine Antarctica v4',
+           'termini': os.path.join(here, '../src/data/aseGroundingLines.json'), 'names': f'{cogs}/mar-smb-ant/mar-smb-ant-basinTotals.json',
+           'seaText': 'the newest NSIDC-0498 v2.1 grounding lines, ocean and floating ice (BedMachine Antarctica v4)'},
+}
 
 
 def readBand(path, like=None, alg='near'):
@@ -34,7 +50,7 @@ def readBand(path, like=None, alg='near'):
     if like is not None:
         gt = like.GetGeoTransform()
         ds = gdal.Warp('', ds, format='MEM', outputBounds=(gt[0], gt[3] + like.RasterYSize * gt[5], gt[0] + like.RasterXSize * gt[1], gt[3]),
-                       width=like.RasterXSize, height=like.RasterYSize, dstSRS='EPSG:3413', resampleAlg=alg)
+                       width=like.RasterXSize, height=like.RasterYSize, dstSRS=like.GetProjection(), resampleAlg=alg)
     b = ds.GetRasterBand(1)
     a = b.ReadAsArray().astype(np.float32)
     nd = b.GetNoDataValue()
@@ -44,8 +60,8 @@ def readBand(path, like=None, alg='near'):
 
 
 def rasterize(geoms, like, values, allTouched=False):
-    """Burn OGR geometries (EPSG:3413) into an int32 grid like the dataset given."""
-    srs = osr.SpatialReference(); srs.ImportFromEPSG(3413)
+    """Burn OGR geometries (in the grid's projection) into an int32 grid like the dataset given."""
+    srs = osr.SpatialReference(wkt=like.GetProjection())
     mem = ogr.GetDriverByName('Memory').CreateDataSource('')
     lyr = mem.CreateLayer('g', srs)
     lyr.CreateField(ogr.FieldDefn('v', ogr.OFTInteger))
@@ -101,32 +117,44 @@ def gateFlux(xs, ys, nx, ny, step, f):
     return q, e
 
 
-def seaDistance(mask, vel, gt, termini):
-    """The sea (ocean, floating ice, each glacier's latest front and the fjord ice cut off below it) and every cell's
-    distance from it (m), on the velocity grid."""
-    # the latest front of each glacier, cutting the ice downstream of it off from the ice sheet
-    fronts = json.load(open(termini))['fronts']
+def latestLines(termini):
+    """Each glacier's latest front (greenlandTermini.json: [year, glacier, ..., x0, y0, ...]) or, from
+    aseGroundingLines.json ([year, date, sensor, glacier, piece, ...]), its newest grounding line, as OGR lines."""
+    T = json.load(open(termini))
+    rows = [(fr[0], fr[1], [fr[4:]]) for fr in T['fronts']] if 'fronts' in T else [(ln[0], ln[3], ln[4:]) for ln in T['lines']]
     latest = {}
-    for fr in fronts:
-        if fr[1] not in latest or fr[0] > latest[fr[1]][0]:
-            latest[fr[1]] = fr
+    for year, name, pieces in rows:
+        if name not in latest or year > latest[name][0]:
+            latest[name] = (year, pieces)
+        elif year == latest[name][0]:
+            latest[name][1].extend(pieces)
     lines = []
-    for fr in latest.values():
-        g = ogr.Geometry(ogr.wkbLineString)
-        for k in range(4, len(fr), 2):
-            g.AddPoint_2D(fr[k], fr[k + 1])
-        lines.append(g)
+    for _, pieces in latest.values():
+        for xy in pieces:
+            g = ogr.Geometry(ogr.wkbLineString)
+            for k in range(0, len(xy) - 1, 2):
+                g.AddPoint_2D(xy[k], xy[k + 1])
+            lines.append(g)
+    print(f'{len(latest)} glaciers, newest line {max(v[0] for v in latest.values())}', flush=True)
+    return lines
+
+
+def seaDistance(mask, vel, gt, termini):
+    """The sea (ocean, floating ice, each glacier's latest front or grounding line and the ice cut off below it) and
+    every cell's distance from it (m), on the velocity grid."""
+    # the latest front of each glacier, cutting the ice downstream of it off from the ice sheet
+    lines = latestLines(termini)
     frontPix = rasterize(lines, vel, [1] * len(lines), allTouched=True) > 0
-    print(f'{len(latest)} glacier fronts, newest winter {max(fr[0] for fr in latest.values())}', flush=True)
+    cellKm2 = (gt[1] / 1000) ** 2
     ice = (mask == 2) & ~frontPix
     lab, n = ndimage.label(ice)  # 4-connected: a front burnt with ALL_TOUCHED blocks it
     size = np.bincount(lab.ravel())
     size[0] = 0
     sea = (mask == 0) | (mask == 3) | frontPix
     touch = np.unique(lab[ndimage.binary_dilation(sea) & (lab > 0)])
-    cut = np.isin(lab, touch[(size[touch] < 0.2 * size.max()) & (size[touch] * 0.04 < 300)])  # fjord pieces under 300 km2
+    cut = np.isin(lab, touch[(size[touch] < 0.2 * size.max()) & (size[touch] * cellKm2 < 300)])  # fjord pieces under 300 km2
     sea |= cut
-    print(f'{cut.sum() * 0.04:.0f} km2 of BedMachine ice downstream of the latest fronts', flush=True)
+    print(f'{cut.sum() * cellKm2:.0f} km2 of BedMachine ice downstream of the latest fronts', flush=True)
     dist = ndimage.distance_transform_edt(~sea).astype(np.float32) * gt[1]
     return sea, dist
 
@@ -134,13 +162,15 @@ def seaDistance(mask, vel, gt, termini):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('vx'); ap.add_argument('bedMachine'); ap.add_argument('outDir')
+    ap.add_argument('--sheet', choices=['gl', 'aa'], default='gl', help='Greenland or Antarctica (the glacier basins)')
+    ap.add_argument('--minCover', type=float, default=0.95, help='Antarctica: a basin\'s gate must lie inside the mosaic over this fraction of it')
     ap.add_argument('--dist', type=float, nargs='+', default=[2, 3, 4, 5, 6, 8], help='gate distances inland (km)')
     ap.add_argument('--minSpeed', type=float, default=100, help='keep gate samples faster than this (m/yr)')
     ap.add_argument('--step', type=float, default=50, help='sample spacing along a gate (m)')
-    ap.add_argument('--basins', default=os.path.join(here, '../src/data/greenlandBasins.json'))
-    ap.add_argument('--termini', default=os.path.join(here, '../src/data/greenlandTermini.json'))
-    ap.add_argument('--names', default='/Volumes/insar1/ian/viewerLayers/cogs/mar-smb/mar-smb-basinTotals.json')
+    ap.add_argument('--basins'); ap.add_argument('--termini'); ap.add_argument('--names')
     a = ap.parse_args()
+    S = sheets[a.sheet]
+    a.basins, a.termini, a.names = a.basins or S['basins'], a.termini or S['termini'], a.names or S['names']
     os.makedirs(a.outDir, exist_ok=True)
 
     vel = gdal.Open(a.vx)
@@ -156,11 +186,12 @@ def main():
          'h': Sampler(h, hgt), 'eh': Sampler(eh, hgt), 'mask': Sampler(mask, gt)}
 
     sea, dist = seaDistance(mask, vel, gt, a.termini)
+    foot = Sampler(ndimage.binary_fill_holes(np.isfinite(vx)).astype(np.float32), gt)  # the mosaic's footprint, its gaps filled
     dRow, dCol = np.gradient(dist)
     gx, gy = Sampler(dCol / gt[1], gt), Sampler(dRow / gt[5], gt)  # dD/dx, dD/dy in map coordinates
 
-    B = json.load(open(a.basins))['basins']
-    names = json.load(open(a.names))['basins']
+    B = json.load(open(a.basins))[S['key']]
+    names = json.load(open(a.names))[S['key']]
     geoms = []
     for b in B:
         g = ogr.Geometry(ogr.wkbMultiPolygon)
@@ -173,7 +204,7 @@ def main():
     gen = contourpy.contour_generator(z=dist)
     table = {}
     for d in a.dist:
-        per = {}
+        per, cover = {}, {}
         for ln in gen.lines(d * 1000):
             xs0 = gt[0] + (ln[:, 0] + 0.5) * gt[1]
             ys0 = gt[3] + (ln[:, 1] + 0.5) * gt[5]
@@ -186,7 +217,11 @@ def main():
             nx[flip], ny[flip] = -nx[flip], -ny[flip]
             spd = np.hypot(f['vx'](xs, ys), f['vy'](xs, ys))
             bk = np.nan_to_num(fb(xs, ys, order=0)).astype(int)
-            keep = (spd >= a.minSpeed) & (f['mask'](xs, ys, order=0) == 2) & (bk > 0) & np.isfinite(f['h'](xs, ys))
+            grounded = (f['mask'](xs, ys, order=0) == 2) & (bk > 0) & np.isfinite(f['h'](xs, ys))
+            for k in np.unique(bk[grounded]):  # the gate's grounded samples inside the mosaic, per basin (Antarctic mosaic edges)
+                c = cover.setdefault(int(k) - 1, [0, 0]); m = grounded & (bk == k)
+                c[0] += int(m.sum()); c[1] += int((m & (foot(xs, ys, order=0) > 0)).sum())
+            keep = (spd >= a.minSpeed) & grounded
             q, e = gateFlux(xs, ys, nx, ny, a.step, f)
             keep &= np.isfinite(q) & np.isfinite(e)
             # runs of kept samples in one basin are the gate's parts
@@ -198,9 +233,13 @@ def main():
                     r['q'] += float(q[m].sum()); r['e'] += float(e[m].sum())
                     if len(m) > 1:
                         r['parts'].append([round(float(v)) for xy in zip(xs[m], ys[m]) for v in xy])
+        if a.sheet == 'aa':  # only basins wholly inside the mosaic
+            short = [k for k in per if cover[k][1] < a.minCover * cover[k][0]]
+            print(f'd = {d:g} km: dropped {len(short)} basins the mosaic covers in part: ' + ', '.join(f"{names[k]['name']} {cover[k][1] / cover[k][0]:.0%}" for k in short), flush=True)
+            per = {k: r for k, r in per.items() if k not in short}
         out = {str(k): {'name': names[k]['name'], 'region': names[k].get('region', ''), 'discharge': round(r['q'], 3),
                         'error': round(r['e'], 3), 'parts': r['parts']} for k, r in sorted(per.items())}
-        json.dump({'distanceKm': d, 'minSpeed': a.minSpeed, 'velocity': os.path.basename(a.vx), 'thickness': 'BedMachine v7',
+        json.dump({'distanceKm': d, 'minSpeed': a.minSpeed, 'velocity': os.path.basename(a.vx), 'thickness': S['thickness'], 'epsg': S['epsg'], 'sheet': a.sheet,
                    'basins': out}, open(os.path.join(a.outDir, f'gates_{d:g}km.json'), 'w'))
         for k, r in per.items():
             table.setdefault(k, {})[d] = r['q']
@@ -228,18 +267,18 @@ def viewerGates(src, dst, tolerance=50., minLength=500.):
                 parts.append([round(v) for xy in ln.simplify(tolerance).coords for v in xy])
         if parts:
             out[k] = parts
-    json.dump({'source': f"makeDefaultGates.py: {G['distanceKm']:g} km inland of the NSIDC-0642 v2 2020-21 fronts, ocean and floating ice "
-                         f"(BedMachine v7), where {G['velocity']} is faster than {G['minSpeed']:g} m/yr",
-               'epsg': 3413, 'distanceKm': G['distanceKm'], 'basins': out}, open(dst, 'w'), separators=(',', ':'))
+    S = sheets[G.get('sheet', 'gl')]
+    json.dump({'source': f"makeDefaultGates.py: {G['distanceKm']:g} km inland of {S['seaText']}, where {G['velocity']} is faster than {G['minSpeed']:g} m/yr",
+               'epsg': S['epsg'], 'distanceKm': G['distanceKm'], 'basins': out}, open(dst, 'w'), separators=(',', ':'))
     print(f'{len(out)} basins, {sum(len(v) for v in out.values())} parts -> {dst} ({os.path.getsize(dst) / 1e3:.0f} kB)')
 
 
-def viewerAreas(vx, bedMachine, dst, termini=os.path.join(here, '../src/data/greenlandTermini.json'),
-                basins=os.path.join(here, '../src/data/greenlandBasins.json'), tolerance=100.):
+def viewerAreas(vx, bedMachine, dst, sheet='gl', tolerance=100.):
     """Adds to the viewer's default gates (dst, data/greenlandGates.json) each gated basin's area above its gate: the
     basin outline less the ice within the gates' distance of the sea (the strip below the gate, the floating ice and the
     ocean), as rings (even-odd: holes are rings too) simplified to tolerance m; and the land-terminating basins, those
-    whose grounded ice touches no sea anywhere (BedMachine v7 mask, the latest fronts) and that have no gate."""
+    whose grounded ice touches no sea anywhere (BedMachine mask, the latest fronts) and that have no gate."""
+    S = sheets[sheet]
     from shapely.geometry import Polygon, MultiPolygon, shape
     from shapely.ops import unary_union
     G = json.load(open(dst))
@@ -247,14 +286,15 @@ def viewerAreas(vx, bedMachine, dst, termini=os.path.join(here, '../src/data/gre
     vel = gdal.Open(vx)
     gt = vel.GetGeoTransform()
     mask, _ = readBand(f'NETCDF:"{bedMachine}":mask', vel, 'mode')
-    sea, dist = seaDistance(mask, vel, gt, termini)
-    B = json.load(open(basins))['basins']
+    sea, dist = seaDistance(mask, vel, gt, S['termini'])
+    B = json.load(open(S['basins']))[S['key']]
     polys = [unary_union([Polygon(list(zip(r[::2], r[1::2]))).buffer(0) for r in b[1:]]) for b in B]
     geoms = [ogr.CreateGeometryFromWkb(p.wkb) for p in polys]
     bIdx = rasterize(geoms, vel, range(1, len(B) + 1))
     contact = ndimage.binary_dilation(sea) & (mask == 2) & ~sea  # grounded ice beside the sea
     nContact = np.bincount(bIdx[contact], minlength=len(B) + 1)[1:]
-    land = [k for k in range(len(B)) if nContact[k] == 0 and str(k) not in G['basins']]
+    # (Antarctica: none, since the mosaic covers only some of the basins)
+    land = [] if sheet == 'aa' else [k for k in range(len(B)) if nContact[k] == 0 and str(k) not in G['basins']]
     below = (dist < d).astype(np.uint8)
     areas = {}
     for k in map(int, G['basins']):
@@ -264,7 +304,7 @@ def viewerAreas(vx, bedMachine, dst, termini=os.path.join(here, '../src/data/gre
         win = gdal.GetDriverByName('MEM').Create('', c1 - c0, r1 - r0, 1, gdal.GDT_Byte)
         win.SetGeoTransform((gt[0] + c0 * gt[1], gt[1], 0, gt[3] + r0 * gt[5], 0, gt[5]))
         win.GetRasterBand(1).WriteArray(below[r0:r1, c0:c1])
-        srs = osr.SpatialReference(); srs.ImportFromEPSG(3413)
+        srs = osr.SpatialReference(); srs.ImportFromEPSG(S['epsg'])
         mem = ogr.GetDriverByName('Memory').CreateDataSource('')
         lyr = mem.CreateLayer('b', srs); lyr.CreateField(ogr.FieldDefn('v', ogr.OFTInteger))
         gdal.Polygonize(win.GetRasterBand(1), win.GetRasterBand(1), lyr, 0)
@@ -284,7 +324,7 @@ if __name__ == '__main__':
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == 'viewer':  # python makeDefaultGates.py viewer gates_5km.json src/data/greenlandGates.json
         viewerGates(*sys.argv[2:4])
-    elif len(sys.argv) > 1 and sys.argv[1] == 'areas':  # python makeDefaultGates.py areas <vx.tif> <BedMachine.nc> src/data/greenlandGates.json
-        viewerAreas(*sys.argv[2:5])
+    elif len(sys.argv) > 1 and sys.argv[1] == 'areas':  # python makeDefaultGates.py areas <vx.tif> <BedMachine.nc> src/data/greenlandGates.json [aa]
+        viewerAreas(*sys.argv[2:6])
     else:
         main()

@@ -29,11 +29,12 @@ const mbIs2Urls = (h, pre) => { const u = `https://s3.kopah.uw.edu/ianj-grimp/pu
 const mbSheets = {
   'EPSG:3413': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb/mar-smb-basinTotals.json',
     racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb/racmo-smb-basinTotals.json', all: 'All of Greenland',
-    discharge: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/discharge/discharge-basinTotals.json',
+    discharge: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/discharge/discharge-basinTotals.json', gates: 'data/greenlandGates.json',
     grace: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/grace/grace-gl-massTotals.json', is2: mbIs2Urls('gl', 'ATL15_GL_0332_1mo_2.5km_006_02'),
     regions: Object.fromEntries(Object.entries({ NW: 'north-west', NO: 'north', NE: 'north-east', CE: 'central east', SE: 'south-east', SW: 'south-west', CW: 'central west' }).map(([k, v]) => [k, `Region ${k} (${v})`])) },
   'EPSG:3031': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant-basinTotals.json',
     racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant-basinTotals.json', all: 'All of Antarctica (grounded)',
+    discharge: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/discharge/discharge-ase-basinTotals.json', gates: 'data/aseGates.json',  // Amundsen Sea basins only
     grace: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/grace/grace-aa-massTotals.json', is2: mbIs2Urls('aa', 'ATL15_AA_0332_1mo_2.5km_006_03'),
     regions: { East: 'East Antarctica', West: 'West Antarctica', Peninsula: 'Antarctic Peninsula' }, shelves: 'Ice shelves' },
 };
@@ -315,11 +316,15 @@ async function mbVelFallback() {
 // (tools/makeDefaultGates.py, data/greenlandGates.json); picking a basin adds its gate, removing the basin removes it.
 // A default gate's area is no traced catchment but its basin less the ice within the gates' distance of the sea (the
 // strip below the gate, floating ice, ocean): rings held in the same file.
-let mbDefGates = null, mbDefGatesKm = 5, mbDefAreas = {};
-const mbDefGatesLoad = () => mbDefGates ||= fetch('data/greenlandGates.json').then(r => r.json()).then(j => { mbDefGatesKm = j.distanceKm; mbDefAreas = j.areas || {}; return j.basins; }).catch(() => ({}));
+let mbDefGates = null, mbDefGatesCode = null, mbDefGatesKm = 5, mbDefAreas = {};
+const mbDefGatesLoad = () => {  // the projection's default gates: Greenland's, or the Amundsen Sea basins' (data/aseGates.json)
+  if (mbDefGatesCode !== viewCode) { mbDefGatesCode = viewCode; mbDefGates = null; mbDefAreas = {}; }
+  const url = mbSheets[viewCode]?.gates;
+  return mbDefGates ||= !url ? Promise.resolve({}) : fetch(url).then(r => r.json()).then(j => { mbDefGatesKm = j.distanceKm; mbDefAreas = j.areas || {}; return j.basins; }).catch(() => ({}));
+};
 const mbBasinRingOf = k => { const f = boundsLayer.getSource().getFeatures().find(x => x.get('kind') === mbPickKind() && !x.get('label') && x.get('idx') === k); return f ? basinRing(f) : null; };
 async function mbAddDefault(k) {
-  if (viewCode !== 'EPSG:3413' || mbGateList.some(g => g.def && g.defIdx === k)) return;
+  if (!mbSheets[viewCode]?.gates || mbGateList.some(g => g.def && g.defIdx === k)) return;
   const parts = (await mbDefGatesLoad())[k];
   if (!parts || !mbPicked.includes(k)) return;
   const n = ++mbGateN, g = { n, color: mbGateColors[(n - 1) % mbGateColors.length], def: true, defIdx: k, idx: k,  // idx now: it shares its basin's pane
@@ -366,7 +371,7 @@ async function mbGateFlux(g) {
   // a part that ends on moving ice misses the discharge past its end (and the catchment beyond it)
   const ends = res.get(its[its.length - 1]).map(r => Math.max(...r.ends)), fast = ends.map((v, k) => [v, k]).filter(([v, k]) => v > 100 && g.ext[k] === g.parts[k]);  // parts not extended
   if (fast.length) g.note += ` The ice still moves at ${fast.map(([v, k]) => `${Math.round(v)} m/yr at an end${g.parts.length > 1 ? ` of part ${k + 1}` : ''}`).join(', ')}: draw the gate longer, to slow ice on both sides.`;
-  if (g.def) g.note += ` It is the basin's default gate (beta): ${mbDefGatesKm} km inland of the 2020-21 fronts (NSIDC-0642), the ocean and floating ice, where the ice flows faster than 100 m/yr; its area is the basin less the ice within ${mbDefGatesKm} km of the sea (the strip below the gate).`;
+  if (g.def) g.note += ` It is the basin's default gate (beta): ${mbDefGatesKm} km inland of ${viewCode === 'EPSG:3031' ? 'the newest grounding line (NSIDC-0498)' : 'the 2020-21 fronts (NSIDC-0642)'}, the ocean and floating ice, where the ice flows faster than 100 m/yr; its area is the basin less the ice within ${mbDefGatesKm} km of the sea (the strip below the gate).`;
   await mbGateArea(g, its[its.length - 1]);
   return mbRefresh();
 }
@@ -436,14 +441,14 @@ function mbSmbAt(get, t) {
 // mid-dates, and the balance against each SMB model's: all of Greenland's SMB for the balance is the sum of its basins
 // (MAR's total includes the peripheral ice caps, which have no gates).
 function mbPreBalance(a) {
-  const D = !mbDis ? null : a.kind === 'all' ? mbDis.all : a.kind === 'region' ? mbDis.regions[a.key] : mbDis.basins[a.k]?.gated ? mbDis.basins[a.k].discharge : null;
-  if (!D) return null;
+  const D = !mbDis ? null : a.kind === 'all' ? mbDis.all : a.kind === 'region' ? mbDis.regions?.[a.key] : mbDis.basins[a.k]?.gated ? mbDis.basins[a.k].discharge : null;
+  if (!D) return null;  // (the Amundsen Sea totals have basins only; a basin's year with too little velocity is null)
   const ts = mbDis.products.map(p => midYear({ start: Date.parse(p.start), end: Date.parse(p.end) + 864e5 }));
   const bal = Object.fromEntries(Object.entries(mbTot).map(([m, T]) => {
     const smb = a.kind === 'all' ? T.years.map((_, i) => T.basins.reduce((t, b) => t + b.total[i], 0)) : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
-    return [m, ts.map((t, i) => [t, mbSmbAt(y => smb[T.years.indexOf(y)], t) - D[i]]).filter(p => Number.isFinite(p[1]))];
+    return [m, ts.map((t, i) => [t, D[i] == null ? NaN : mbSmbAt(y => smb[T.years.indexOf(y)], t) - D[i]]).filter(p => Number.isFinite(p[1]))];
   }));
-  return { dis: ts.map((t, i) => [t, D[i]]), bal };
+  return { dis: ts.map((t, i) => [t, D[i]]).filter(p => p[1] != null), bal };
 }
 // An area row's ICESat-2 mass change [t, Gt, sigma], and a GRACE source's (the ice sheet and its regions only)
 function mbIs2MassPts(a) {
@@ -557,7 +562,8 @@ async function mbRefresh() {
   mbTable(); mbGateFeatures(); mbOutline();
   $('mbClear').hidden = !mbPicked.length;
   $('mbSaveGates').hidden = !mbGateList.length;
-  const pre = mbDis ? `Discharge and mass balance of ${mbSheets[viewCode].all.replace(/^All of /, '')}, its regions and basins (in italics in the table, "precomputed" in the plot) are precomputed: the default gates (beta, ${mbDefGatesKm} km inland) on the ${mbDis.products.length} NSIDC-0725 annual mosaics, BedMachine thickness (made ${mbDis.made}); a gate's, picked or drawn, are computed here.`
+  const pre = mbDis && viewCode === 'EPSG:3031' ? `Discharge and mass balance of the Amundsen Sea basins (${mbDis.basins.filter(b => b.gated).map(b => b.name).join(', ')}; in italics in the table, "precomputed" in the plot) are precomputed: the default gates (beta, ${mbDefGatesKm} km inland of the newest grounding line) on the ${mbDis.products.length} ASE annual mosaics, BedMachine Antarctica thickness (made ${mbDis.made}); a year is left out where velocity covers under 80% of a basin's gate. Pick one of these basins for its row. A gate's, picked or drawn, are computed here.`
+    : mbDis ? `Discharge and mass balance of ${mbSheets[viewCode].all.replace(/^All of /, '')}, its regions and basins (in italics in the table, "precomputed" in the plot) are precomputed: the default gates (beta, ${mbDefGatesKm} km inland) on the ${mbDis.products.length} NSIDC-0725 annual mosaics, BedMachine thickness (made ${mbDis.made}); a gate's, picked or drawn, are computed here.`
     : 'Discharge and mass balance are for gates only.';
   const notes = () => { if (!mbPick && !mbDrawI) $('mbNote').textContent = [pre, mbGateList.length ? mbBalanceNote : 'For a glacier\'s own discharge, draw a gate (Draw gate).', ...mbGateList.map(g => g.note || '')].filter(Boolean).join(' '); };
   notes();
@@ -951,9 +957,10 @@ $('mbCanvas').onclick = e => {  // a legend entry hides or shows its curve
 // Share: the Mass budget as one parameter (null when it is untouched): gates (number, parts in m), picked basins,
 // ticked areas, variables, curves hidden, ICESat-2 mode, SMB models, gate-area mode, trend fit, plot shown.
 function mbShareState() {
-  if (!mbSheets[viewCode] || (!mbGateList.length && !mbPicked.length && $('mbPlot').hidden)) return null;
+  if (!mbSheets[viewCode] || (!mbGateList.length && !mbPicked.length && $('mbPlot').hidden && $('mbCompare').hidden)) return null;
   return { g: mbGateList.map(g => [g.n, g.parts.map(p => p.map(q => q.map(Math.round))), ...(g.def ? [g.defIdx] : [])]), p: [...mbPicked], on: [...mbOn], v: [...mbVarOn], off: [...mbOff],
-    i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', mn: $('mbMean').checked ? 1 : 0, s: $('mbPlot').hidden ? 0 : 1, gb: 1 };
+    i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', mn: $('mbMean').checked ? 1 : 0, s: $('mbPlot').hidden ? 0 : 1, gb: 1,
+    ...($('mbCompare').hidden ? {} : { c: [+$('mbCompareFrom').value, +$('mbCompareTo').value] }) };
 }
 async function mbShareRestore(st) {
   try {
@@ -973,6 +980,7 @@ async function mbShareRestore(st) {
     for (const [n, parts, d] of st.g || []) { mbGateList.push({ n, color: mbGateColors[(n - 1) % mbGateColors.length], parts, ...(d != null ? { def: true, defIdx: d } : {}) }); mbGateN = Math.max(mbGateN, n); }
     mbOn.clear(); (st.on || ['all']).forEach(k => mbOn.add(k));
     if (st.s) mbShowPlot(true);
+    if (st.c) { [$('mbCompareFrom').value, $('mbCompareTo').value] = st.c; mbShowCompare(true); }  // the Method comparison and its period
     for (const g of mbGateList) await mbGateUpdate(g);
     mbRefresh();
   } catch (e) { console.error(e); $('mbNote').textContent = `Could not restore the shared Mass budget (${e?.message || e}).`; }

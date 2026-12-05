@@ -165,14 +165,14 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
           background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 58%, transparent 58%,
                       transparent 70%, var(--muted) 70%, var(--muted) 78%, transparent 78%); }
 .tssize:hover { filter: brightness(.6); }
-#mbCompare { left: auto; right: 12px; top: 56px; width: min(460px, calc(100% - 24px)); height: auto; max-height: calc(100% - 80px); overflow: auto; }
+#mbCompare { left: auto; right: 12px; top: 56px; width: min(560px, calc(100% - 24px)); height: auto; max-height: calc(100% - 80px); overflow: auto; }
 .mbCompareBody { padding: 4px 14px 16px 28px; font-size: 13px; display: grid; gap: 6px; }
 .mbCompareTitle { font-weight: 600; padding-right: 24px; }
 .mbCompareBody .beta { font-size: 11px; font-weight: 600; color: var(--panel); background: var(--muted); border-radius: 3px; padding: 0 4px; vertical-align: 1px; }
 .mbCompareBody input[type=number] { width: 6em; }
 .mbCompareBody .row { gap: 6px; align-items: center; }
 #mbCompare th { white-space: nowrap; }
-#mbCompare td.num { white-space: nowrap; }
+#mbCompare td.num, #mbCompare td:first-child { white-space: nowrap; }
 #mbCompare tr.tech td { font-weight: 600; }
 .dualRange { position: relative; height: 24px; margin-top: 4px; }
 .dualRange::before { content: ''; position: absolute; left: 7px; right: 7px; top: 10px; height: 4px; border-radius: 2px; background: var(--line); }

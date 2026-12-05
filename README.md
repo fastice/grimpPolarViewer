@@ -494,6 +494,17 @@ total also holds the peripheral ice caps, which have no gates); basins without a
 or drawn is computed on the fly from the velocity collection on the map, as before. The totals are rebuilt whenever an
 annual mosaic is added (Documents/grimpPolarViewer.md).
 
+**Amundsen Sea gates and discharge (beta, Antarctica).** In Antarctica, picking one of eight Amundsen Sea glacier
+basins (Pine Island, Thwaites, Smith, Pope, Haynes, Cosgrove, Lucchitta Velasco, Getz) adds its default gate, 5 km
+inland of the newest mapped grounding line (NSIDC-0498 v2.1, up to 2025 at Pine Island and Thwaites) or of BedMachine
+Antarctica v4's floating ice elsewhere, where the 2024 ASE mosaic is faster than 100 m/yr. Its row shows discharge and
+mass balance precomputed on the 12 ASE annual mosaics (2015-2026) with BedMachine Antarctica thickness, so input-output
+appears for it in the plot and the Method comparison. A year is left out where velocity covers under 80% of a basin's
+gate (Smith and Pope 2015-16, Cosgrove 2015-18, Getz 2015-18 and 2025-26). Basins the mosaics cover only in part
+(Kohler, Rutford, Abbot and others) have no gate. A basin's balance uses the SMB of the whole basin, which includes
+the fast-thinning strip below its gate, so it loses less than ICESat-2 over the whole basin (Pine Island 2019-2026: -47
+vs -68 Gt/yr); the default gate's own row compares like with like.
+
 **GRACE (beta).** Tick **GRACE** for the GRACE/GRACE-FO mass change since 2020.0 (Gt, GIA removed with ICE-6G_D)
 of all of Greenland and the regions, or the grounded Antarctic ice sheet and East, West and the Peninsula, from three solutions in one color: JPL mascons (solid) and GSFC mascons (dashed),
 which in Greenland include the peripheral glaciers and ice caps, and COST-G GravIS (dotted; the ice sheet total only),
