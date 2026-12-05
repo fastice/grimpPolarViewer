@@ -165,6 +165,27 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
           background: linear-gradient(135deg, transparent 50%, var(--muted) 50%, var(--muted) 58%, transparent 58%,
                       transparent 70%, var(--muted) 70%, var(--muted) 78%, transparent 78%); }
 .tssize:hover { filter: brightness(.6); }
+#mbCompare { left: auto; right: 12px; top: 56px; width: min(460px, calc(100% - 24px)); height: auto; max-height: calc(100% - 80px); overflow: auto; }
+.mbCompareBody { padding: 4px 14px 16px 28px; font-size: 13px; display: grid; gap: 6px; }
+.mbCompareTitle { font-weight: 600; padding-right: 24px; }
+.mbCompareBody .beta { font-size: 11px; font-weight: 600; color: var(--panel); background: var(--muted); border-radius: 3px; padding: 0 4px; vertical-align: 1px; }
+.mbCompareBody input[type=number] { width: 6em; }
+.mbCompareBody .row { gap: 6px; align-items: center; }
+#mbCompare th { white-space: nowrap; }
+#mbCompare td.num { white-space: nowrap; }
+#mbCompare tr.tech td { font-weight: 600; }
+.dualRange { position: relative; height: 24px; margin-top: 4px; }
+.dualRange::before { content: ''; position: absolute; left: 7px; right: 7px; top: 10px; height: 4px; border-radius: 2px; background: var(--line); }
+.dualRange .sel { position: absolute; top: 10px; height: 4px; border-radius: 2px; background: var(--accent); }
+.dualRange input { position: absolute; inset: 0; width: 100%; height: 24px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.dualRange input::-webkit-slider-runnable-track { background: none; height: 24px; }
+.dualRange input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 14px; height: 14px; margin-top: 5px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--accent); cursor: ew-resize; }
+.dualRange input::-moz-range-track { background: none; }
+.dualRange input::-moz-range-thumb { pointer-events: auto; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); cursor: ew-resize; }
+.dualRange input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--fg); }
+.dualRangeEnds { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -4px; }
+#mbCompare tr.recon td { font-weight: 700; border-top: 1px solid var(--line); }
 .pickblock { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--pick); border-radius: 4px; background: var(--bg); font-size: 13px; }
 #items li input, .countrow .allbox input { margin-left: 0; }
 .countrow { padding: 8px 16px 4px; justify-content: space-between; }

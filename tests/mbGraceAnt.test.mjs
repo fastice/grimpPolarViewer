@@ -21,6 +21,12 @@ const ser = (await p.evaluate(() => window.grimpViewer.mb().series)).filter(s =>
 const of = k => ser.filter(s => s.key === k).map(s => s.v).sort().join();
 check('grounded ice sheet: JPL, GSFC and COST-G; West: JPL and GSFC; shelves: none',
   of('all') === 'grace:costg,grace:gsfc,grace:jpl' && of('West') === 'grace:gsfc,grace:jpl' && of('shelves') === '', { all: of('all'), west: of('West'), shelves: of('shelves'), keys: [...new Set(ser.map(s => s.key))] });
+await p.click('#mbCompareBtn');
+await until(() => document.querySelectorAll('#mbCompareRows tr').length >= 4, 60);
+const rows = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#mbCompareRows tr')].map(tr => [tr.cells[0].textContent, [...tr.cells].slice(1).map(c => c.textContent)])));
+check('Method comparison: GRACE and ICESat-2 for the ice sheet and West, no input-output (no Antarctic discharge), no † (no ice-cap note)',
+  rows['Gravimetry (GRACE mean)'] && rows['Altimetry (ICESat-2)'] && !Object.keys(rows).some(k => k.startsWith('Input') || k.includes('†')) && rows.Reconciled[0].includes('±'), rows);
+await p.click('#mbCompareHide');
 await p.click('#mbShow'); await sleep(2000);
 await shot(p, 'mbGraceAnt');
 await finish(browser);

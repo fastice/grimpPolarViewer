@@ -126,6 +126,7 @@
       <div class="optrow"><label class="optrow"><input id="mbTrend" type="checkbox"> Trends over the plotted years:</label>
         <select id="mbTrendFit" style="width:auto"><option value="line" selected>straight line</option><option value="cycle">line + annual cycle</option></select></div>
       <label class="optrow"><input id="mbMean" type="checkbox"> Means over the plotted years</label>
+      <div class="row"><button id="mbCompareBtn" type="button" class="link" title="Beta. A table of the mass-balance trends over a period you choose, by each estimate (GRACE, ICESat-2, input-output) for the ticked areas, with each technique's mean and the reconciled mean of the techniques">Method comparison (beta)</button></div>
       <div id="mbNote" class="note"></div>
     </div>
   </details>
@@ -481,6 +482,20 @@
     <div id="mbDrag" class="tsdrag" title="Drag to move the plot (resize it by its bottom-right corner); double-click to put it back">&#x2725;</div>
     <div id="mbSize" class="tssize" title="Drag to resize the plot; double-click the move grip to put it back"></div>
     <canvas id="mbCanvas"></canvas>
+  </div>
+  <div id="mbCompare" class="tsplot" hidden>
+    <button id="mbCompareHide" type="button" class="link tsclose" title="Close the table">&times;</button>
+    <div id="mbCompareDrag" class="tsdrag" title="Drag to move the table (resize it by its bottom-right corner); double-click to put it back">&#x2725;</div>
+    <div id="mbCompareSize" class="tssize" title="Drag to resize the table"></div>
+    <div class="mbCompareBody">
+      <div class="mbCompareTitle">Method comparison <span class="beta">beta</span></div>
+      <div class="note mbCompareWarn">Beta: a quick comparison, not a published assessment. The estimates differ in area, corrections and errors; check them before using the numbers.</div>
+      <div class="row">Trends from <input id="mbCompareFrom" type="number" step="0.25" min="2002" aria-label="Start of the period (decimal year)"> to <input id="mbCompareTo" type="number" step="0.25" min="2002" aria-label="End of the period (decimal year)"></div>
+      <table class="numTable"><thead id="mbCompareHeadRow"></thead><tbody id="mbCompareRows"></tbody></table>
+      <div class="dualRange"><div class="sel" id="mbCompareSel"></div><input id="mbCompareR0" type="range" step="0.25" aria-label="Start of the period"><input id="mbCompareR1" type="range" step="0.25" aria-label="End of the period"></div>
+      <div class="dualRangeEnds"><span id="mbCompareMin"></span><span id="mbCompareMax"></span></div>
+      <div id="mbCompareNote" class="note"></div>
+    </div>
   </div>
   <div id="timebar" hidden>
     <div id="ttrack">

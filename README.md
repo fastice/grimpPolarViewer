@@ -502,6 +502,15 @@ window (ticking it switches ICESat-2 to mass; choosing an ICESat-2 volume untick
 directly with the mass balance. The 2017-2018 gap between the missions is left open. The totals are made offline by
 `tools/makeGraceTotals.py`; display only.
 
+**Method comparison (beta).** Under the Mass budget options, **Method comparison (beta)** opens a floating table of
+mass-balance trends (Gt/yr) over a period you set with the boxes or the slider beneath it, one column per ticked area
+(the ice sheet, a region or a picked basin): each GRACE solution, ICESat-2 mass, and input-output (SMB - precomputed
+discharge) for each SMB model ticked; the mean of each technique's estimates (gravimetry, altimetry, input-output); and
+the reconciled value, their equal-weight mean ± the standard error of the three means (not a full error). GRACE and
+ICESat-2 get the slope of the Trends fit to the monthly mass change, input-output the mean of its annual values; an
+estimate whose data do not span the period is left blank. In Greenland the JPL and GSFC sums (†) include the peripheral
+ice caps and the others do not; input-output is Greenland only. It is a quick look, not a published assessment.
+
 A gate's date is left out (no point) when velocity covers under 80% of its cross-section (thickness times length,
 all parts together), rather than filled across the gap; smaller gaps are filled along the line, and the note counts both.
 

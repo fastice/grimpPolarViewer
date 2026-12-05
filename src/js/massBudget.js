@@ -432,6 +432,28 @@ function mbSmbAt(get, t) {
   return Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * (t - 0.5 - y) : Number.isFinite(c) ? c : NaN;
 }
 // An area's series of the ticked variables: { area, v (variable), pts [[decimal year, value]], right }.
+// An area row's precomputed discharge (the default gates on the annual mosaics; null without it) at the products'
+// mid-dates, and the balance against each SMB model's: all of Greenland's SMB for the balance is the sum of its basins
+// (MAR's total includes the peripheral ice caps, which have no gates).
+function mbPreBalance(a) {
+  const D = !mbDis ? null : a.kind === 'all' ? mbDis.all : a.kind === 'region' ? mbDis.regions[a.key] : mbDis.basins[a.k]?.gated ? mbDis.basins[a.k].discharge : null;
+  if (!D) return null;
+  const ts = mbDis.products.map(p => midYear({ start: Date.parse(p.start), end: Date.parse(p.end) + 864e5 }));
+  const bal = Object.fromEntries(Object.entries(mbTot).map(([m, T]) => {
+    const smb = a.kind === 'all' ? T.years.map((_, i) => T.basins.reduce((t, b) => t + b.total[i], 0)) : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
+    return [m, ts.map((t, i) => [t, mbSmbAt(y => smb[T.years.indexOf(y)], t) - D[i]]).filter(p => Number.isFinite(p[1]))];
+  }));
+  return { dis: ts.map((t, i) => [t, D[i]]), bal };
+}
+// An area row's ICESat-2 mass change [t, Gt, sigma], and a GRACE source's (the ice sheet and its regions only)
+function mbIs2MassPts(a) {
+  const m = !mbIs2Mass ? null : a.kind === 'all' ? mbIs2Mass.all : a.kind === 'region' ? mbIs2Mass.regions[a.key] : mbBasinsOf(mbIs2Mass)[a.k];
+  return m ? mbIs2Mass.times.map((t, i) => [t, m.dM[i], m.sigma[i]]).filter(p => Number.isFinite(p[1])) : [];
+}
+function mbGracePts(a, src) {
+  const g = a.kind === 'all' ? src.all : a.kind === 'region' ? src.regions?.[a.key] : null;
+  return g ? src.times.map((t, i) => [t, g.dM[i], g.sigma[i]]) : [];
+}
 function mbAreaSeries(a) {
   // a series: { area, v (its id: the variable, with ':racmo' for RACMO's), b (the variable), m (the SMB model), pts, right }
   const out = [], yr = y => y + 0.5, byX = (p, q) => p[0] - q[0];
@@ -459,31 +481,21 @@ function mbAreaSeries(a) {
     if (abl) add('ablation', T.years.map((y, i) => [yr(y), abl[i]]), m);
   }
   if (a.kind === 'shelves') return out;
-  // precomputed discharge (the default gates on the annual mosaics) and the balance against it; all of Greenland's
-  // SMB for the balance is the sum of its basins (MAR's total includes the peripheral ice caps, which have no gates)
-  const D = !mbDis ? null : a.kind === 'all' ? mbDis.all : a.kind === 'region' ? mbDis.regions[a.key] : mbDis.basins[a.k]?.gated ? mbDis.basins[a.k].discharge : null;
-  if (D) {
-    const ts = mbDis.products.map(p => midYear({ start: Date.parse(p.start), end: Date.parse(p.end) + 864e5 }));
+  const P = mbPreBalance(a);
+  if (P) {
     const n = out.length;
-    add('discharge', ts.map((t, i) => [t, D[i]]));
-    for (const [m, T] of Object.entries(mbTot)) {
-      const smb = a.kind === 'all' ? T.years.map((_, i) => T.basins.reduce((t, b) => t + b.total[i], 0)) : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
-      add('balance', ts.map((t, i) => [t, mbSmbAt(y => smb[T.years.indexOf(y)], t) - D[i]]).filter(p => Number.isFinite(p[1])), m);
-    }
+    add('discharge', P.dis);
+    for (const [m, pts] of Object.entries(P.bal)) add('balance', pts, m);
     out.slice(n).forEach(x => { x.pre = true; });
   }
-  if (mbIs2Kind === 'm' && mbIs2Mass) {
-    const m = a.kind === 'all' ? mbIs2Mass.all : a.kind === 'region' ? mbIs2Mass.regions[a.key] : mbBasinsOf(mbIs2Mass)[a.k];
-    if (m) add('icesat', mbIs2Mass.times.map((t, i) => [t, m.dM[i], m.sigma[i]]).filter(p => Number.isFinite(p[1])));
-  } else if (mbIs2 && mbIs2Kind === 'v') {
+  if (mbIs2Kind === 'm' && mbIs2Mass) add('icesat', mbIs2MassPts(a));
+  else if (mbIs2 && mbIs2Kind === 'v') {
     const vol = a.kind === 'all' ? mbIs2.all : a.kind === 'region' ? mbIs2.regions[a.key] : mbBasinsOf(mbIs2)[a.k].total;
     add('icesat', mbIs2.times.map((t, i) => [decYear(Date.parse(t)), vol[i]]));
   }
-  if (mbGrace && mbIs2Kind === 'm' && (a.kind === 'all' || a.kind === 'region')) for (const [k, src] of Object.entries(mbGrace.sources)) {
-    const g = a.kind === 'all' ? src.all : src.regions?.[a.key];
-    if (!g) continue;
+  if (mbGrace && mbIs2Kind === 'm') for (const [k, src] of Object.entries(mbGrace.sources)) {
     const n = out.length;
-    add('grace', src.times.map((t, i) => [t, g.dM[i], g.sigma[i]]), k);
+    add('grace', mbGracePts(a, src), k);
     if (out.length > n) out[n].ice = src.iceCaps;
   }
   return out;
@@ -533,7 +545,7 @@ function mbReset() {
 async function mbRefresh() {
   const on = !!mbSheets[viewCode];
   $('mbSec').hidden = !on;
-  if (!on) { mbSource.clear(); mbGateSource.clear(); $('mbPlot').hidden = true; return; }
+  if (!on) { mbSource.clear(); mbGateSource.clear(); $('mbPlot').hidden = $('mbCompare').hidden = true; return; }
   if (mbSheet && mbSheet !== viewCode) mbReset();
   const is2 = $('mbVars').querySelector('input[data-v="icesat"]')?.closest('label');
   if (is2) is2.hidden = !mbSheets[viewCode].is2;
@@ -612,6 +624,7 @@ function mbTable() {
       link('×', 'Delete this gate', () => mbDeleteGate(a.g)));
     return tr;
   }));
+  mbCompareTable();
 }
 
 // Trends (Trends ticked): a least-squares fit (fitTrend, as in the time-series plot) to each curve shown, over the
@@ -622,6 +635,75 @@ function mbTrend(s, x0, x1) {
   let f = $('mbTrendFit').value === 'cycle' ? fitTrend(q, true) : null;
   if (!f || f.unresolved) f = fitTrend(q);
   return f;
+}
+
+// Method comparison (beta): each estimate's trend over a period for the ticked areas (the ice sheet, regions,
+// picked basins), the mean of each technique's estimates, and the reconciled value, the equal-weight mean of the
+// techniques ± the standard error of their means. Gravimetry: the GRACE sources; altimetry: ICESat-2 mass; input-output:
+// SMB - discharge for each SMB model ticked (precomputed discharge only). The cumulative curves (GRACE, ICESat-2) get the
+// slope of the Trends fit, input-output its mean over the period; an estimate counts only when its data span the period.
+function mbCompareTable() {
+  if ($('mbCompare').hidden || !mbMar) return;
+  const x0 = +$('mbCompareFrom').value, x1 = +$('mbCompareTo').value;
+  const areas = mbAreas().filter(a => mbOn.has(a.key) && (a.kind === 'all' || a.kind === 'region' || a.kind === 'basin'));
+  const spans = (q, tol) => q.length > 2 && Math.min(...q.map(p => p[0])) <= x0 + tol && Math.max(...q.map(p => p[0])) >= x1 - tol;
+  const inP = pts => pts.filter(p => p[0] >= x0 && p[0] <= x1 && Number.isFinite(p[1]));
+  const slope = pts => { const q = inP(pts); return spans(q, 0.25) ? mbTrend({ pts: q }, x0, x1)?.rate ?? NaN : NaN; };
+  const mean = v => { const f = v.filter(Number.isFinite); return f.length ? f.reduce((s, x) => s + x, 0) / f.length : NaN; };
+  const ice = viewCode === 'EPSG:3413';  // Greenland: the JPL and GSFC sums include the peripheral ice caps
+  const rows = [];  // { name, cls, v: per area, e: per area (reconciled) }
+  const est = (name, f) => { const r = { name, v: areas.map(f) }; rows.push(r); return r.v; };
+  const tech = (name, parts) => { const v = areas.map((_, i) => mean(parts.map(p => p[i]))); rows.push({ name, cls: 'tech', v }); return v; };
+  const g = Object.entries(mbGrace?.sources || {}).map(([k, src]) => est(`GRACE ${mbGraceSrc[k]?.name ?? k}${ice && src.iceCaps ? ' †' : ''}`, a => slope(mbGracePts(a, src))));
+  const gmb = tech('Gravimetry (GRACE mean)', g);
+  const alt = est('Altimetry (ICESat-2)', a => slope(mbIs2MassPts(a)));
+  rows[rows.length - 1].cls = 'tech';
+  const io = Object.keys(mbTot).map(m => est(`Input–output, ${m === 'mar' ? 'MAR' : smbModels[viewCode].racmo.name}`, a => {
+    const q = inP(mbPreBalance(a)?.bal[m] || []); return spans(q, 0.75) ? mean(q.map(p => p[1])) : NaN;
+  }));
+  const iom = tech('Input–output (mean)', io);
+  const recon = areas.map((_, i) => { const t = [gmb[i], alt[i], iom[i]].filter(Number.isFinite), m = mean(t);
+    return [m, t.length > 1 ? Math.sqrt(t.reduce((s, x) => s + (x - m) ** 2, 0) / (t.length - 1) / t.length) : NaN, t.length]; });
+  rows.push({ name: 'Reconciled', cls: 'recon', v: recon.map(r => r[0]), e: recon.map(r => r[1]), n: recon.map(r => r[2]) });
+  // the slider: over the GRACE and ICESat-2 dates, its thumbs at the period
+  const ends = [...Object.values(mbGrace?.sources || {}).flatMap(src => [src.times[0], src.times.at(-1)]), ...(mbIs2Mass ? [mbIs2Mass.times[0], mbIs2Mass.times.at(-1)] : [])];
+  if (ends.length) {
+    const lo = Math.floor(Math.min(...ends) * 4) / 4, hi = Math.ceil(Math.max(...ends) * 4) / 4;
+    for (const id of ['mbCompareR0', 'mbCompareR1']) { $(id).min = lo; $(id).max = hi; }
+    $('mbCompareR0').value = x0; $('mbCompareR1').value = x1;
+    const f = x => Math.min(Math.max((x - lo) / (hi - lo), 0), 1);
+    Object.assign($('mbCompareSel').style, { left: `calc(7px + (100% - 14px) * ${f(x0)})`, width: `calc((100% - 14px) * ${f(x1) - f(x0)})` });
+    $('mbCompareMin').textContent = Math.floor(lo); $('mbCompareMax').textContent = Math.floor(hi);
+  }
+  const fmt = x => Number.isFinite(x) ? (Math.round(x) === 0 && x !== 0 ? x.toFixed(1) : Math.round(x).toString()).replace('-', '−') : '';
+  const head = document.createElement('tr');
+  head.innerHTML = '<th>Gt/yr</th>';
+  for (const a of areas) { const th = document.createElement('th'); th.className = 'num'; th.innerHTML = '<i class="btKey"></i><span></span>'; th.querySelector('.btKey').style.background = a.color; th.querySelector('span').textContent = a.kind === 'region' ? a.key : a.label; th.title = a.label; head.append(th); }
+  $('mbCompareHeadRow').replaceChildren(head);
+  $('mbCompareRows').replaceChildren(...rows.filter(r => r.v.some(Number.isFinite)).map(r => {
+    const tr = document.createElement('tr'); if (r.cls) tr.className = r.cls;
+    const td = document.createElement('td'); td.textContent = r.name; tr.append(td);
+    r.v.forEach((x, i) => { const c = document.createElement('td'); c.className = 'num';
+      c.textContent = fmt(x) + (r.e && Number.isFinite(r.e[i]) ? ` ± ${fmt(r.e[i])}` : '');
+      if (r.n) c.title = `${r.n[i]} technique${r.n[i] === 1 ? '' : 's'}`; tr.append(c); });
+    return tr;
+  }));
+  const fit = $('mbTrendFit').value === 'cycle' ? 'line + annual cycle' : 'straight line';
+  $('mbCompareNote').textContent = [
+    !areas.length ? 'Tick an area (the ice sheet, a region or a basin) in the Mass budget table.' : '',
+    `GRACE and ICESat-2: the slope of a ${fit} fit (the Trends option) to the monthly mass change; input–output: the mean of the annual SMB − discharge (precomputed default gates, BedMachine thickness) over the period.`,
+    'An estimate counts only when its data span the period. Reconciled: the mean of the techniques, ± the standard error of their means (not the full error).',
+    Object.keys(mbTot).length < 2 && mbDis ? 'Tick both SMB models for both input–output estimates.' : '',
+    !mbDis ? 'Input–output needs the precomputed discharge (Greenland only).' : '',
+    ice ? '† Includes the peripheral glaciers and ice caps (about −30 Gt/yr from ICESat-2 for 2019–2025); the other estimates are of the ice sheet only. GRACE has no basin values (about 300 km resolution).' : 'GRACE has no basin values (about 300 km resolution).',
+  ].filter(Boolean).join(' ');
+}
+function mbShowCompare(show) {
+  $('mbCompare').hidden = !show;
+  if (show && !$('mbCompareTo').value) {  // first time: the ICESat-2 period, to the last whole year of its mass change
+    $('mbCompareFrom').value = 2019; $('mbCompareTo').value = Math.floor(mbIs2Mass?.times.at(-1) ?? new Date().getFullYear());
+  }
+  mbCompareTable();
 }
 
 // The plot: one pane per ticked area (at most mbMaxAreas), stacked over one time axis: Gt/yr on the left (zero line),
@@ -897,7 +979,17 @@ async function mbShareRestore(st) {
 }
 function mbShowPlot(show) { $('mbPlot').hidden = !show; $('mbShow').textContent = show ? 'Hide plot' : 'Show plot'; if (show) mbDraw(); }
 $('mbShow').onclick = () => mbShowPlot($('mbPlot').hidden);
-$('mbTrend').onchange = $('mbTrendFit').onchange = $('mbMean').onchange = () => mbDraw();
+$('mbTrend').onchange = $('mbMean').onchange = () => mbDraw();
+$('mbTrendFit').onchange = () => { mbDraw(); mbCompareTable(); };
+$('mbCompareBtn').onclick = () => mbShowCompare($('mbCompare').hidden);
+$('mbCompareHide').onclick = () => mbShowCompare(false);
+$('mbCompareFrom').onchange = $('mbCompareTo').onchange = () => mbCompareTable();
+for (const id of ['mbCompareR0', 'mbCompareR1']) $(id).oninput = () => {  // dragging a thumb: a period of a year at least
+  const lo = +$(id).min, hi = +$(id).max;
+  let a = +$('mbCompareR0').value, b = +$('mbCompareR1').value;
+  if (b - a < 1) { if (id === 'mbCompareR1') { b = Math.min(a + 1, hi); a = b - 1; } else { a = Math.max(b - 1, lo); b = a + 1; } }
+  $('mbCompareFrom').value = a; $('mbCompareTo').value = b; mbCompareTable();
+};
 $('mbHide').onclick = () => mbShowPlot(false);
 $('mbPop').onclick = () => popOutPlot($('mbPlot'), $('mbCanvas'), () => mbDraw(), 'GrIMP mass budget');
 $('mbKill').onclick = () => {  // close the plot, delete the gates and picked basins, back to the ice sheet
@@ -956,4 +1048,5 @@ $('mbGatesFile').onchange = async () => {
 $('mbClear').onclick = () => { for (const k of mbPicked) { mbOn.delete(`b${k}`); mbDropDefault(k); } mbPicked.length = 0; mbRefresh(); };
 $('mbSec').addEventListener('toggle', () => { if (!$('mbSec').open) { if (mbPick) mbSetPick(false); if (mbDrawI) mbStopDraw(); } else mbRefresh(); });
 floatingPlot($('mbPlot'), $('mbDrag'), $('mbSize'), () => mbDraw());
+floatingPlot($('mbCompare'), $('mbCompareDrag'), $('mbCompareSize'), () => {});
 window.addEventListener('resize', () => { if (!$('mbPlot').hidden) mbDraw(); });

@@ -394,6 +394,14 @@ near the top of the map, clear of the time-series plot).
 Checked against GDAL: the middle sample of the 2024-25 annual speed line (x -176.123 km,
 y -2277.678 km) is 294.27005 m/yr in the viewer and from `gdallocationinfo`.
 
+**Method comparison (beta)** (`mbCompareTable` in `massBudget.js`, floating `#mbCompare`, moved and resized by
+`floatingPlot`): rows are the estimates (GRACE per source, ICESat-2 mass, input-output per SMB model in `mbTot`), the
+technique means and the reconciled mean ± the standard error of the technique means; columns the ticked all/region/basin
+areas. Trends use `mbTrend` (the Trends fit option) for the cumulative curves and the mean of the annual SMB - D for
+input-output; an estimate counts only when its points span the period (0.25 yr slack monthly, 0.75 yr annual). The
+series come from `mbGracePts`, `mbIs2MassPts` and `mbPreBalance`, shared with `mbAreaSeries`, so they do not depend on
+the plot's variables or rate window. Test: `tests/mbCompare.test.mjs`.
+
 **Flux gates** (Mass budget, `massBudget.js`; the flux and polygon helpers in `fluxGate.js`): Draw gate uses an OL
 Draw LineString (map clicks are ignored while drawing); +part adds a line to the gate; a Modify on the parts edits
 them. Each part is extended along its end segments (`extendPart`) to the outer ring of the basin holding the first
