@@ -494,10 +494,10 @@ total also holds the peripheral ice caps, which have no gates); basins without a
 or drawn is computed on the fly from the velocity collection on the map, as before. The totals are rebuilt whenever an
 annual mosaic is added (Documents/grimpPolarViewer.md).
 
-**GRACE (Greenland, beta).** Tick **GRACE** for the GRACE/GRACE-FO mass change since 2020.0 (Gt, GIA removed with ICE-6G_D)
-of all of Greenland and the regions, from three solutions in one color: JPL mascons (solid) and GSFC mascons (dashed),
-which include the peripheral glaciers and ice caps, and COST-G GravIS (dotted; all of Greenland only), which leaves
-them out. GRACE resolves about 300 km, so it is not shown for basins or gates. It shares ICESat-2's mass axis and rate
+**GRACE (beta).** Tick **GRACE** for the GRACE/GRACE-FO mass change since 2020.0 (Gt, GIA removed with ICE-6G_D)
+of all of Greenland and the regions, or the grounded Antarctic ice sheet and East, West and the Peninsula, from three solutions in one color: JPL mascons (solid) and GSFC mascons (dashed),
+which in Greenland include the peripheral glaciers and ice caps, and COST-G GravIS (dotted; the ice sheet total only),
+which in Greenland leaves them out. Antarctic GIA is large and uncertain, and all three use the same model. GRACE resolves about 300 km, so it is not shown for basins or gates. It shares ICESat-2's mass axis and rate
 window (ticking it switches ICESat-2 to mass; choosing an ICESat-2 volume unticks it); a 12-month rate compares
 directly with the mass balance. The 2017-2018 gap between the missions is left open. The totals are made offline by
 `tools/makeGraceTotals.py`; display only.

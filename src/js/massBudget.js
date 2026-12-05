@@ -17,7 +17,7 @@
 // gate as drawn (gateCatchment in fluxGate.js). The discharge is through the extended (or drawn) lines. Basins, regions and Greenland use totals summed offline (tools/makeSmbBasinTotals.py --model mar,
 // makeAtl15Layers.py totals); a gate's area is summed here, every cell by its true area (regionSum), as is the flux
 // (gateFlux, true lengths).
-// GRACE/GRACE-FO (tools/makeGraceTotals.py): the monthly mass change since 2020.0 of all of Greenland and its regions from
+// GRACE/GRACE-FO (tools/makeGraceTotals.py): the monthly mass change since 2020.0 of the ice sheet and its regions from
 // three solutions (JPL and GSFC mascons, COST-G GravIS), one color, a dash each; only for those areas, since GRACE resolves
 // about 300 km, coarser than a basin. It shares ICESat-2's axis and rate window (so it needs ICESat-2's mass mode).
 // Display only: MAR, ATL15, GRACE and BedMachine are not GrIMP products, so nothing here is exported.
@@ -33,10 +33,11 @@ const mbSheets = {
     grace: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/grace/grace-gl-massTotals.json', is2: mbIs2Urls('gl', 'ATL15_GL_0332_1mo_2.5km_006_02'),
     regions: Object.fromEntries(Object.entries({ NW: 'north-west', NO: 'north', NE: 'north-east', CE: 'central east', SE: 'south-east', SW: 'south-west', CW: 'central west' }).map(([k, v]) => [k, `Region ${k} (${v})`])) },
   'EPSG:3031': { mar: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/mar-smb-ant/mar-smb-ant-basinTotals.json',
-    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant-basinTotals.json', all: 'All of Antarctica (grounded)', is2: mbIs2Urls('aa', 'ATL15_AA_0332_1mo_2.5km_006_03'),
+    racmo: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/racmo-smb-ant/racmo-smb-ant-basinTotals.json', all: 'All of Antarctica (grounded)',
+    grace: 'https://s3.kopah.uw.edu/ianj-grimp/public/display/grace/grace-aa-massTotals.json', is2: mbIs2Urls('aa', 'ATL15_AA_0332_1mo_2.5km_006_03'),
     regions: { East: 'East Antarctica', West: 'West Antarctica', Peninsula: 'Antarctic Peninsula' }, shelves: 'Ice shelves' },
 };
-const mbVars = [['discharge', 'discharge'], ['smb', 'SMB'], ['ablation', 'ablation'], ['balance', 'mass balance (SMB − discharge)'], ['icesat', 'ICESat-2:'], ['grace', 'GRACE (beta; Greenland, regions)']];
+const mbVars = [['discharge', 'discharge'], ['smb', 'SMB'], ['ablation', 'ablation'], ['balance', 'mass balance (SMB − discharge)'], ['icesat', 'ICESat-2:'], ['grace', 'GRACE (beta; ice sheet, regions)']];
 // In the plot each area has its pane and each variable its color (discharge: its gate's, as on the map; mass balance:
 // the text color, thick); discharge and mass balance, at the product dates, are marked with dots.
 const mbStyle = { discharge: { marker: 'circle' }, smb: { color: '#009e73' }, ablation: { color: '#8c510a' },
@@ -831,7 +832,7 @@ $('mbVars').replaceChildren(...mbVars.map(([v, label]) => {
     if (v === 'grace' && box.checked && mbIs2Kind !== 'm') { mbIs2Kind = 'm'; $('mbIs2Mode').value = `m${mbIs2Rate}`; }  // GRACE is mass: ICESat-2 too, same window
     mbRefresh();
   };
-  if (v === 'grace') lab.title = 'Beta. GRACE/GRACE-FO mass change since 2020.0 (Gt; GIA removed with ICE-6G_D) of all of Greenland and its regions only: GRACE resolves about 300 km, coarser than a basin. Three solutions in one color: JPL mascons (solid) and GSFC mascons (dashed), which include the peripheral glaciers and ice caps, and COST-G GravIS (dotted), the ice sheet. It shares ICESat-2\'s mass axis and rate window (choosing an ICESat-2 volume unticks it); the 2017-2018 gap between the missions is left open';
+  if (v === 'grace') lab.title = 'Beta. GRACE/GRACE-FO mass change since 2020.0 (Gt; GIA removed with ICE-6G_D, which is uncertain in Antarctica) of the ice sheet and its regions only: GRACE resolves about 300 km, coarser than a basin. Three solutions in one color: JPL mascons (solid) and GSFC mascons (dashed), which in Greenland include the peripheral glaciers and ice caps, and COST-G GravIS (dotted; total only), in Greenland the ice sheet alone. It shares ICESat-2\'s mass axis and rate window (choosing an ICESat-2 volume unticks it); the 2017-2018 gap between the missions is left open';
   lab.querySelector('span').textContent = label;
   if (v === 'icesat') {  // what to plot: the volume change, or its rate over a window
     const sel = document.createElement('select'); sel.id = 'mbIs2Mode'; sel.style.width = 'auto';
