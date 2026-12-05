@@ -234,6 +234,9 @@ product's date range, one color per point.
 
 - **Add points**, then click the map; each click adds a numbered marker. Collapsing the section, or
   clicking **Done adding**, stops adding.
+- Drag a marker to move its point (any time, not only while adding): its series is read again at the new
+  spot, keeping its number and color. Its earlier catalogs' series and ITS_LIVE values, which belonged to
+  the old spot, are dropped (ITS_LIVE is read again when ticked).
 - **Load points** reads a CSV or text file of positions, for extracting values at many sites:
   `lat`/`lon` columns (preferred), or `x`/`y` in the map's projection (`x_km`/`y_km`, `x_m`/`y_m`, or
   `x`/`y`, taken as metres when larger than 20000). The header is optional; without one, two numbers

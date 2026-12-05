@@ -17,11 +17,25 @@ function tsColorNext(c = tsColorCounts()) {
   return x;
 }
 const tsSource = new ol.source.Vector();
-map.addLayer(new ol.layer.Vector({ source: tsSource, zIndex: 6, style: f => f.getGeometry().getType() !== 'Point' ? tsAreaStyle(f) : new ol.style.Style({
+const tsLayer = new ol.layer.Vector({ source: tsSource, zIndex: 6, style: f => f.getGeometry().getType() !== 'Point' ? tsAreaStyle(f) : new ol.style.Style({
   image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: f.get('color') + (f.get('off') ? '59' : '') }),  // faded while hidden
     stroke: new ol.style.Stroke({ color: f.get('off') ? '#ffffff88' : '#ffffff', width: 2 }) }),
   text: new ol.style.Text({ text: f.get('tag'), offsetY: -15, font: '700 12px sans-serif',
-    fill: new ol.style.Fill({ color: '#ffffff' }), stroke: new ol.style.Stroke({ color: '#000000', width: 3 }) }) }) }));
+    fill: new ol.style.Fill({ color: '#ffffff' }), stroke: new ol.style.Stroke({ color: '#000000', width: 3 }) }) }) });
+map.addLayer(tsLayer);
+// Drag a point's marker to move it: its series is read again at the new spot. Values that belonged to
+// the old spot (earlier catalogs' series, ITS_LIVE) are dropped. Shapes move in Digitize, not here.
+const tsDrag = new ol.interaction.Translate({ layers: [tsLayer], hitTolerance: 4, filter: f => f.getGeometry().getType() === 'Point' });
+map.addInteraction(tsDrag);
+map.getInteractions().on(['add', 'remove'], () => tsDrag.setActive(!map.getInteractions().getArray().some(i => i instanceof ol.interaction.Draw)));  // not while drawing
+tsDrag.on('translateend', e => {
+  for (const f of e.features.getArray()) {
+    const p = tsPoints.find(q => q.feature === f);
+    if (!p) continue;
+    p.coord = f.getGeometry().getCoordinates(); p.layers = []; p.its = null; p.itsKey = null;
+    tsKey = ''; selectSiteAt([p.coord]); refreshTs();
+  }
+});
 // a shape's outline in its series color (dashed), with its number inside
 const tsAreaStyle = f => new ol.style.Style({ stroke: new ol.style.Stroke({ color: f.get('color') + (f.get('off') ? '59' : ''), width: 2.5, lineDash: [7, 5] }),
   geometry: f.getGeometry(), text: new ol.style.Text({ text: f.get('tag'), font: '700 13px sans-serif', overflow: true,

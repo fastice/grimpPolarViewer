@@ -588,7 +588,7 @@ function clearTsPoints() {
 function setTsMode(on) {
   tsMode = on;
   $('tsAdd').textContent = on ? 'Done adding' : 'Add points';
-  $('tsNote').textContent = on ? 'Click the map to add points; each click plots that spot.' : $('tsNote').textContent;
+  $('tsNote').textContent = on ? 'Click the map to add points; each click plots that spot. Drag a point to move it.' : $('tsNote').textContent;
   if (on) stopDraw();
 }
 
