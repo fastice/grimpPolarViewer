@@ -19,6 +19,7 @@ const presets = [
   ['NSIDC-0715 GrIMP DEM v2, 30 m (2008-2020 imagery)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0715/v02/nsidc-0715.parquet', 'N', 'DEM, bed and masks'],
   ['NSIDC-0714 GIMP land ice / ocean mask, 15 m (2000, 2015, 2020)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0714/v01/nsidc-0714.parquet', 'N', 'DEM, bed and masks'],
   ['Greenland BedMachine v7: thickness, bed, surface (150 m)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-greenland/v7/bedmachine-greenland.parquet', 'N', 'DEM, bed and masks'],
+  ['BETA: Antarctica NISAR velocity, 500 m (Jun 2025-Nov 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/nisar-ant-vel/beta/nisar-ant-vel-beta.parquet', 'S', 'Velocity'],
   ['Amundsen Sea (PIG) S1 quarterly velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/quarterly/ase-quarterly.parquet', 'S', 'Velocity'],
   ['Amundsen Sea (PIG) S1 annual velocity (2015-2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/annual/ase-annual.parquet', 'S', 'Velocity'],
   ['Antarctica NISAR gamma0 25 m (Aug-Sep 2026)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/nisar-gcov-ant-25m.parquet', 'S', 'Images'],
@@ -31,7 +32,7 @@ const presets = [
   ['Antarctica BedMachine v4.1: thickness, bed, surface (500 m)', 'https://s3.kopah.uw.edu/ianj-grimp/public/display/bedmachine-antarctica/v4.1/bedmachine-antarctica.parquet', 'S', 'DEM, bed and masks'],
 ];
 let hemi = 'N';
-// The collection a hemisphere opens on: Greenland's annual velocity mosaics, else the hemisphere's first.
+// The collection a hemisphere opens on: Greenland's annual velocity mosaics, else the hemisphere's first (Antarctica: the NISAR beta map).
 const defaultPreset = h => presets.find(p => p[2] === h && /^NSIDC-0725 annual velocity/.test(p[0])) || presets.find(p => p[2] === h);
 const displayOnlyRe = /\/public\/display\/(bedmachine-|(racmo|mar)-smb(-ant)?\/|atl15-)/;
 // Go to: well-known glaciers and regions per hemisphere [name, lon, lat, half-width of the view in km]. The
