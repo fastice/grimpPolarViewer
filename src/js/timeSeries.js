@@ -25,10 +25,10 @@ const tsLayer = new ol.layer.Vector({ source: tsSource, zIndex: 6, style: f => f
 map.addLayer(tsLayer);
 // Drag a point's marker to move it: its series is read again at the new spot. Values that belonged to
 // the old spot (earlier catalogs' series, ITS_LIVE) are dropped. Shapes move in Digitize, not here.
-const tsDrag = new ol.interaction.Translate({ layers: [tsLayer], hitTolerance: 4, filter: f => f.getGeometry().getType() === 'Point' });
-map.addInteraction(tsDrag);
-map.getInteractions().on(['add', 'remove'], () => tsDrag.setActive(!map.getInteractions().getArray().some(i => i instanceof ol.interaction.Draw)));  // not while drawing
-tsDrag.on('translateend', e => {
+const tsPointDrag = new ol.interaction.Translate({ layers: [tsLayer], hitTolerance: 4, filter: f => f.getGeometry().getType() === 'Point' });
+map.addInteraction(tsPointDrag);
+map.getInteractions().on(['add', 'remove'], () => tsPointDrag.setActive(!map.getInteractions().getArray().some(i => i instanceof ol.interaction.Draw)));  // not while drawing
+tsPointDrag.on('translateend', e => {
   for (const f of e.features.getArray()) {
     const p = tsPoints.find(q => q.feature === f);
     if (!p) continue;

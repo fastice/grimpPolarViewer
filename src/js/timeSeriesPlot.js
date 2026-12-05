@@ -101,7 +101,7 @@ function drawTsPlot(canvas = $('tsCanvas'), scale = canvas.ownerDocument.default
       + (selected && yearsShown.includes(midYear(selected)) ? `; ${midYear(selected)} on top (${fmtDate(selected.start)} shown)` : '') : '');
   plotAutoText('tsTitle', head1);
   const head2 = itsOn && !title ? `ITS_LIVE (grey): pairs${+$('tsItsDt').value < 1e5 ? ` up to ${$('tsItsDt').value} d` : ''}` : '';
-  const R = 14, L0 = 44, titleMax = Math.max(60, W - R - L0 - (!scr && !plotSt.tsLegend ? 0 : (scr ? 30 * tsPoints.length + 22 : 18 * tsPoints.length + 16) * plotK()));
+  const R = 14, L0 = 44, titleMax = Math.max(60, !scr && !plotSt.tsLegend ? W - R - L0 : tsLegendStart(canvas, W, R) - L0 - (scr ? 30 * tsPoints.length - 8 : 18 * tsPoints.length - 10) * plotK());
   ctx.font = plotFont(12); ctx.fillStyle = fg; ctx.textBaseline = 'middle';
   const split = head2 && ctx.measureText(`${head1}; ${head2}`).width > titleMax, hy = split ? 16 * k : 0;  // hy: height of the extra line
   const catLegend = ovAll.length && (scr || plotSt.tsLegend);
@@ -423,11 +423,20 @@ function tsVisible() { const v = tsPoints.filter(p => !p.off); return v.length ?
 // Legend: point numbers in their colors (shapes A1, A2, ... in squares), each with an x (screen only). A click on a number hides or shows
 // that point's series (faded number and map marker), on its x removes the point from the map and plot.
 let tsLegendHits = [];
+// x of the rightmost legend entry's center: on screen, left of the plot's own buttons (pop out, close and
+// clear, close x) wherever they sit; in saved plots, near the right edge.
+function tsLegendStart(canvas, W, R) {
+  const k = plotK();
+  if (canvas !== $('tsCanvas')) return W - R - 26 * k;
+  const left = Math.min(...['tsPop', 'tsKill', 'tsHide'].map(id => $(id).getBoundingClientRect()).filter(b => b.width).map(b => b.left))
+    - canvas.getBoundingClientRect().left;
+  return Number.isFinite(left) && left > 0 ? left - 22 * k : W - R - 42 * k;  // room for the entry's remove x
+}
 function drawTsLegend(ctx, canvas, W, R, itsOn) {
   const onScreen = canvas === $('tsCanvas'), { muted } = plotColors(), k = plotK();
   if (!onScreen && !plotSt.tsLegend) return;  // Plot style: no legend in saved plots
   ctx.textBaseline = 'middle';
-  let lx = W - R - (onScreen ? 42 : 26) * k;  // on screen, clear of the plot's own close x
+  let lx = tsLegendStart(canvas, W, R);
   for (const p of [...tsPoints].reverse()) {
     ctx.globalAlpha = p.off ? 0.35 : 1;
     const w = (p.area ? 10 : 6) * k;  // half width: shapes get a wider square for their A
