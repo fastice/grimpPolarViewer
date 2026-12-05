@@ -28,7 +28,7 @@ These links only choose where to start. Once the viewer is open, switch to any o
 the **Collections** menu at the top of the panel, and between Greenland and Antarctica with the
 **Northern** / **Southern** buttons above it.
 
-**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (12 minutes, narrated, with captions and
+**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (13 minutes, narrated, with captions and
 chapters): collections, colors, the time bar, time-series and profile plots with trends and change, flow lines,
 Plot style, saving plot settings and Python, map layers, strain rates, figures, animation, swipe, sharing and
 embedding, place search, Measure and Digitize, download, Save for QGIS, surface mass balance, ICESat-2, the Mass budget
