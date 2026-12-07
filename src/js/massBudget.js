@@ -4,7 +4,7 @@
 // area upstream of it and, if ticked, its whole basin. Variables, as ticked: discharge through the gate (Gt/yr of ice,
 // for every velocity product of the collection on the map in the time-bar range; gates only), the MAR SMB and ablation
 // (runoff + evaporation/sublimation; Gt/yr per calendar year), the mass balance (SMB - discharge, at the discharge
-// dates; gates only) on the left axis, and the ICESat-2 ATL15 volume change since Jan 1, 2020 (km3, monthly) or the
+// dates, or against the mean SMB of years chosen (mbSmbMean), e.g. for a discharge past the SMB record; gates only) on the left axis, and the ICESat-2 ATL15 volume change since Jan 1, 2020 (km3, monthly) or the
 // mass change (Gt, firn-air corrected) on the right axis, or their rates over a window (km3/yr right, Gt/yr left).
 // Ticked areas are outlined on the map in their colors; in the plot each has its own pane (at most three; a basin and
 // its gates share one, solid, dashed and dotted in list order) and each variable a color. Clicking a legend entry hides or shows its curve.
@@ -436,17 +436,32 @@ function mbSmbAt(get, t) {
   const y = Math.floor(t - 0.5), a = get(y), b = get(y + 1), c = get(Math.floor(t));
   return Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * (t - 0.5 - y) : Number.isFinite(c) ? c : NaN;
 }
+// The years of the mean SMB the balance is taken against ([first, last], option ticked), else null (each year's SMB)
+const mbSmbMeanYears = () => {
+  if (!$('mbSmbMean').checked) return null;
+  const a = Math.round(+$('mbSmbMean0').value), b = Math.round(+$('mbSmbMean1').value);
+  return Number.isFinite(a) && Number.isFinite(b) && b >= a ? [a, b] : null;
+};
+// The SMB a balance at time t is taken against: the mean over those years (NaN if one is missing), else mbSmbAt
+function mbSmbFor(get, t, yrs = mbSmbMeanYears()) {
+  if (!yrs) return mbSmbAt(get, t);
+  let s = 0;
+  for (let y = yrs[0]; y <= yrs[1]; y++) s += get(y);
+  return s / (yrs[1] - yrs[0] + 1);
+}
 // An area's series of the ticked variables: { area, v (variable), pts [[decimal year, value]], right }.
 // An area row's precomputed discharge (the default gates on the annual mosaics; null without it) at the products'
 // mid-dates, and the balance against each SMB model's: all of Greenland's takes the models' whole SMB, peripheral ice caps
-// included (they have no gates), the ice sheet's (no ice caps) the sum of its basins.
-function mbPreBalance(a) {
+// included (they have no gates), the ice sheet's (no ice caps) the sum of its basins. annual: each year's SMB even when
+// the mean SMB option is ticked (the Method comparison's trends).
+function mbPreBalance(a, annual = false) {
   const D = !mbDis ? null : a.kind === 'all' || a.kind === 'sheet' ? mbDis.all : a.kind === 'region' ? mbDis.regions?.[a.key] : mbDis.basins[a.k]?.gated ? mbDis.basins[a.k].discharge : null;
   if (!D) return null;  // (the Amundsen Sea totals have basins only; a basin's year with too little velocity is null)
   const ts = mbDis.products.map(p => midYear({ start: Date.parse(p.start), end: Date.parse(p.end) + 864e5 }));
   const bal = Object.fromEntries(Object.entries(mbTot).map(([m, T]) => {
     const smb = a.kind === 'all' ? T.all : a.kind === 'sheet' ? mbSheetSum(T, 'total') : a.kind === 'region' ? T.regions[a.key] : mbBasinsOf(T)[a.k].total;
-    return [m, ts.map((t, i) => [t, D[i] == null ? NaN : mbSmbAt(y => smb[T.years.indexOf(y)], t) - D[i]]).filter(p => Number.isFinite(p[1]))];
+    const yrs = annual ? null : mbSmbMeanYears();
+    return [m, ts.map((t, i) => [t, D[i] == null ? NaN : mbSmbFor(y => smb[T.years.indexOf(y)], t, yrs) - D[i]]).filter(p => Number.isFinite(p[1]))];
   }));
   return { dis: ts.map((t, i) => [t, D[i]]).filter(p => p[1] != null), bal };
 }
@@ -479,7 +494,7 @@ function mbAreaSeries(a) {
       const S = g.mbSmb?.[m], A = g.mbAbl?.[m];
       add('smb', [...(S || [])].map(([y, v]) => [yr(y), v]).sort(byX), m);
       add('ablation', [...(A || [])].map(([y, v]) => [yr(y), v]).sort(byX), m);
-      add('balance', fl.map(([it, r]) => [midYear(it), mbSmbAt(y => S?.get(y), midYear(it)) - r.q]).filter(p => Number.isFinite(p[1])), m);
+      add('balance', fl.map(([it, r]) => [midYear(it), mbSmbFor(y => S?.get(y), midYear(it)) - r.q]).filter(p => Number.isFinite(p[1])), m);
     }
     if (mbIs2Kind === 'm') add('icesat', [...(g.mbIs2M || [])].map(([t, [v, e]]) => [decYear(Date.parse(t)), v, e]).sort(byX));
     else add('icesat', [...(g.mbIs2 || [])].map(([t, v]) => [decYear(Date.parse(t)), v]).sort(byX));
@@ -574,7 +589,10 @@ async function mbRefresh() {
   const pre = mbDis && viewCode === 'EPSG:3031' ? `Discharge and mass balance of the Amundsen Sea basins (${mbDis.basins.filter(b => b.gated).map(b => b.name).join(', ')}; in italics in the table, "precomputed" in the plot) are precomputed: the default gates (beta, ${mbDefGatesKm} km inland of the newest grounding line) on the ${mbDis.products.length} ASE annual mosaics, BedMachine Antarctica thickness (made ${mbDis.made}); a year is left out where velocity covers under 80% of a basin's gate. Pick one of these basins for its row. A gate's, picked or drawn, are computed here.`
     : mbDis ? `Discharge and mass balance of ${mbSheets[viewCode].all.replace(/^All of /, '')}, its regions and basins (in italics in the table, "precomputed" in the plot) are precomputed: the default gates (beta, ${mbDefGatesKm} km inland) on the ${mbDis.products.length} NSIDC-0725 annual mosaics, BedMachine thickness (made ${mbDis.made}); a gate's, picked or drawn, are computed here.`
     : 'Discharge and mass balance are for gates only.';
-  const notes = () => { if (!mbPick && !mbDrawI) $('mbNote').textContent = [pre, mbGateList.length ? mbBalanceNote : 'For a glacier\'s own discharge, draw a gate (Draw gate).', ...mbGateList.map(g => g.note || '')].filter(Boolean).join(' '); };
+  const my = mbSmbMeanYears(), sy = smbYears();
+  const meanNote = !my ? '' : my[0] < sy[0] || my[1] > sy[1] ? `The mean SMB's years (${my[0]}-${my[1]}) go past the SMB record (${sy[0]}-${sy[1]}), so there is no mass balance.`
+    : `Mass balance: SMB − discharge with the mean SMB of ${my[0]}-${my[1]} at every discharge date, not each year's (the Method comparison keeps each year's).`;
+  const notes = () => { if (!mbPick && !mbDrawI) $('mbNote').textContent = [pre, meanNote, mbGateList.length ? mbBalanceNote : 'For a glacier\'s own discharge, draw a gate (Draw gate).', ...mbGateList.map(g => g.note || '')].filter(Boolean).join(' '); };
   notes();
   // discharge again when the products in the time range change (another collection, or range)
   const key = mbFluxItems().map(it => it.id).join(',');
@@ -583,11 +601,11 @@ async function mbRefresh() {
   const gates = mbGateList.filter(g => mbOn.has(`g${g.n}`) && g.region);
   if (gates.length) {
     const ds = gates.flatMap(g => [...(g.flux?.keys() || [])].map(it => Math.floor(midYear(it))));
-    const sy = smbYears();
     let y0 = ds.length ? Math.min(...ds) : sy[0], y1 = ds.length ? Math.max(...ds) : sy[1];
     if (ds.length && mbVarOn.has('icesat')) { y0 = Math.min(y0, 2019); y1 = Math.max(y1, 2025); }
     const years = [];
-    for (let y = Math.max(y0 - 1, sy[0]); y <= Math.min(y1 + 1, sy[1]); y++) years.push(y);  // a year each side: mbSmbAt
+    for (let y = Math.max(y0 - 1, sy[0]); y <= Math.min(y1 + 1, sy[1]); y++) years.push(y);  // a year each side: mbSmbAt; and the mean SMB's years
+    if (my) for (let y = Math.max(my[0], sy[0]); y <= Math.min(my[1], sy[1]); y++) if (!years.includes(y)) years.push(y);
     $('mbNote').textContent = 'Summing the area upstream of the gates...';
     try { await Promise.all(gates.map(g => mbGateData(g, years))); } catch (e) { console.error(e); $('mbNote').textContent = `Could not sum the upstream area: ${e?.message || e}`; return; }
     if (token !== mbToken) return;
@@ -674,7 +692,7 @@ function mbCompareTable() {
   const alt = est('Altimetry (ICESat-2)', a => slope(mbIs2MassPts(a)));
   rows[rows.length - 1].cls = 'tech';
   const io = Object.keys(mbTot).map(m => est(`Input–output, ${m === 'mar' ? 'MAR' : smbModels[viewCode].racmo.name}`, a => {
-    const q = inP(mbPreBalance(a)?.bal[m] || []); return spans(q, 0.75) ? mean(q.map(p => p[1])) : NaN;
+    const q = inP(mbPreBalance(a, true)?.bal[m] || []); return spans(q, 0.75) ? mean(q.map(p => p[1])) : NaN;
   }));
   const iom = tech('Input–output (mean)', io);
   const recon = areas.map((_, i) => { const t = [gmb[i], alt[i], iom[i]].filter(Number.isFinite), m = mean(t);
@@ -968,13 +986,14 @@ $('mbCanvas').onclick = e => {  // a legend entry hides or shows its curve
 function mbShareState() {
   if (!mbSheets[viewCode] || (!mbGateList.length && !mbPicked.length && $('mbPlot').hidden && $('mbCompare').hidden)) return null;
   return { g: mbGateList.map(g => [g.n, g.parts.map(p => p.map(q => q.map(Math.round))), ...(g.def ? [g.defIdx] : [])]), p: [...mbPicked], on: [...mbOn], v: [...mbVarOn], off: [...mbOff],
-    i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', mn: $('mbMean').checked ? 1 : 0, s: $('mbPlot').hidden ? 0 : 1, gb: 1,
+    i: `${mbIs2Kind}${mbIs2Rate}`, m: mbModelsOn(), ...(mbSmbMeanYears() ? { sm: mbSmbMeanYears() } : {}), a: mbGateMode(), t: $('mbTrend').checked ? $('mbTrendFit').value : '', mn: $('mbMean').checked ? 1 : 0, s: $('mbPlot').hidden ? 0 : 1, gb: 1,
     ...($('mbCompare').hidden ? {} : { c: [+$('mbCompareFrom').value, +$('mbCompareTo').value] }) };
 }
 async function mbShareRestore(st) {
   try {
     $('mbSec').open = true;
     for (const m of ['mar', 'racmo']) $(`mbModel_${m}`).checked = (st.m?.length ? st.m : ['mar']).includes(m);
+    if (st.sm) { $('mbSmbMean').checked = true; [$('mbSmbMean0').value, $('mbSmbMean1').value] = st.sm; }
     if (st.a) $('mbGateMode').value = st.a;
     if (st.v) { mbVarOn.clear(); st.v.forEach(v => mbVarOn.add(v)); for (const b of document.querySelectorAll('#mbVars input')) b.checked = mbVarOn.has(b.dataset.v); }
     if (st.i) { mbIs2Kind = st.i[0]; mbIs2Rate = +st.i.slice(1); $('mbIs2Mode').value = st.i; }
@@ -997,6 +1016,7 @@ async function mbShareRestore(st) {
 function mbShowPlot(show) { $('mbPlot').hidden = !show; $('mbShow').textContent = show ? 'Hide plot' : 'Show plot'; if (show) mbDraw(); }
 $('mbShow').onclick = () => mbShowPlot($('mbPlot').hidden);
 $('mbTrend').onchange = $('mbMean').onchange = () => mbDraw();
+$('mbSmbMean').onchange = $('mbSmbMean0').onchange = $('mbSmbMean1').onchange = () => mbRefresh();
 $('mbTrendFit').onchange = () => { mbDraw(); mbCompareTable(); };
 $('mbCompareBtn').onclick = () => mbShowCompare($('mbCompare').hidden);
 $('mbCompareHide').onclick = () => mbShowCompare(false);

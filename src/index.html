@@ -118,6 +118,8 @@
       <div class="row"><span class="lab" style="margin:0;flex:none">SMB model</span>
         <label class="optrow"><input id="mbModel_mar" type="checkbox" checked> MAR v3.14</label>
         <label class="optrow"><input id="mbModel_racmo" type="checkbox"> <span id="mbRacmoName">RACMO</span></label></div>
+      <div class="row"><label class="optrow" title="The mass balance (SMB − discharge) against the mean SMB of these years instead of each year's SMB, e.g. for a discharge past the end of the SMB record"><input id="mbSmbMean" type="checkbox"> Mass balance with the mean SMB of</label>
+        <input id="mbSmbMean0" type="number" step="1" value="1979" style="width:5em" aria-label="First year of the mean SMB"> to <input id="mbSmbMean1" type="number" step="1" value="2008" style="width:5em" aria-label="Last year of the mean SMB"></div>
       <div class="row"><label class="lab" for="mbGateMode" style="margin:0;flex:none">Gate area</label>
         <select id="mbGateMode" style="width:auto"><option value="basin" selected>basin above the gate</option><option value="flow">flow-traced catchment</option></select></div>
       <table id="mbTable" class="numTable"><thead><tr><th></th><th>Area (Gt/yr)</th><th class="num" id="mbColYear"></th><th class="num" id="mbColMean"></th><th></th></tr></thead><tbody id="mbAreas"></tbody></table>
