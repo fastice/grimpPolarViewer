@@ -18,6 +18,9 @@ const is2M = await get('https://s3.kopah.uw.edu/ianj-grimp/public/display/atl15-
 const mb = () => p.evaluate(() => window.grimpViewer.mb());
 await p.$eval('#mbSec', e => { e.open = true; });
 await until(() => window.grimpViewer.mb().loaded, 120);
+// these checks are of MAR (RACMO is the Antarctic default): MAR only
+await p.click('#mbModel_mar'); await p.click('#mbModel_racmo'); await sleep(500);
+await until(() => window.grimpViewer.mb().loaded, 120);
 const keys = (await p.$$eval('#mbAreas input', b => b.map(x => x.dataset.key))).join();
 const is2Hidden = await p.evaluate(() => document.querySelector('#mbVars input[data-v="icesat"]').closest('label').hidden);
 check('section in Antarctica: the grounded ice sheet, East/Peninsula/West, ice shelves; ICESat-2', keys === 'all,East,Peninsula,West,shelves' && !is2Hidden, keys);

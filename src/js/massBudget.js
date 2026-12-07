@@ -58,6 +58,7 @@ const mbMinCover = 0.8;  // a gate's date needs velocity over this fraction of i
 const mbMaxDates = 150;  // discharge for at most this many products (the newest in the time range)
 let mbDis = null;  // precomputed discharge (Greenland: tools/makeDischargeTotals.py), for the area rows
 let mbGrace = null;  // GRACE totals (tools/makeGraceTotals.py)
+let mbModelSheet = null;  // the ice sheet the SMB model ticks were last defaulted for
 let mbMar = null, mbIs2 = null, mbLoading = null, mbLoadCode = null, mbSheet = null, mbPick = false, mbHover = null, mbGeom = null, mbToken = 0, mbIs2Rate = 0, mbIs2Mass = null, mbIs2Kind = 'v';
 let mbDrawI = null, mbDrawGate = null, mbGateN = 0, mbLegendHits = [], mbTrends = [], mbMeans = [];
 const mbPicked = [];  // basin indices into data/greenlandBasins.json (antarcticBoundaries.json glacierBasins), in the order picked
@@ -380,6 +381,8 @@ async function mbGateFlux(g) {
 const mbGateMode = () => $('mbGateMode').value;
 // the SMB models ticked (at least one): MAR and/or RACMO; their totals in mbTot, mbMar the first's (names, years)
 const mbModelsOn = () => ['mar', 'racmo'].filter(m => $(`mbModel_${m}`).checked);
+// The SMB model ticked by default: RACMO in Antarctica (MAR's SMB is several times RACMO's in some basins there), else MAR
+const mbDefModels = () => viewCode === 'EPSG:3031' ? ['racmo'] : ['mar'];
 let mbTot = {};
 // The area upstream, once per gate shape, mode and product: the catchment traced down the newest velocity product in
 // the time range (the ice whose flow, v at every cell, crosses the gate), then in basin mode the piece of the basin,
@@ -581,6 +584,11 @@ async function mbRefresh() {
   const gr = $('mbVars').querySelector('input[data-v="grace"]')?.closest('label');
   if (gr) gr.hidden = !mbSheets[viewCode].grace;
   $('mbRacmoName').textContent = smbModels[viewCode].racmo.name;  // the hemisphere's RACMO
+  if (mbModelSheet !== viewCode) {  // another ice sheet: its default SMB model
+    mbModelSheet = viewCode;
+    for (const m of ['mar', 'racmo']) $(`mbModel_${m}`).checked = mbDefModels().includes(m);
+    mbMar = null; mbTot = {}; mbLoading = null; mbLoadCode = null;
+  }
   if (!mbMar) { mbLoad(); return; }
   const token = ++mbToken;
   mbTable(); mbGateFeatures(); mbOutline();
@@ -992,7 +1000,8 @@ function mbShareState() {
 async function mbShareRestore(st) {
   try {
     $('mbSec').open = true;
-    for (const m of ['mar', 'racmo']) $(`mbModel_${m}`).checked = (st.m?.length ? st.m : ['mar']).includes(m);
+    for (const m of ['mar', 'racmo']) $(`mbModel_${m}`).checked = (st.m?.length ? st.m : mbDefModels()).includes(m);
+    mbModelSheet = viewCode;  // the link's models, not the default
     if (st.sm) { $('mbSmbMean').checked = true; [$('mbSmbMean0').value, $('mbSmbMean1').value] = st.sm; }
     if (st.a) $('mbGateMode').value = st.a;
     if (st.v) { mbVarOn.clear(); st.v.forEach(v => mbVarOn.add(v)); for (const b of document.querySelectorAll('#mbVars input')) b.checked = mbVarOn.has(b.dataset.v); }

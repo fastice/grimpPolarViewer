@@ -14,6 +14,9 @@ if (local) {
 }
 await p.$eval('#mbSec', e => { e.open = true; });
 await until(() => window.grimpViewer.mb().loaded, 120);
+// these checks are of MAR (RACMO is the Antarctic default): MAR only
+await p.click('#mbModel_mar'); await p.click('#mbModel_racmo'); await sleep(500);
+await until(() => window.grimpViewer.mb().loaded, 120);
 await zoomTo(p, await toMap(p, -104, -76), 600e3);
 await p.click('#mbPickBtn');
 await until(() => window.grimpViewer.map.getLayers().getArray().some(l => l.getVisible() && l.getSource?.()?.getFeatures?.().some(f => f.get('kind') === 'glacierBasins')));
