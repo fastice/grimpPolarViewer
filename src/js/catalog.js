@@ -153,6 +153,7 @@ async function loadCatalog(href, push = true, file = null) {
   }
   if (sv?.area && !siteMode) { areaBox = sv.area; areaSource.addFeature(new ol.Feature(ol.geom.Polygon.fromExtent(areaBox))); areaChanged(); }
   if (sv?.fig) { setFigBox(sv.fig, true); $('figSec').open = true; }
+  if (sv?.d3) d3Start(sv.d3);
   if (sv?.sw) {  // the shared date is set before the swipe is drawn, so the oldest date never shows first
     $('swOn').checked = true; $('swRef').replaceChildren(new Option('', sv.sw)); $('swRef').value = sv.sw;
     if (sv.swx) swipeAt = Math.min(0.98, Math.max(0.02, sv.swx));

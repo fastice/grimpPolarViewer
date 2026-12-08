@@ -430,6 +430,7 @@ function shareUrl(anim, plot = false) {
   if (rasterLayer.getOpacity() < 1) q.set('op', rasterLayer.getOpacity());
   const off = ['base', 'coast', 'foot'].filter(k => !$(`${k}On`).checked);
   if (off.length) q.set('off', off.join(','));
+  if (d3) q.set('d3', d3ShareParam());  // the 3D view open: reopened with its settings
   const bgIt = $('bgColl').value && bgItems[+$('bgItem').value];
   q.set('bg', bgIt ? $('bgColl').value.split('/').pop() : 'none');
   if (bgIt) q.set('bgi', bgIt.id);

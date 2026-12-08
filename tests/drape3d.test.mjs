@@ -1,6 +1,6 @@
 // 3D view (Greenland annual, Jakobshavn): "Show this map in 3D" drapes the map over the GrIMP DEM; the view is drawn,
 // typed azimuth, tilt and vertical exaggeration change it, BedMachine's bed shows under a see-through surface or takes
-// the map, the surface or bed can be colored by height, opt-in flow dots move over it, a drag of the view updates the azimuth and tilt boxes, and Close removes
+// the map, the surface or bed can be colored by height, opt-in flow traces move over it, a drag of the view updates the azimuth and tilt boxes, and Close removes
 // it. Also on a phone.
 import { openViewer, catalogs, check, toMap, zoomTo, hidden, text, sleep, shot, finish } from './lib.mjs';
 
@@ -62,10 +62,10 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
   check(`${tag}the surface colored by height: the view changes`, !(await hidden(p, 'd3Legend')) && diff(bc, sc) > k * 3, diff(bc, sc));
   if (!phone) await shot(p, 'drape3dSurfaceColors');
   await p.select('#d3Mode', 'surface');
-  check(`${tag}Flow dots offered for a velocity product`, !(await hidden(p, 'd3DotsRow')));
+  check(`${tag}Flow traces offered for a velocity product`, !(await hidden(p, 'd3DotsRow')));
   await p.click('#d3DotsOn'); await sleep(2500);
   const m1 = await pixels(p); await sleep(700); const m2 = await pixels(p);
-  check(`${tag}ticked, the dots move`, diff(m1, m2) > 0.3, diff(m1, m2));
+  check(`${tag}ticked, the traces move`, diff(m1, m2) > k * 0.3, diff(m1, m2));
   if (!phone) await shot(p, 'drape3dDots');
   await p.click('#d3DotsOn'); await sleep(500);
   const s1 = await pixels(p); await sleep(700); const s2 = await pixels(p);
@@ -77,6 +77,12 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     const az = await p.$eval('#d3Az', e => +e.value);
     check('a drag turns the view and updates the azimuth box', az !== 120, az);
   }
+  const z0 = await pixels(p); await p.click('#d3ZoomIn'); await p.click('#d3ZoomIn'); await sleep(300);
+  const z1 = await pixels(p);
+  check(`${tag}+ zooms in (the view changes)`, diff(z0, z1) > k * 3, diff(z0, z1));
+  await p.click('#d3ZoomOut'); await p.click('#d3ZoomOut'); await sleep(300);
+  if (phone) { await p.click('#d3Toggle'); await sleep(200);
+    check('phone: + and - stay shown with the settings folded', await p.$eval('#d3ZoomIn', e => e.offsetParent !== null) && !(await p.$eval('#d3Az', e => e.offsetParent !== null))); }
   await p.click('#d3Close'); await sleep(300);
   check(`${tag}Close removes the view`, await hidden(p, 'd3View'));
   if (phone) await finish(browser); else await browser.close();

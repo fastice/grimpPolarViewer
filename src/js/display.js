@@ -4,7 +4,7 @@ let startAsset = new URL(location.href).searchParams.get('asset');
 // to the first catalog loaded.
 const startParams = new URL(location.href).searchParams;
 const numList = (s, n = 2) => { const v = s.split(',').map(Number); return v.length === n && v.every(Number.isFinite) ? v : null; };
-let startView = ['item', 'x', 't0', 'pts', 'dg', 'area', 'anim', 'pf', 'flow', 'fig', 'sw', 'mk', 'mb'].some(k => startParams.has(k)) ? {
+let startView = ['item', 'x', 't0', 'pts', 'dg', 'area', 'anim', 'pf', 'flow', 'fig', 'sw', 'mk', 'mb', 'd3'].some(k => startParams.has(k)) ? {
   item: startParams.get('item'),
   center: numList(`${startParams.get('x')},${startParams.get('y')}`), zoom: +startParams.get('z') || null,
   t0: startParams.get('t0'), t1: startParams.get('t1'),
@@ -20,6 +20,7 @@ let startView = ['item', 'x', 't0', 'pts', 'dg', 'area', 'anim', 'pf', 'flow', '
   sw: startParams.get('sw'), swx: +startParams.get('swx') || null,  // swipe date (item id) and handle (fraction of the map width)
   mk: numList(startParams.get('mk') || ''), mkl: startParams.get('mkl') || '',  // searched place's marker and label
   mb: (() => { try { return JSON.parse(startParams.get('mb')); } catch (e) { return null; } })(),  // the Mass budget (mbShareState)
+  d3: startParams.get('d3'),  // the 3D view's settings (d3ShareParam)
 } : null;
 // Year ranges of the glacier fronts and dated grounding lines, applied when their sliders are built.
 const startYears = { fronts: numList(startParams.get('fy') || ''), gl: numList(startParams.get('gy') || '') };
