@@ -1,0 +1,75 @@
+// 3D view (Greenland annual, Jakobshavn): "Show this map in 3D" drapes the map over the GrIMP DEM; the view is drawn,
+// typed azimuth, tilt and vertical exaggeration change it, BedMachine's bed shows under a see-through surface or takes
+// the map, the surface or bed can be colored by height, opt-in flow dots move over it, a drag of the view updates the azimuth and tilt boxes, and Close removes
+// it. Also on a phone.
+import { openViewer, catalogs, check, toMap, zoomTo, hidden, text, sleep, shot, finish } from './lib.mjs';
+
+const until = async (p, fn, secs = 120) => { for (let i = 0; i < secs; i++) { if (await p.evaluate(fn).catch(() => false)) return true; await sleep(1000); } return false; };
+const pixels = p => p.evaluate(() => { const c = document.getElementById('d3Canvas'), x = document.createElement('canvas'); x.width = 64; x.height = 48;
+  const g = x.getContext('2d'); g.drawImage(c, 0, 0, 64, 48); return Array.from(g.getImageData(0, 0, 64, 48).data); });
+const spread = a => { let lo = 255, hi = 0; for (let i = 0; i < a.length; i += 4) { const v = a[i] + a[i + 1] + a[i + 2]; lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo; };
+const diff = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
+  const phone = !!opts.mobile, tag = phone ? 'phone: ' : '', k = phone ? 0.25 : 1;  // the phone's view is smaller: smaller changes
+  const { browser, page: p } = await openViewer(catalogs.glAnnual, opts);
+  if (phone) await p.evaluate(() => document.getElementById('panelToggle').click());
+  await zoomTo(p, await toMap(p, -49.6, 69.15), 60e3); await sleep(3000);
+  check(`${tag}the 3D view section is shown in Greenland`, !(await hidden(p, 'd3Sec')));
+  await p.evaluate(() => { document.getElementById('d3Sec').open = true; document.getElementById('d3Show').click(); });
+  const ok = await until(p, () => /DEM cells/.test(document.getElementById('d3Note').textContent) || /Could not/.test(document.getElementById('d3Note').textContent));
+  check(`${tag}the view is made`, ok && /DEM cells/.test(await text(p, 'd3Note')) && !(await hidden(p, 'd3View')), await text(p, 'd3Note'));
+  await sleep(500);
+  const a = await pixels(p);
+  check(`${tag}the view is drawn (not blank)`, spread(a) > 100, spread(a));
+  await shot(p, phone ? 'drape3dPhone' : 'drape3d');
+  await p.$eval('#d3Az', e => { e.value = 120; e.dispatchEvent(new Event('input')); }); await sleep(300);
+  const b = await pixels(p);
+  check(`${tag}a typed azimuth turns the view`, diff(a, b) > 5, diff(a, b));
+  await p.$eval('#d3Ex', e => { e.value = 20; e.dispatchEvent(new Event('input')); }); await p.$eval('#d3Tilt', e => { e.value = 70; e.dispatchEvent(new Event('input')); }); await sleep(300);
+  const c = await pixels(p);
+  check(`${tag}typed tilt and exaggeration change it`, diff(b, c) > k * 5, diff(b, c));
+  check(`${tag}the bed is read and moved to the DEM's heights`, /Bed: BedMachine Greenland v7, raised -?\d+ m/.test(await text(p, 'd3Note')), await text(p, 'd3Note'));
+  await p.select('#d3Mode', 'both'); await sleep(300);
+  const d = await pixels(p);
+  check(`${tag}the surface over the bed: opacity shown, the view changes`, !(await hidden(p, 'd3OpRow')) && diff(c, d) > k * 3, diff(c, d));
+  await shot(p, phone ? 'drape3dBedPhone' : 'drape3dBed');
+  await p.$eval('#d3Op', e => { e.value = 0.2; e.dispatchEvent(new Event('input')); }); await sleep(300);
+  const f = await pixels(p);
+  check(`${tag}a lower opacity shows more of the bed`, diff(d, f) > k * 2, diff(d, f));
+  await p.$eval('#d3Raise', e => { e.value = 500; e.dispatchEvent(new Event('input')); }); await sleep(300);
+  const r5 = await pixels(p);
+  check(`${tag}raising the surface pulls it off the bed`, !(await hidden(p, 'd3RaiseRow')) && diff(f, r5) > k * 2, diff(f, r5));
+  if (!phone) await shot(p, 'drape3dRaised');
+  await p.$eval('#d3Raise', e => { e.value = 0; e.dispatchEvent(new Event('input')); }); await sleep(300);
+  await p.select('#d3Mode', 'bed'); await sleep(300);
+  const g = await pixels(p);
+  check(`${tag}the map on the bed: opacity and color bar hidden, the view changes`, (await hidden(p, 'd3OpRow')) && (await hidden(p, 'd3RaiseRow')) && (await hidden(p, 'd3Legend')) && diff(f, g) > k * 3, diff(f, g));
+  if (!phone) await shot(p, 'drape3dOnBed');
+  await p.select('#d3Mode', 'bedColors'); await sleep(300);
+  const bc = await pixels(p);
+  check(`${tag}the bed colored by height: its color bar shown, the view changes`, !(await hidden(p, 'd3Legend')) && diff(g, bc) > k * 3, diff(g, bc));
+  if (!phone) await shot(p, 'drape3dBedColors');
+  await p.select('#d3Mode', 'surfaceColors'); await sleep(300);
+  const sc = await pixels(p);
+  check(`${tag}the surface colored by height: the view changes`, !(await hidden(p, 'd3Legend')) && diff(bc, sc) > k * 3, diff(bc, sc));
+  if (!phone) await shot(p, 'drape3dSurfaceColors');
+  await p.select('#d3Mode', 'surface');
+  check(`${tag}Flow dots offered for a velocity product`, !(await hidden(p, 'd3DotsRow')));
+  await p.click('#d3DotsOn'); await sleep(2500);
+  const m1 = await pixels(p); await sleep(700); const m2 = await pixels(p);
+  check(`${tag}ticked, the dots move`, diff(m1, m2) > 0.3, diff(m1, m2));
+  if (!phone) await shot(p, 'drape3dDots');
+  await p.click('#d3DotsOn'); await sleep(500);
+  const s1 = await pixels(p); await sleep(700); const s2 = await pixels(p);
+  check(`${tag}unticked, they stop`, diff(s1, s2) === 0, diff(s1, s2));
+  if (!phone) {
+    await shot(p, 'drape3dTurned');
+    const r = await p.$eval('#d3Canvas', e => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
+    await p.mouse.move(r[0], r[1]); await p.mouse.down(); await p.mouse.move(r[0] + 150, r[1] + 40, { steps: 10 }); await p.mouse.up(); await sleep(300);
+    const az = await p.$eval('#d3Az', e => +e.value);
+    check('a drag turns the view and updates the azimuth box', az !== 120, az);
+  }
+  await p.click('#d3Close'); await sleep(300);
+  check(`${tag}Close removes the view`, await hidden(p, 'd3View'));
+  if (phone) await finish(browser); else await browser.close();
+}

@@ -64,6 +64,7 @@ function cropWindow(level, org = origin) {
 
 function updateCropInfo() {
   $('cropSec').hidden = $('figSec').hidden = !selected;
+  d3Refresh();
   refreshAnimInfo();
   const sel = $('cropRes');
   $('boxInfo').textContent = cropBox ? `${((cropBox[2] - cropBox[0]) / 1000).toFixed(1)} x ${((cropBox[3] - cropBox[1]) / 1000).toFixed(1)} km` : '';

@@ -409,6 +409,14 @@
       <div id="figNote" class="note"></div>
     </div>
   </details>
+  <details id="d3Sec" class="block" hidden>
+    <summary>3D view</summary>
+    <div class="block-inner">
+      <button id="d3Show" type="button">Show this map in 3D</button>
+      <div class="note">The map as shown, draped over <span id="d3DemName"></span> for the area on screen.</div>
+      <div id="d3Note" class="note"></div>
+    </div>
+  </details>
   <details id="cropSec" class="block" hidden>
     <summary id="dlTitle">Download</summary>
     <div class="block-inner">
@@ -451,6 +459,17 @@
   <a id="embedOpen" target="_blank" rel="noopener" hidden>Open in the full viewer &#8599;</a>
   <div id="readout" class="readout" hidden><button id="roClose" type="button" hidden aria-label="Close the readout" title="Close">&times;</button><div id="roText"></div></div>
   <div id="mapfoot"><span id="pixRes" hidden></span></div>
+  <div id="d3View" hidden><canvas id="d3Canvas"></canvas>
+    <div class="d3Ctl"><label>Azimuth <input id="d3Az" type="number" step="5" value="0">&deg;</label>
+      <label>Tilt <input id="d3Tilt" type="number" min="0" max="89" step="5" value="50">&deg;</label>
+      <label>Vertical &times; <input id="d3Ex" type="number" min="0.1" step="any" value="5"></label>
+      <label>Show <select id="d3Mode"><option value="surface">the map on the surface</option><option value="surfaceColors">the surface colored by height</option>
+        <option value="both">the surface over the bed</option><option value="bed">the map on the bed</option><option value="bedColors">the bed colored by height</option></select></label>
+      <label id="d3OpRow" hidden>Surface opacity <input id="d3Op" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+      <label id="d3RaiseRow" hidden>Raise surface <input id="d3Raise" type="number" min="0" step="100" value="0"> m</label>
+      <label id="d3DotsRow" hidden><input id="d3DotsOn" type="checkbox"> Flow dots</label>
+      <button id="d3Save" type="button">Save PNG</button><button id="d3Close" type="button">Close</button></div>
+    <div id="d3Legend" hidden><div id="d3LegendBar"></div><div id="d3LegendTicks"></div><div class="d3LegendUnit">height above sea level (m)</div></div></div>
   <div id="mapBar" hidden><div id="mapBarRamp"></div><div id="mapBarTicks" hidden></div><div class="ends"><span id="mapBarMin"></span><span id="mapBarUnit"></span><span id="mapBarMax"></span></div></div>
   <div id="search" role="search" class="collapsed"><button id="searchOpen" type="button" aria-expanded="false" aria-controls="searchBox" title="Search places"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Search</span></button><input id="searchBox" type="search" placeholder="Search places" autocomplete="off" spellcheck="false" aria-label="Search places"><button id="searchClear" type="button" class="link" hidden aria-label="Clear the search">&times;</button>
     <ul id="searchResults" hidden></ul></div>
@@ -560,6 +579,7 @@
 <!-- @include js/frontPositions.js -->
 <!-- @include js/strain.js -->
 <!-- @include js/figure.js -->
+<!-- @include js/drape.js -->
 <!-- @include js/cite.js -->
 <!-- @include js/ui.js -->
 </script>
