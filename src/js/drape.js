@@ -178,7 +178,7 @@ async function d3Show() {
 // ice, more often the faster the ice (weighted by the square root of the speed). Each draws its last d3Trail
 // positions as a d3TraceWidth px line fading from 85% white to nothing behind it (white to black, added to the scene's colors), so a
 // streak's length shows its speed.
-const d3DotStep = 0.5, d3Trail = 30, d3TraceWidth = 1.2, d3DotMax = matchMedia('(pointer: coarse)').matches ? 700 : 2000;  // as thin and sparse as the map's
+const d3DotStep = 0.3, d3Trail = 50, d3TraceWidth = 1.2, d3DotMax = matchMedia('(pointer: coarse)').matches ? 700 : 2000;  // as thin and sparse as the map's
 async function d3Dots() {
   if (!d3) return;
   const on = $('d3DotsOn').checked && hasFlow(d3.it), was = d3;
