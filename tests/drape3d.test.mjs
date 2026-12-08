@@ -65,7 +65,7 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
   check(`${tag}Flow traces offered for a velocity product`, !(await hidden(p, 'd3DotsRow')));
   await p.click('#d3DotsOn'); await sleep(2500);
   const m1 = await pixels(p); await sleep(700); const m2 = await pixels(p);
-  check(`${tag}ticked, the traces move`, diff(m1, m2) > k * 0.1, diff(m1, m2));
+  check(`${tag}ticked, the traces move`, diff(m1, m2) > k * 0.03, diff(m1, m2));  // long trails: only their ends change a frame
   if (!phone) await shot(p, 'drape3dDots');
   await p.click('#d3DotsOn'); await sleep(500);
   const s1 = await pixels(p); await sleep(700); const s2 = await pixels(p);
