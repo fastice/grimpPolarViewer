@@ -192,8 +192,11 @@ const coastLayer = new ol.layer.Tile({ zIndex: 4 });
 // Reset view (under the zoom buttons): zoom out to the collection's footprints in the time range.
 const resetView = new ol.control.ZoomToExtent({ label: '\u2922', tipLabel: 'Reset view: zoom out to the whole collection' });
 resetView.handleZoomToExtent = () => fitFootprints(250);
+// Scale bar (bottom left): four black and white steps, 150-300 px long (two, 100-160 px, on a phone); "Scale bar" hides it.
+const scaleBar = new ol.control.ScaleLine({ target: 'mapfoot', bar: true,
+  ...(matchMedia('(max-width: 760px)').matches ? { steps: 2, minWidth: 100, maxWidth: 160 } : { steps: 4, minWidth: 150, maxWidth: 300 }) });
 const map = new ol.Map({ target: 'map', layers: [baseLayer, bgLayer, rasterLayer, nextLayer, footLayer, coastLayer],
-                         controls: ol.control.defaults.defaults({ attribution: false }).extend([new ol.control.ScaleLine({ target: 'mapfoot' }), resetView]) });
+                         controls: ol.control.defaults.defaults({ attribution: false }).extend([scaleBar, resetView]) });
 
 function gibs(code, layer, format) {
   return new ol.source.TileWMS({ url: `https://gibs.earthdata.nasa.gov/wms/${projDefs[code][1]}/best/wms.cgi`,

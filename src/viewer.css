@@ -201,7 +201,18 @@ button.link { background: none; border: 0; color: var(--accent); padding: 0; fon
 .ol-zoom-extent { top: 52px; left: 46px; }
 /* Scale bar and the pixel size of what is drawn, side by side at the bottom left of the map. */
 #mapfoot { position: absolute; left: 8px; bottom: 8px; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
-#mapfoot .ol-scale-line { position: static; }
+#mapfoot .ol-scale-bar { position: static; background: var(--tb-label-bg); border-radius: 4px; padding: 3px 22px 0 10px; }
+#mapfoot .ol-scale-bar-inner > div { height: 26px; }
+#mapfoot .ol-scale-step-text { top: 14px; bottom: auto; color: var(--tb-text); text-shadow: none; font: 10px/12px var(--font-mono); white-space: nowrap; }
+#mapfoot .ol-scale-bar[hidden] { display: none; }
+/* The color bar on the map, bottom right, on the same dark label background as the time bar. */
+#mapBar { position: absolute; right: 12px; bottom: 10px; width: 230px; max-width: 40%; padding: 6px 8px 4px; border-radius: 4px;
+          background: var(--tb-label-bg); color: var(--tb-text); font: 11px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; pointer-events: none; }
+#mapBarRamp { height: 10px; border-radius: 2px; border: 1px solid rgba(255,255,255,.35); }
+#mapBarTicks { position: relative; height: 13px; margin-top: 3px; }
+#mapBarTicks span { position: absolute; top: 1px; transform: translateX(-50%); }
+#mapBarTicks span::before { content: ''; position: absolute; left: 50%; top: -4px; height: 3px; border-left: 1px solid currentColor; }
+#mapBar .ends { display: flex; justify-content: space-between; gap: 6px; margin-top: 2px; }
 #pixRes { font: 11px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--tb-text);
           background: var(--tb-label-bg); border-radius: 4px; padding: 2px 6px; white-space: nowrap; order: 1; }
 #pixRes.past { background: var(--tb-hi); color: #111; font-weight: 600; }
@@ -254,6 +265,9 @@ body.embed #panelToggle { display: none; }
           background: var(--tb-label-bg); color: var(--tb-hi); box-shadow: 0 0 0 1px var(--tb-hi); }
 /* Phones: map on top, controls in a scrolling strip below it that Hide controls removes. */
 @media (max-width: 760px) {
+  /* the color bar narrower, at the top right under Search; the pixel size may wrap beside the scale bar */
+  #mapBar { right: 8px; top: 60px; bottom: auto; width: 150px; padding: 4px 6px 3px; font-size: 10px; }
+  #pixRes { white-space: normal; }
   body { flex-direction: column; }
   #mapwrap { flex: 1; min-height: 0; order: -1; }
   #panel { width: 100%; flex: none; max-height: 45vh; border-right: 0; border-top: 1px solid var(--line); }

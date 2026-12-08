@@ -159,6 +159,22 @@ function setStretch(dlo, dhi) {
   if (changed && saShown?.stack) drawStack();
 }
 
+// The color bar on the map (bottom right): a copy of the panel's, kept in step with it by watching the panel's;
+// "Color bar on the map" hides it, and it goes with the panel's for RGB images and class maps.
+function syncMapBar() {
+  const on = $('mapBarOn').checked && !$('legend').hidden && !$('stretchCtl').hidden;
+  $('mapBar').hidden = !on;
+  if (!on) return;
+  $('mapBarRamp').style.background = $('bar').style.background;
+  $('mapBarTicks').hidden = $('barTicks').hidden;
+  $('mapBarTicks').replaceChildren(...[...$('barTicks').children].map(s => s.cloneNode(true)));
+  $('mapBarMin').textContent = $('lmin').textContent; $('mapBarMax').textContent = $('lmax').textContent;
+  $('mapBarUnit').textContent = $('lunit').textContent.replace(' (log scale)', ', log');
+}
+new MutationObserver(syncMapBar).observe($('legend'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'hidden'] });
+$('mapBarOn').onchange = syncMapBar;
+$('scaleBarOn').onchange = () => { $('mapfoot').querySelector('.ol-scale-bar').hidden = !$('scaleBarOn').checked; };
+
 function setColormap(name) {
   if (classMode) return;
   if (frames.length) resetAnimation('The color map changed; load the frames again to use it.');
