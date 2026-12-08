@@ -19,6 +19,14 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
   const ok = await until(p, () => /DEM cells/.test(document.getElementById('d3Note').textContent) || /Could not/.test(document.getElementById('d3Note').textContent));
   check(`${tag}the view is made`, ok && /DEM cells/.test(await text(p, 'd3Note')) && !(await hidden(p, 'd3View')), await text(p, 'd3Note'));
   await sleep(500);
+  const lay = await p.evaluate(() => { const v = document.getElementById('d3View').getBoundingClientRect(), c = document.querySelector('.d3Ctl').getBoundingClientRect();
+    return { full: v.top <= 0 && v.left <= 0 && v.width >= innerWidth && v.height >= innerHeight, ctlH: Math.round(c.height), azShown: document.getElementById('d3Az').offsetParent !== null, vh: innerHeight }; });
+  if (phone) {
+    check('phone: the 3D view fills the screen, its controls folded to one short row', lay.full && !lay.azShown && lay.ctlH < 50, lay);
+    await shot(p, 'drape3dPhoneFolded');
+    await p.click('#d3Toggle'); await sleep(300);
+    check('phone: Controls unfolds the settings', await p.$eval('#d3Az', e => e.offsetParent !== null));
+  } else check('desktop: the settings start unfolded', lay.azShown, lay);
   const a = await pixels(p);
   check(`${tag}the view is drawn (not blank)`, spread(a) > 100, spread(a));
   await shot(p, phone ? 'drape3dPhone' : 'drape3d');

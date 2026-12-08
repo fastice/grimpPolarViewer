@@ -230,6 +230,13 @@ function d3Close() {
   d3 = null;
 }
 
+// Controls: fold the settings away (they start folded on a phone) to see more of the view
+function d3Fold(min) {
+  document.querySelector('.d3Ctl').classList.toggle('min', min);
+  $('d3Toggle').textContent = min ? 'Controls' : 'Hide controls'; $('d3Toggle').setAttribute('aria-expanded', String(!min));
+}
+d3Fold(phoneLayout.matches);
+$('d3Toggle').onclick = () => d3Fold(!document.querySelector('.d3Ctl').classList.contains('min'));
 $('d3Show').onclick = d3Show;
 $('d3Close').onclick = d3Close;
 $('d3Az').oninput = $('d3Tilt').oninput = d3Place;

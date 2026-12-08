@@ -460,7 +460,7 @@
   <div id="readout" class="readout" hidden><button id="roClose" type="button" hidden aria-label="Close the readout" title="Close">&times;</button><div id="roText"></div></div>
   <div id="mapfoot"><span id="pixRes" hidden></span></div>
   <div id="d3View" hidden><canvas id="d3Canvas"></canvas>
-    <div class="d3Ctl"><label>Azimuth <input id="d3Az" type="number" step="5" value="0">&deg;</label>
+    <div class="d3Ctl"><button id="d3Toggle" type="button" aria-expanded="true">Hide controls</button><label>Azimuth <input id="d3Az" type="number" step="5" value="0">&deg;</label>
       <label>Tilt <input id="d3Tilt" type="number" min="0" max="89" step="5" value="50">&deg;</label>
       <label>Vertical &times; <input id="d3Ex" type="number" min="0.1" step="any" value="5"></label>
       <label>Show <select id="d3Mode"><option value="surface">the map on the surface</option><option value="surfaceColors">the surface colored by height</option>
