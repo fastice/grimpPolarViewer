@@ -482,6 +482,14 @@ $('share').onclick = () => shareView(false, 'shareNote');
 $('animShare').onclick = () => shareView(true, 'animNote');
 $('shareQr').onclick = () => shareView(false, 'shareNote', true);
 $('shareEmbed').onclick = () => shareView(false, 'shareNote', false, true);
+// Clear map: clear every point and line on the map (time-series points, profile lines, gates and picked basins, measurements,
+// digitized shapes), asking first when digitized shapes would be lost
+$('clearMap').onclick = () => {
+  const n = dgSource.getFeatures().length;
+  if (n && !confirm(`This also deletes ${n} digitized shape${n > 1 ? 's' : ''}. Continue?`)) return;
+  for (const id of ['tsClear', 'pfClear', 'msClear', 'dgClear']) $(id).click();
+  if (mbGateList.length || mbPicked.length) $('mbKill').click();
+};
 $('animShareQr').onclick = () => shareView(true, 'animNote', true);
 // The same link as a QR code (white margin of 4 modules, as the standard asks), to scan with a phone or
 // put on a slide or poster. Very long links (many points) do not fit in a QR code.
