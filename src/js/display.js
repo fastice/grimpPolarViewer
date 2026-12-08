@@ -174,6 +174,25 @@ function syncMapBar() {
 }
 new MutationObserver(syncMapBar).observe($('legend'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'hidden'] });
 $('mapBarOn').onchange = syncMapBar;
+// Drag el (placed absolutely in its parent) with the mouse or a finger, kept inside the parent; it stays where it is
+// left until the page is reloaded
+function draggable(el) {
+  el.style.touchAction = 'none'; el.style.cursor = 'move'; el.title = 'Drag to move';
+  el.addEventListener('pointerdown', ev => {
+    if (ev.button) return;
+    const p = el.parentElement.getBoundingClientRect(), r = el.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+    const move = m => {
+      el.style.left = `${Math.min(p.width - r.width, Math.max(0, m.clientX - dx - p.left))}px`;
+      el.style.top = `${Math.min(p.height - r.height, Math.max(0, m.clientY - dy - p.top))}px`;
+      el.style.right = el.style.bottom = 'auto';
+    };
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+    el.setPointerCapture(ev.pointerId);
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    ev.preventDefault(); ev.stopPropagation();
+  });
+}
+draggable($('mapBar'));
 $('scaleBarOn').onchange = () => { $('mapfoot').querySelector('.ol-scale-bar').hidden = !$('scaleBarOn').checked; };
 
 function setColormap(name) {

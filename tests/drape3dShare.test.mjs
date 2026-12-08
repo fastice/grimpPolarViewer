@@ -13,10 +13,12 @@ const set = (id, v) => p.$eval('#' + id, (e, v) => { e.value = v; e.dispatchEven
 await set('d3Az', 140); await set('d3Tilt', 60); await set('d3Ex', 12); await p.select('#d3Mode', 'both'); await set('d3Raise', 400);
 await p.click('#d3DotsOn'); await p.click('#d3ZoomIn'); await sleep(500);
 const want = await settings(p);
-await p.click('#d3Share'); await sleep(500);
+await p.click('#d3Share');
+// read as soon as it shows: the note goes after 4 s, and drawing the traces in software keeps the test's page busy
+const said = await p.waitForFunction(() => document.getElementById('d3ShareNote').textContent, { timeout: 10000 }).then(h => h.jsonValue()).catch(() => '');
 const link = await p.evaluate(() => location.href);
 check('Share puts a link with the 3D settings in the address bar', /[?&]d3=140%2C60%2C12%2Cboth%2C[\d.]+%2C400%2C1%2C0\.8\d*/.test(link), link);
-check('and says so in the 3D bar', /Link copied|address bar/.test(await text(p, 'd3ShareNote')), await text(p, 'd3ShareNote'));
+check('and says so in the 3D bar', /Link copied|address bar/.test(said), said);
 await browser.close();
 const { browser: b2, page: q } = await openViewer(link.replace(/^.*[?&]href=([^&]*).*$/, (m, h) => decodeURIComponent(h)));
 await q.goto(link, { waitUntil: 'networkidle2', timeout: 120000 });

@@ -83,7 +83,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .d3ShareNote:empty { display: none; }
 .d3Ctl .d3Zoom { width: 2.2em; font-size: 16px; font-weight: 700; padding: 0; }  /* folded: only Controls, Save PNG and Close */
 #d3Legend { position: absolute; right: 12px; bottom: 10px; width: 230px; max-width: 45%; padding: 6px 10px 4px; border-radius: 4px;
-            background: var(--tb-label-bg); color: var(--tb-text); font: 11px/1.3 var(--font-mono); pointer-events: none; }
+            background: var(--tb-label-bg); color: var(--tb-text); font: 11px/1.3 var(--font-mono); }
 #d3LegendBar { height: 10px; border-radius: 2px; }
 #d3LegendTicks { position: relative; height: 14px; margin-top: 2px; }
 #d3LegendTicks span { position: absolute; transform: translateX(-50%); }
@@ -228,7 +228,7 @@ button.link { background: none; border: 0; color: var(--accent); padding: 0; fon
 #mapfoot .ol-scale-bar[hidden] { display: none; }
 /* The color bar on the map, bottom right, on the same dark label background as the time bar. */
 #mapBar { position: absolute; right: 12px; bottom: 10px; width: 230px; max-width: 40%; padding: 6px 8px 4px; border-radius: 4px;
-          background: var(--tb-label-bg); color: var(--tb-text); font: 11px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; pointer-events: none; }
+          background: var(--tb-label-bg); color: var(--tb-text); font: 11px/1.3 var(--font-mono); font-variant-numeric: tabular-nums; }
 #mapBarRamp { height: 10px; border-radius: 2px; border: 1px solid rgba(255,255,255,.35); }
 #mapBarTicks { position: relative; height: 13px; margin-top: 3px; }
 #mapBarTicks span { position: absolute; top: 1px; transform: translateX(-50%); }
@@ -289,6 +289,7 @@ body.embed #panelToggle { display: none; }
   /* the 3D view fills the whole screen, over the control panel too, its controls folded until asked for */
   #d3View { position: fixed; z-index: 1000; }
   .d3Ctl { top: 6px; left: 6px; right: 6px; padding: 4px 6px; gap: 4px 8px; font-size: 12px; }
+  .d3Ctl.min { gap: 4px 5px; } .d3Ctl.min button { padding-left: 7px; padding-right: 7px; } .d3Wide { display: none; }
   /* the color bar narrower, at the top right under Search; the pixel size may wrap beside the scale bar */
   #mapBar { right: 8px; top: 60px; bottom: auto; width: 150px; padding: 4px 6px 3px; font-size: 10px; }
   #pixRes { white-space: normal; }

@@ -20,7 +20,7 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
   check(`${tag}the view is made`, ok && /DEM cells/.test(await text(p, 'd3Note')) && !(await hidden(p, 'd3View')), await text(p, 'd3Note'));
   await sleep(500);
   const lay = await p.evaluate(() => { const v = document.getElementById('d3View').getBoundingClientRect(), c = document.querySelector('.d3Ctl').getBoundingClientRect();
-    return { full: v.top <= 0 && v.left <= 0 && v.width >= innerWidth && v.height >= innerHeight, ctlH: Math.round(c.height), azShown: document.getElementById('d3Az').offsetParent !== null, vh: innerHeight }; });
+    return { widths: [...document.querySelectorAll('.d3Ctl > button')].map(b => Math.round(b.getBoundingClientRect().width)), full: v.top <= 0 && v.left <= 0 && v.width >= innerWidth && v.height >= innerHeight, ctlH: Math.round(c.height), azShown: document.getElementById('d3Az').offsetParent !== null, vh: innerHeight }; });
   if (phone) {
     check('phone: the 3D view fills the screen, its controls folded to one short row', lay.full && !lay.azShown && lay.ctlH < 50, lay);
     await shot(p, 'drape3dPhoneFolded');
@@ -61,6 +61,14 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
   const sc = await pixels(p);
   check(`${tag}the surface colored by height: the view changes`, !(await hidden(p, 'd3Legend')) && diff(bc, sc) > k * 3, diff(bc, sc));
   if (!phone) await shot(p, 'drape3dSurfaceColors');
+  await p.$eval('#d3LegendOn', e => e.click()); await sleep(200);
+  const legendOff = await hidden(p, 'd3Legend');
+  await p.$eval('#d3LegendOn', e => e.click()); await sleep(200);
+  check(`${tag}Color bar hides and shows the color bar`, legendOff && !(await hidden(p, 'd3Legend')));
+  const lb = await p.$eval('#d3Legend', e => { const b = e.getBoundingClientRect(); return [b.left, b.top]; });
+  await p.mouse.move(lb[0] + 20, lb[1] + 8); await p.mouse.down(); await p.mouse.move(lb[0] - 80, lb[1] - 150, { steps: 5 }); await p.mouse.up(); await sleep(200);
+  const la = await p.$eval('#d3Legend', e => { const b = e.getBoundingClientRect(); return [b.left, b.top]; });
+  check(`${tag}a drag moves the color bar`, Math.abs(la[0] - lb[0] + 100) < 3 && Math.abs(la[1] - lb[1] + 158) < 3, { before: lb, after: la });
   await p.select('#d3Mode', 'surface');
   check(`${tag}Flow traces offered for a velocity product`, !(await hidden(p, 'd3DotsRow')));
   await p.click('#d3DotsOn'); await sleep(2500);
@@ -77,6 +85,21 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     const az = await p.$eval('#d3Az', e => +e.value);
     check('a drag turns the view and updates the azimuth box', az !== 120, az);
   }
+  // Sharpen: with most of the area in sight it asks to zoom in first; zoomed in, the view is made again for the part in
+  // sight, on finer DEM cells, at the same azimuth
+  const cellsOf = async () => +(/cells of (\d+) m/.exec(await text(p, 'd3Note')) || [])[1];
+  await p.$eval('#d3Tilt', e => { e.value = 20; e.dispatchEvent(new Event('input')); }); await sleep(300);
+  await p.click('#d3Sharpen'); await sleep(300);
+  check(`${tag}Sharpen with the whole area in sight asks to zoom in first`, /Zoom in first/.test(await text(p, 'd3ShareNote')), await text(p, 'd3ShareNote'));
+  const cells0 = await cellsOf(), az0 = await p.$eval('#d3Az', e => e.value);
+  for (let i = 0; i < (phone ? 10 : 5); i++) await p.click('#d3ZoomIn');  // a phone's narrow view starts farther back
+  await sleep(300); await p.click('#d3Sharpen'); await sleep(300);
+  const said = await text(p, 'd3ShareNote');
+  for (let i = 0; i < 120 && !(await cellsOf() < cells0); i++) await sleep(1000);
+  const cells1 = await cellsOf();
+  check(`${tag}zoomed in, Sharpen makes the part in sight on finer cells at the same azimuth`, cells1 < 0.8 * cells0 && !(await hidden(p, 'd3View')) && await p.$eval('#d3Az', e => e.value) === az0,
+    { said, cells0, cells1 });
+  if (!phone) await shot(p, 'drape3dSharpened');
   const z0 = await pixels(p); await p.click('#d3ZoomIn'); await p.click('#d3ZoomIn'); await sleep(300);
   const z1 = await pixels(p);
   check(`${tag}+ zooms in (the view changes)`, diff(z0, z1) > k * 3, diff(z0, z1));

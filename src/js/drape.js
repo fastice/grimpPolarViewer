@@ -66,7 +66,10 @@ function d3HeightLegend(lo, hi) {  // the color bar: lo (when below sea level) t
   const stops = d3Ramp.filter(([s]) => neg || s >= 0).map(([s, c], n) => `${hex(c)} ${at(s < 0 || (s === 0 && n < 3) ? s * neg : s * hi)}`);
   $('d3LegendBar').style.background = `linear-gradient(90deg, ${stops.join(', ')})`;
   const r = v => Math.round(v / 10) * 10;
-  $('d3LegendTicks').replaceChildren(...[...(neg ? [r(lo)] : []), 0, r(hi / 2), r(hi)].map(v => { const s = document.createElement('span'); s.textContent = v; s.style.left = at(v); return s; }));
+  // the ends, then 0 and the middle of the heights above it where they are not too near a label already kept
+  const f = v => (v + neg) / (neg + hi), ticks = [neg ? r(lo) : 0, r(hi)];
+  for (const v of [0, r(hi / 2)]) if (ticks.every(t => Math.abs(f(v) - f(t)) > 0.3)) ticks.push(v);  // room for 4 digits on a phone
+  $('d3LegendTicks').replaceChildren(...ticks.sort((a, b) => a - b).map(v => { const s = document.createElement('span'); s.textContent = v; s.style.left = at(v); return s; }));
 }
 // a W x H mesh of heights z (m, NaN for none), its z in km above lo
 function d3Mesh(w, h, W, H, z, lo, fill) {
@@ -84,7 +87,9 @@ function d3Apply() {
   const mode = d3.bed || !d3OnBed($('d3Mode').value) && $('d3Mode').value !== 'both' ? $('d3Mode').value : 'surface';
   const op = mode === 'both' ? +$('d3Op').value : 1;
   $('d3OpRow').hidden = $('d3RaiseRow').hidden = mode !== 'both';
-  $('d3Legend').hidden = !(mode === 'surfaceColors' || mode === 'bedColors' || mode === 'both');
+  const colors = mode === 'surfaceColors' || mode === 'bedColors' || mode === 'both';
+  $('d3LegendRow').hidden = !colors; $('d3Legend').hidden = !colors || !$('d3LegendOn').checked;
+  if (colors) d3HeightLegend(...d3.ranges[mode === 'surfaceColors' ? 'surface' : 'all']);
   d3.top.material = mode === 'surfaceColors' ? d3.topColors : d3.topMap;
   const m = d3.top.material;
   d3.top.visible = !d3OnBed(mode) && op > 0;
@@ -97,7 +102,7 @@ async function d3Show() {
   const note = t => { $('d3Note').textContent = t; };
   const [dem] = d3Dems[viewCode] || [], bm = bmItems[viewCode];
   if (!dem || !selected) return;
-  $('d3Show').disabled = true; note('Reading the DEM and the bed...');
+  $('d3Show').disabled = $('d3Sharpen').disabled = true; note('Reading the DEM and the bed...');
   try {
     await loadScript(threeUrl); await loadScript(orbitUrl);
     const size = map.getSize(), e = map.getView().calculateExtent(size), w = e[2] - e[0], h = e[3] - e[1];
@@ -154,14 +159,15 @@ async function d3Show() {
     renderer.setPixelRatio(window.devicePixelRatio || 1);
     const scene = new THREE.Scene(); scene.background = new THREE.Color(getComputedStyle(document.body).backgroundColor);
     const t = new THREE.CanvasTexture(tex); t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    // heights above the geoid (the DEM's less the bed's shift, when the bed gave one) for the colors, one scale for both
+    // heights above the geoid (the DEM's less the bed's shift, when the bed gave one) for the colors: the surface's
+    // over its own heights, the bed's over both (one scale for the surface over the bed)
     const geo = shift ?? 0, zs = Float32Array.from(z, (v, i) => (Number.isFinite(v) ? v : zFill[i]) - geo);
-    let cLo = 0, cHi = 1;
-    for (const v of zs) { cLo = Math.min(cLo, v); cHi = Math.max(cHi, v); }
+    let sLo = 0, sHi = 1;
+    for (const v of zs) { sLo = Math.min(sLo, v); sHi = Math.max(sHi, v); }
+    let cLo = sLo, cHi = sHi;
     if (bedZ) for (const v of bedZ) { cLo = Math.min(cLo, v - geo); cHi = Math.max(cHi, v - geo); }
-    d3HeightLegend(cLo, cHi);
     const topGeom = d3Mesh(w, h, W, H, z, lo, zFill), tc = new Float32Array(z.length * 3), c0 = new THREE.Color();
-    for (let i = 0; i < z.length; i++) d3HeightColor(zs[i], cLo, cHi, c0).toArray(tc, i * 3);
+    for (let i = 0; i < z.length; i++) d3HeightColor(zs[i], sLo, sHi, c0).toArray(tc, i * 3);
     topGeom.setAttribute('color', new THREE.BufferAttribute(tc, 3));
     const topMap = new THREE.MeshLambertMaterial({ map: t }), topColors = new THREE.MeshLambertMaterial({ vertexColors: true });
     const top = new THREE.Mesh(topGeom, topMap);
@@ -181,7 +187,7 @@ async function d3Show() {
     controls.maxPolarAngle = 89 * Math.PI / 180;
     controls.addEventListener('change', () => { d3FromCamera(); d3Draw(); });
     d3 = { renderer, scene, camera, controls, top, topMap, topColors, bed: bedMesh, bedMap, bedColors, tex: t, dist: 1, zoom: 1, wk: w / 1000, hk: h / 1000,
-      e, res, W, H, lo, zTop: Float32Array.from(z, (v, i) => Number.isFinite(v) ? v : zFill[i]), zBed: bedZ, it: selected, flow: null, dots: null, raf: 0,
+      e, res, W, H, lo, ranges: { surface: [sLo, sHi], all: [cLo, cHi] }, zTop: Float32Array.from(z, (v, i) => Number.isFinite(v) ? v : zFill[i]), zBed: bedZ, it: selected, flow: null, dots: null, raf: 0,
       name: `${selected.id}_${$('asset').value}_3d` };
     $('d3DotsRow').hidden = !hasFlow(selected);
     if (!$('d3Ex').dataset.typed) $('d3Ex').value = Math.min(50, Math.max(1, Math.round(Math.max(w, h) / 10 / Math.max(hi - lo, 1))));
@@ -193,7 +199,7 @@ async function d3Show() {
       + 'Drag to turn, right-drag to move, scroll to zoom.');
   } catch (err) {
     note(`Could not make the 3D view: ${err.message}`);
-  } finally { $('d3Show').disabled = false; }
+  } finally { $('d3Show').disabled = $('d3Sharpen').disabled = false; }
 }
 // Flow traces: white streaks drifting over the surface shown (or the bed) along the item's vx/vy, read on the DEM grid
 // when first ticked. Like the flow arrows, their speed goes with the log of the ice's (from arrowMinSpeed, still, to
@@ -279,9 +285,13 @@ function d3MoveDots(draw = true) {
     if (draw) for (let m = 0, c = n * seg * 6; m < seg; m++, c += 6) { const c0 = b * (1 - m / seg), c1 = b * (1 - (m + 1) / seg); col[c] = col[c + 1] = col[c + 2] = c0; col[c + 3] = col[c + 4] = col[c + 5] = c1; }
     const zb = (z[o] * (1 - fx) + z[o + 1] * fx) * (1 - fy) + (z[o + W] * (1 - fx) + z[o + W + 1] * fx) * fy;
     const h = q.hist, x = gx * sx - d3.wk / 2, y = d3.hk / 2 - gy * sy, zz = (zb - d3.lo) / 1000 * ex + lift;
-    if (q.fresh) { for (let m = 0; m < d3Trail * 3; m += 3) { h[m] = x; h[m + 1] = y; h[m + 2] = zz; } q.fresh = false; }
-    else { h.copyWithin(3, 0, seg * 3); h[0] = x; h[1] = y; h[2] = zz; }  // newest first
-    if (draw) for (let m = 0, c = n * seg * 6; m < seg * 3; m += 3, c += 6) { pos[c] = h[m]; pos[c + 1] = h[m + 1]; pos[c + 2] = h[m + 2]; pos[c + 3] = h[m + 3]; pos[c + 4] = h[m + 4]; pos[c + 5] = h[m + 5]; }
+    // the trail is a ring: the newest position at q.h, older ones before it
+    if (q.fresh) { for (let m = 0; m < d3Trail * 3; m += 3) { h[m] = x; h[m + 1] = y; h[m + 2] = zz; } q.h = 0; q.fresh = false; }
+    else { q.h = (q.h + 1) % d3Trail; h[q.h * 3] = x; h[q.h * 3 + 1] = y; h[q.h * 3 + 2] = zz; }
+    if (draw) for (let m = 0, c = n * seg * 6, a = q.h * 3; m < seg; m++, c += 6) {
+      const b = a ? a - 3 : seg * 3;
+      pos[c] = h[a]; pos[c + 1] = h[a + 1]; pos[c + 2] = h[a + 2]; pos[c + 3] = h[b]; pos[c + 4] = h[b + 1]; pos[c + 5] = h[b + 2]; a = b;
+    }
   });
   buf.needsUpdate = true; cbuf.needsUpdate = true;
 }
@@ -318,6 +328,28 @@ function d3Zoom(f) {
   d3.camera.position.sub(t).multiplyScalar(f).add(t);
   d3.controls.update(); d3FromCamera(); d3Draw();
 }
+// Sharpen: the 3D view made again for the part of the area in sight (where rays through a grid of points on the screen
+// meet the surface's median height), at the detail the DEM and the map have there; the 2D map moves to that part, and
+// the angles, vertical exaggeration, Show and flow traces are kept
+async function d3Sharpen() {
+  if (!d3) return;
+  const note = t => { $('d3ShareNote').textContent = t; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); }, ex = Math.max(0.1, +$('d3Ex').value || 1), e = d3.e, z = [];
+  for (let i = 0; i < d3.zTop.length; i += 7) z.push(d3.zTop[i]);
+  z.sort((a, b) => a - b);
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -((z[z.length >> 1] - d3.lo) / 1000 + d3Raised() / 1000) * ex);
+  const ray = new THREE.Raycaster(), hit = new THREE.Vector3(), cx = (e[0] + e[2]) / 2, cy = (e[1] + e[3]) / 2, b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+    ray.setFromCamera({ x: i / 4 - 1, y: j / 4 - 1 }, d3.camera);
+    if (!ray.ray.intersectPlane(plane, hit)) continue;
+    b[0] = Math.min(b[0], hit.x); b[1] = Math.min(b[1], hit.y); b[2] = Math.max(b[2], hit.x); b[3] = Math.max(b[3], hit.y);
+  }
+  const box = [Math.max(e[0], cx + b[0] * 1000), Math.max(e[1], cy + b[1] * 1000), Math.min(e[2], cx + b[2] * 1000), Math.min(e[3], cy + b[3] * 1000)];
+  if (!(box[2] > box[0] && box[3] > box[1])) return note('None of the area is in sight.');
+  if ((box[2] - box[0]) * (box[3] - box[1]) > 0.85 * (e[2] - e[0]) * (e[3] - e[1])) return note('Zoom in first (+, scroll or pinch): most of the area is in sight.');
+  $('d3Ex').dataset.typed = 1;
+  map.getView().fit(box, { size: map.getSize() });
+  await d3Show();
+}
 // Share: a link that reopens the map and, once it has drawn, this 3D view: azimuth, tilt, exaggeration, Show,
 // opacity, raise, flow traces and zoom (the d3 parameter)
 const d3ShareParam = () => [$('d3Az').value, $('d3Tilt').value, $('d3Ex').value, $('d3Mode').value, $('d3Op').value, $('d3Raise').value,
@@ -337,11 +369,13 @@ function d3Start(param) {
 $('d3Share').onclick = async () => { await shareView(false, 'd3ShareNote'); setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); };
 $('d3ZoomIn').onclick = () => d3Zoom(0.8);
 $('d3ZoomOut').onclick = () => d3Zoom(1.25);
+$('d3Sharpen').onclick = d3Sharpen;
 $('d3Show').onclick = d3Show;
 $('d3Close').onclick = d3Close;
 $('d3Az').oninput = $('d3Tilt').oninput = d3Place;
 $('d3Ex').oninput = () => { $('d3Ex').dataset.typed = 1; d3Exaggerate(); };
-$('d3Mode').onchange = $('d3Op').oninput = $('d3Raise').oninput = d3Apply;
+$('d3Mode').onchange = $('d3Op').oninput = $('d3Raise').oninput = $('d3LegendOn').onchange = d3Apply;
+draggable($('d3Legend'));
 $('d3DotsOn').onchange = d3Dots;
 $('d3Save').onclick = () => { if (d3) { d3Draw(); $('d3Canvas').toBlob(b => saveBlob(b, `${d3.name}.png`)); } };
 window.addEventListener('resize', d3Size);

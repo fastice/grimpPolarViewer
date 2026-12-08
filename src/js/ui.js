@@ -399,6 +399,8 @@ map.on('pointermove', e => {
 // the address bar and, where allowed, the clipboard.
 // Share this animation adds the area box and animation settings; the frames are loaded on request.
 const shareToggles = ['names', 'fronts', 'bounds', 'regions', 'gl', 'arrows', 'particles', 'contour', 'demContour', 'pfElev', 'pfBed'];  // optional layers: <key>On
+// the clipboard, given up on after 2 s (some browsers never answer when the page is not in front)
+const clipboardText = s => Promise.race([navigator.clipboard.writeText(s), new Promise((_, no) => setTimeout(() => no(new Error('no answer')), 2000))]);
 async function shareView(anim, note, qr = false, embed = false) {
   if (localCatalog) { $(note).textContent = 'This catalog is open from this computer, so a link cannot show it to anyone else.'; return; }
   const u = shareUrl(anim), q = u.searchParams;
@@ -408,12 +410,12 @@ async function shareView(anim, note, qr = false, embed = false) {
     q.set('embed', 1);
     const code = `<iframe src="${u.href.replace(/&/g, '&amp;')}" width="900" height="600" style="border:0" allowfullscreen title="GrIMP Polar Viewer"></iframe>`;
     let ok = false;
-    try { await navigator.clipboard.writeText(code); ok = true; } catch (e) { /* not allowed here */ }
+    try { await clipboardText(code); ok = true; } catch (e) { /* not allowed here */ }
     $(note).textContent = ok ? 'Embed code (an iframe of this view, map only) copied to the clipboard.' : `Embed code: ${code}`;
     return;
   }
   let copied = false;
-  try { await navigator.clipboard.writeText(u.href); copied = true; } catch (e) { /* not allowed here */ }
+  try { await clipboardText(u.href); copied = true; } catch (e) { /* not allowed here */ }
   $(note).textContent = copied ? 'Link copied to the clipboard (also in the address bar).' : 'Copy the link from the address bar.';
 }
 // the link to this view (with the animation's settings when anim, the plot style when plot)
