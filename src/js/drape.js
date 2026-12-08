@@ -176,9 +176,9 @@ async function d3Show() {
 // the 95th percentile of the speeds in view, d3DotStep cells a frame), so slow ice shows short streaks, not specks;
 // a particle lives particleLife frames, or until it leaves the data, then starts again at a random cell of moving
 // ice, more often the faster the ice (weighted by the square root of the speed). Each draws its last d3Trail
-// positions as a d3TraceWidth px line fading to nothing behind it (white to black, added to the scene's colors), so a
+// positions as a d3TraceWidth px line fading from 85% white to nothing behind it (white to black, added to the scene's colors), so a
 // streak's length shows its speed.
-const d3DotStep = 0.5, d3Trail = 20, d3TraceWidth = 2, d3DotMax = matchMedia('(pointer: coarse)').matches ? 1500 : 3000;
+const d3DotStep = 0.5, d3Trail = 30, d3TraceWidth = 1.2, d3DotMax = matchMedia('(pointer: coarse)').matches ? 700 : 2000;  // as thin and sparse as the map's
 async function d3Dots() {
   if (!d3) return;
   const on = $('d3DotsOn').checked && hasFlow(d3.it), was = d3;
@@ -202,7 +202,7 @@ async function d3Dots() {
     d3.flow = { vx, vy, moving, cum, logTop: Math.log(Math.max(sorted[Math.floor(0.95 * (sorted.length - 1))], 10 * arrowMinSpeed) / arrowMinSpeed) };
     const n = Math.min(d3DotMax, moving.length * 2), seg = d3Trail - 1, g = new THREE.LineSegmentsGeometry();
     const col = new Float32Array(n * seg * 6);
-    for (let q = 0; q < n; q++) for (let k = 0; k < seg; k++) for (let e = 0; e < 2; e++) col.fill(1 - (k + e) / seg, ((q * seg + k) * 2 + e) * 3, ((q * seg + k) * 2 + e + 1) * 3);
+    for (let q = 0; q < n; q++) for (let k = 0; k < seg; k++) for (let e = 0; e < 2; e++) col.fill(0.85 * (1 - (k + e) / seg), ((q * seg + k) * 2 + e) * 3, ((q * seg + k) * 2 + e + 1) * 3);
     g.setPositions(new Float32Array(n * seg * 6)); g.setColors(col);
     const m = new THREE.LineMaterial({ vertexColors: true, linewidth: d3TraceWidth * (window.devicePixelRatio || 1), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
     d3.renderer.getDrawingBufferSize(m.resolution);
