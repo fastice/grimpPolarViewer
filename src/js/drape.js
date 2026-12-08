@@ -225,7 +225,10 @@ function d3Spawn(q) {
 }
 function d3MoveDots() {
   const f = d3.flow, W = d3.W, H = d3.H, buf = d3.dots.geometry.attributes.instanceStart.data, pos = buf.array, ex = Math.max(0.1, +$('d3Ex').value || 1);
-  const z = d3OnBed($('d3Mode').value) && d3.zBed ? d3.zBed : d3.zTop, lift = d3.res / 1000 * 0.3 + d3Raised() / 1000 * ex, cell = d3.res / 1000;
+  // on the mesh: its vertices are the grid's cell centers, spaced wk / (W - 1) by hk / (H - 1), and heights between them
+  // are interpolated as the surface's; lifted 10 m (exaggerated) so the lines stay above it
+  const z = d3OnBed($('d3Mode').value) && d3.zBed ? d3.zBed : d3.zTop, lift = (10 + d3Raised()) / 1000 * ex;
+  const sx = d3.wk / (W - 1), sy = d3.hk / (H - 1);
   const seg = d3Trail - 1;
   d3.parts.forEach((q, n) => {
     let i = Math.floor(q.x), j = Math.floor(q.y), k = j * W + i;
@@ -235,8 +238,11 @@ function d3MoveDots() {
       const s = Math.hypot(u, v), step = s > arrowMinSpeed ? d3DotStep * Math.min(1.2, Math.log(s / arrowMinSpeed) / f.logTop) / s : 0;
       q.x += u * step; q.y -= v * step;  // map y is up, grid rows down
     }
-    i = Math.min(W - 1, Math.max(0, Math.floor(q.x))); j = Math.min(H - 1, Math.max(0, Math.floor(q.y)));
-    const h = q.hist, x = q.x * cell - d3.wk / 2, y = d3.hk / 2 - q.y * cell, zz = (z[j * W + i] - d3.lo) / 1000 * ex + lift;
+    const gx = Math.min(W - 1, Math.max(0, q.x - 0.5)), gy = Math.min(H - 1, Math.max(0, q.y - 0.5));
+    i = Math.min(W - 2, Math.floor(gx)); j = Math.min(H - 2, Math.floor(gy));
+    const fx = gx - i, fy = gy - j, o = j * W + i;
+    const zb = (z[o] * (1 - fx) + z[o + 1] * fx) * (1 - fy) + (z[o + W] * (1 - fx) + z[o + W + 1] * fx) * fy;
+    const h = q.hist, x = gx * sx - d3.wk / 2, y = d3.hk / 2 - gy * sy, zz = (zb - d3.lo) / 1000 * ex + lift;
     if (q.fresh) { for (let m = 0; m < d3Trail; m++) h.set([x, y, zz], m * 3); q.fresh = false; }
     else { h.copyWithin(3, 0, seg * 3); h[0] = x; h[1] = y; h[2] = zz; }  // newest first
     for (let m = 0; m < seg; m++) pos.set(h.subarray(m * 3, m * 3 + 6), (n * seg + m) * 6);
