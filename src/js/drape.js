@@ -13,7 +13,7 @@ const linesUrls = ['LineSegmentsGeometry', 'LineMaterial', 'LineSegments2'].map(
 const remaItem = { id: 'rema-dem', assets: { dem: { href: 'https://s3.kopah.uw.edu/ianj-grimp/public/rema/v2.0/REMA_32m_v2.0_dem.tif',
   'raster:bands': [{ nodata: -9999, unit: 'm' }] } } };
 const d3Dems = { 'EPSG:3413': [demItem, 'the GrIMP DEM (30 m)'], 'EPSG:3031': [remaItem, 'REMA v2.0 (32 m)'] };
-const d3TexScale = 2;  // the map texture's pixels per screen pixel
+const d3TexScale = 3;  // how much finer than on screen the map texture is drawn
 const d3Cells = matchMedia('(pointer: coarse)').matches ? 256 : 512;
 let d3 = null;  // { renderer, scene, camera, controls, top, topMap, topColors, bed, bedMap, bedColors, tex, dist, name, ... }
 
@@ -122,20 +122,29 @@ async function d3Show() {
       for (let i = 0; i < z.length; i++) bedZ[i] = Number.isFinite(bed[i]) ? bed[i] + shift : Number.isFinite(z[i]) ? z[i] : lo;
       for (let i = 0; i < z.length; i++) if (!Number.isFinite(z[i]) && Number.isFinite(bed[i]) && Number.isFinite(thk[i])) zFill[i] = Math.max(lo, bed[i] + thk[i] + shift);
     }
-    // the map as drawn now at d3TexScale times the screen's pixels (at most 4096 across): drawn k times larger at k
-    // times finer a resolution (as figure.js does), so its lines, a few pixels wide, are k times thinner on the surface
-    const view = map.getView(), was = { center: view.getCenter(), res: view.getResolution(), ratio: map.getPixelRatio() };
-    const px = Math.min(d3TexScale * was.ratio, 4096 / Math.max(...size)), k = Math.max(1, px / was.ratio), ratio = px / k;
+    // the map as drawn now: its imagery (layers below zIndex 3) as on screen, and its lines (outlines, coastlines,
+    // contours, arrows) over it drawn d3TexScale times larger at d3TexScale times finer a resolution (as figure.js
+    // does), so lines a few pixels wide are that much thinner on the surface, without reading that much more imagery;
+    // at most 4096 pixels across, the screen's pixel ratio giving way first (a phone's 3 would leave no room for k)
+    const view = map.getView(), was = { center: view.getCenter(), res: view.getResolution(), ratio: map.getPixelRatio() }, big = Math.max(...size);
+    const k = Math.max(1, Math.min(d3TexScale, 4096 / big)), ratio = Math.min(was.ratio, 4096 / (big * k)), px = k * ratio, r1 = Math.min(was.ratio, 4096 / big);
+    const shown = map.getLayers().getArray().filter(l => l.getVisible()), lines = shown.filter(l => l.getZIndex() >= 3), images = shown.filter(l => !lines.includes(l));
     const cover = document.createElement('div');
     cover.className = 'figCover'; cover.textContent = 'Making the 3D view...';
     $('mapwrap').append(cover);
-    let tex;
+    const tex = document.createElement('canvas'), tg = tex.getContext('2d');
+    tex.width = Math.round(size[0] * px); tex.height = Math.round(size[1] * px);
     try {
+      lines.forEach(l => l.setVisible(false));
+      await waitRender(120000);
+      tg.drawImage(compositeMap(Math.round(size[0] * r1), Math.round(size[1] * r1), r1, '#000000'), 0, 0, tex.width, tex.height);
+      lines.forEach(l => l.setVisible(true)); images.forEach(l => l.setVisible(false));
       map.setSize([Math.round(size[0] * k), Math.round(size[1] * k)]); map.setPixelRatio(ratio);
       view.setCenter(was.center); view.setResolution(was.res / k);
       await waitRender(120000);
-      tex = compositeMap(Math.round(size[0] * px), Math.round(size[1] * px), ratio, '#000000');
+      tg.drawImage(compositeMap(tex.width, tex.height, ratio, 'rgba(0, 0, 0, 0)'), 0, 0);
     } finally {
+      shown.forEach(l => l.setVisible(true));
       map.setPixelRatio(was.ratio); map.updateSize(); view.setCenter(was.center); view.setResolution(was.res);
       cover.remove();
     }
@@ -191,11 +200,11 @@ async function d3Show() {
 // the 95th percentile of the speeds in view, d3DotStep cells a frame), so slow ice shows short streaks, not specks;
 // the flow is interpolated between cells, so the streaks curve smoothly; a particle lives d3Life frames, or
 // until it leaves the data (where it stops), then starts again at a random cell of moving ice, more often the faster
-// the ice (weighted by the square root of the speed). Each draws its last d3Trail positions as a d3TraceWidth px line
+// the ice (weighted by the fourth root of the speed, so slow ice has its share). Each draws its last d3Trail positions as a d3TraceWidth px line
 // fading to nothing behind it (white to black, added to the scene's colors), brighter the faster the ice (d3DotDim
 // to 85% white) and faded in and out over d3DotFade frames at the start and end of its life, so none pops; a
 // streak's length shows its speed.
-const d3DotStep = 0.3, d3Trail = 120, d3Life = 300, d3TraceWidth = 1.2, d3DotDim = 0.25, d3DotFade = 20, d3DotMax = matchMedia('(pointer: coarse)').matches ? 400 : 1200;  // as thin and sparse as the map's
+const d3DotStep = 0.3, d3Trail = 120, d3Life = 300, d3TraceWidth = 1.2, d3DotDim = 0.4, d3DotFade = 20, d3DotMax = matchMedia('(pointer: coarse)').matches ? 600 : 1800;  // as thin and sparse as the map's
 async function d3Dots() {
   if (!d3) return;
   const on = $('d3DotsOn').checked && hasFlow(d3.it), was = d3;
@@ -213,7 +222,7 @@ async function d3Dots() {
     try { for (const u of linesUrls) await loadScript(u); } catch (err) { $('d3Note').textContent = `Could not load the traces (${err.message})`; return; }
     if (d3 !== was) return;
     const moving = [], speeds = [], cum = [];
-    for (let k = 0; k < vx.length; k++) { const s = Math.hypot(vx[k], vy[k]); if (s >= arrowMinSpeed) { moving.push(k); speeds.push(s); cum.push((cum[cum.length - 1] || 0) + Math.sqrt(s)); } }
+    for (let k = 0; k < vx.length; k++) { const s = Math.hypot(vx[k], vy[k]); if (s >= arrowMinSpeed) { moving.push(k); speeds.push(s); cum.push((cum[cum.length - 1] || 0) + Math.sqrt(Math.sqrt(s))); } }
     if (!moving.length) return;
     const sorted = [...speeds].sort((a, b) => a - b);
     d3.flow = { vx, vy, moving, cum, logTop: Math.log(Math.max(sorted[Math.floor(0.95 * (sorted.length - 1))], 10 * arrowMinSpeed) / arrowMinSpeed) };
@@ -225,7 +234,8 @@ async function d3Dots() {
     d3.dots.renderOrder = 2; d3.dots.frustumCulled = false;
     d3.parts = Array.from({ length: n }, () => d3Spawn({ age: Math.floor(Math.random() * d3Life), hist: new Float32Array(d3Trail * 3) }));
     d3.scene.add(d3.dots);
-    for (let t = 0; t < d3Trail; t++) d3MoveDots();  // shown with their trails already grown
+    for (let t = 1; t < d3Trail; t++) d3MoveDots(false);  // shown with their trails already grown
+    d3MoveDots();
     if (!$('d3DotsOn').checked) { d3.dots.visible = false; return; }
   }
   const frame = () => { d3MoveDots(); d3Draw(); d3.raf = requestAnimationFrame(frame); };
@@ -239,7 +249,7 @@ function d3Spawn(q) {
   q.x = k % d3.W + Math.random(); q.y = Math.floor(k / d3.W) + Math.random(); q.fresh = true;  // its trail starts here
   return q;
 }
-function d3MoveDots() {
+function d3MoveDots(draw = true) {
   const f = d3.flow, W = d3.W, H = d3.H, buf = d3.dots.geometry.attributes.instanceStart.data, pos = buf.array, ex = Math.max(0.1, +$('d3Ex').value || 1);
   const cbuf = d3.dots.geometry.attributes.instanceColorStart.data, col = cbuf.array;
   // on the mesh: its vertices are the grid's cell centers, spaced wk / (W - 1) by hk / (H - 1), and heights between them
@@ -266,12 +276,12 @@ function d3MoveDots() {
     }
     if (s) q.b = d3DotDim + (0.85 - d3DotDim) * Math.min(1, Math.max(0, Math.log(s / arrowMinSpeed) / f.logTop));
     const b = (q.b ?? d3DotDim) * Math.min(1, q.age / d3DotFade, (d3Life - q.age) / d3DotFade);
-    for (let m = 0, c = n * seg * 6; m < seg; m++, c += 6) { const c0 = b * (1 - m / seg), c1 = b * (1 - (m + 1) / seg); col[c] = col[c + 1] = col[c + 2] = c0; col[c + 3] = col[c + 4] = col[c + 5] = c1; }
+    if (draw) for (let m = 0, c = n * seg * 6; m < seg; m++, c += 6) { const c0 = b * (1 - m / seg), c1 = b * (1 - (m + 1) / seg); col[c] = col[c + 1] = col[c + 2] = c0; col[c + 3] = col[c + 4] = col[c + 5] = c1; }
     const zb = (z[o] * (1 - fx) + z[o + 1] * fx) * (1 - fy) + (z[o + W] * (1 - fx) + z[o + W + 1] * fx) * fy;
     const h = q.hist, x = gx * sx - d3.wk / 2, y = d3.hk / 2 - gy * sy, zz = (zb - d3.lo) / 1000 * ex + lift;
     if (q.fresh) { for (let m = 0; m < d3Trail * 3; m += 3) { h[m] = x; h[m + 1] = y; h[m + 2] = zz; } q.fresh = false; }
     else { h.copyWithin(3, 0, seg * 3); h[0] = x; h[1] = y; h[2] = zz; }  // newest first
-    for (let m = 0, c = n * seg * 6; m < seg * 3; m += 3, c += 6) { pos[c] = h[m]; pos[c + 1] = h[m + 1]; pos[c + 2] = h[m + 2]; pos[c + 3] = h[m + 3]; pos[c + 4] = h[m + 4]; pos[c + 5] = h[m + 5]; }
+    if (draw) for (let m = 0, c = n * seg * 6; m < seg * 3; m += 3, c += 6) { pos[c] = h[m]; pos[c + 1] = h[m + 1]; pos[c + 2] = h[m + 2]; pos[c + 3] = h[m + 3]; pos[c + 4] = h[m + 4]; pos[c + 5] = h[m + 5]; }
   });
   buf.needsUpdate = true; cbuf.needsUpdate = true;
 }
