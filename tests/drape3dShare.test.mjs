@@ -24,7 +24,7 @@ await p.click('#d3DotsOn'); await p.click('#d3ZoomIn'); await sleep(500);
 const want = await settings(p);
 await p.click('#d3Share');
 // read as soon as it shows: the note goes after 4 s, and drawing the traces in software keeps the test's page busy
-const said = await p.waitForFunction(() => document.getElementById('d3ShareNote').textContent, { timeout: 10000 }).then(h => h.jsonValue()).catch(() => '');
+const said = await p.waitForFunction(() => document.getElementById('d3ShareNote').textContent, { timeout: 20000, polling: 100 }).then(h => h.jsonValue()).catch(() => '');
 const link = await p.evaluate(() => location.href);
 check('Share puts a link with the 3D settings in the address bar', /[?&]d3=140%2C60%2C12%2Cboth%2C[\d.]+%2C400%2C1%2C0\.8\d*%2C2000%2C65%2C0\.5%2C[-\d.]+(~|%7E)[-\d.]+_[-\d.]+(~|%7E)[-\d.]+(&|$)/.test(link), link);
 check('and says so in the 3D bar', /Link copied|address bar/.test(said), said);

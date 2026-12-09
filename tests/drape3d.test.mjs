@@ -108,12 +108,17 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     const az = await p.$eval('#d3Az', e => +e.value);
     check('a drag turns the view and updates the azimuth box', az !== 120, az);
   }
-  // Sharpen: with most of the area in sight it asks to zoom in first; zoomed in, the view is made again for the part in
-  // sight, on finer DEM cells, at the same azimuth
+  // Sharpen: with most of the area in sight it makes the same area on twice the DEM cells, then (at the most) asks to
+  // zoom in first; zoomed in, the view is made again for the part in sight, on finer DEM cells, at the same azimuth
   const cellsOf = async () => +(/cells of (\d+) m/.exec(await text(p, 'd3Note')) || [])[1];
   await p.$eval('#d3Tilt', e => { e.value = 20; e.dispatchEvent(new Event('input')); }); await sleep(300);
+  const cellsA = await cellsOf();
   await p.click('#d3Sharpen'); await sleep(300);
-  check(`${tag}Sharpen with the whole area in sight asks to zoom in first`, /Zoom in first/.test(await text(p, 'd3ShareNote')), await text(p, 'd3ShareNote'));
+  for (let i = 0; i < 300 && !(await cellsOf() < cellsA); i++) await sleep(1000);
+  const cellsB = await cellsOf();
+  check(`${tag}Sharpen with the whole area in sight makes it on twice the DEM cells`, Math.abs(cellsB / cellsA - 0.5) < 0.02, { cellsA, cellsB });
+  await p.click('#d3Sharpen'); await sleep(300);
+  check(`${tag}again, at the most cells, it asks to zoom in first`, /Zoom in first|zoom in first/.test(await text(p, 'd3ShareNote')), await text(p, 'd3ShareNote'));
   const cells0 = await cellsOf(), az0 = await p.$eval('#d3Az', e => e.value);
   for (let i = 0; i < (phone ? 10 : 5); i++) await p.click('#d3ZoomIn');  // a phone's narrow view starts farther back
   await sleep(300); await p.click('#d3Sharpen'); await sleep(300);
@@ -137,14 +142,20 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     await p.click('#d3PathBtn'); await sleep(300);
     check('Draw path: three clicks on the surface and Done make a path, Fly offered', /^3 points/.test(drawn) && await text(p, 'd3PathBtn') === 'Clear path' && !(await hidden(p, 'd3Fly')), drawn);
     await shot(p, 'drape3dPath');
+    const h0 = await pixels(p); await p.click('#d3PathHide'); await sleep(300); const h1 = await pixels(p), hid = await text(p, 'd3PathHide');
+    await p.click('#d3PathHide'); await sleep(300);
+    check('Hide path hides it (the view changes) and offers Show path; again shows it', diff(h0, h1) > 0.02 && hid === 'Show path' && await text(p, 'd3PathHide') === 'Hide path', { d: diff(h0, h1), hid });
     const secs = await p.$eval('#d3RecSecs', e => +e.value), f0 = await pixels(p);
     await p.$eval('#d3RecSecs', e => { e.value = 2; }); await p.$eval('#d3DotsRow', e => { e.hidden = true; });  // no traces: see the Video checks
     await p.click('#d3Fly');
-    const seen = () => p.evaluate(() => ['d3Az', 'd3Fly', 'd3Rec', 'd3Close'].map(id => document.getElementById(id).offsetParent !== null));
+    const seen = () => p.evaluate(() => ['d3Az', 'd3Fly', 'd3Rec', 'd3Close', 'd3PathHide'].map(id => document.getElementById(id).offsetParent !== null));
     const midFly = await seen();
     const flew = await until(p, () => document.getElementById('d3Fly').textContent === 'Fly', 60), f1 = await pixels(p), tilt = await p.$eval('#d3Tilt', e => +e.value);
     const afterFly = await seen();
-    check('while flying only Stop shows; the controls come back when it ends', JSON.stringify(midFly) === '[false,true,false,false]' && JSON.stringify(afterFly) === '[true,true,true,true]', { midFly, afterFly });
+    await p.click('#d3Toggle'); await sleep(200); const foldedFly = await seen(); await p.click('#d3Fly'); const foldedStop = await seen();
+    await until(p, () => document.getElementById('d3Fly').textContent === 'Fly', 60); await p.click('#d3Toggle'); await sleep(200);
+    check('with the controls folded, Fly and its Stop still show', foldedFly[1] && foldedStop[1] && !foldedStop[0], { foldedFly, foldedStop });
+    check('while flying only Stop and Hide path show; the controls come back when it ends', JSON.stringify(midFly) === '[false,true,false,false,true]' && JSON.stringify(afterFly) === '[true,true,true,true,true]', { midFly, afterFly });
     check('Done sets the seconds from the path\'s length; Fly flies it: the view changes, looking forward and down', secs >= 10 && secs <= 120 && flew && diff(f0, f1) > 3 && tilt > 20 && tilt < 85, { secs, d: diff(f0, f1), tilt });
     await shot(p, 'drape3dFlown');
     await p.evaluate(() => { window.saved = null; });
@@ -155,7 +166,8 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     await p.click('#d3PathBtn'); await sleep(300);
     check('Clear path removes it', await text(p, 'd3PathBtn') === 'Draw path' && await hidden(p, 'd3Fly'));
     // a preset from the pull-down: the 3D view made again around it, Fly offered and the seconds set; Custom path drops it
-    const opts = await p.$$eval('#d3PathPick option', o => o.map(e => e.textContent));
+    const opts = await p.$$eval('#d3PathPick option', o => o.map(e => e.textContent)), cells = async () => (await text(p, 'd3Note')).replace(/\. .*/, ''), before = await cells();
+    const remade = () => p.waitForFunction(() => !document.getElementById('d3PathPick').disabled, { timeout: 300000, polling: 500 }).catch(() => {});
     await p.$eval('#d3RecSecs', e => { e.value = 1; });
     await p.select('#d3PathPick', 'NEGIS, interior to coast');
     await p.waitForFunction(() => !document.getElementById('d3PathPick').disabled, { timeout: 300000, polling: 500 }).catch(() => {});
@@ -163,8 +175,15 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     check('the pull-down lists Greenland\'s presets; NEGIS makes the view around it, Fly offered', opts.length === 5 && /DEM cells/.test(preset.note) && preset.secs >= 10
       && await text(p, 'd3PathBtn') === 'Clear path' && !(await hidden(p, 'd3Fly')), preset);
     await shot(p, 'drape3dPreset');
-    await p.select('#d3PathPick', ''); await sleep(300);
-    check('Custom path drops the preset', await text(p, 'd3PathBtn') === 'Draw path' && await hidden(p, 'd3Fly'));
+    await p.select('#d3PathPick', ''); await sleep(300); await remade();
+    const back = await cells();
+    check('Custom path drops the preset and goes back to the area before it', await text(p, 'd3PathBtn') === 'Draw path' && await hidden(p, 'd3Fly') && back === before, { before, back });
+    // a preset, then the 2D map moved elsewhere and Show: a fresh start, the path and pull-down reset
+    await p.select('#d3PathPick', 'NEGIS, interior to coast'); await sleep(300); await remade();
+    await zoomTo(p, await toMap(p, -49.6, 69.15), 60e3); await sleep(2000);
+    await p.click('#d3Show'); await sleep(500);
+    await until(p, () => /DEM cells/.test(document.getElementById('d3Note').textContent) && !document.getElementById('d3Show').disabled, 300);
+    check('Show elsewhere drops the preset\'s path and resets the pull-down', await text(p, 'd3PathBtn') === 'Draw path' && await p.$eval('#d3PathPick', e => e.value) === '' && await hidden(p, 'd3Fly'));
   }
   if (phone) { await p.click('#d3Toggle'); await sleep(200);
     check('phone: + and - stay shown with the settings folded', await p.$eval('#d3ZoomIn', e => e.offsetParent !== null) && !(await p.$eval('#d3Az', e => e.offsetParent !== null))); }

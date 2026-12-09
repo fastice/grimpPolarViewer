@@ -14,7 +14,7 @@ const remaItem = { id: 'rema-dem', assets: { dem: { href: 'https://s3.kopah.uw.e
   'raster:bands': [{ nodata: -9999, unit: 'm' }] } } };
 const d3Dems = { 'EPSG:3413': [demItem, 'the GrIMP DEM (30 m)'], 'EPSG:3031': [remaItem, 'REMA v2.0 (32 m)'] };
 const d3TexScale = 3;  // how much finer than on screen the map texture is drawn
-const d3Cells = matchMedia('(pointer: coarse)').matches ? 256 : 512;
+const d3Cells = matchMedia('(pointer: coarse)').matches ? 256 : 512, d3CellsMax = 2 * d3Cells;  // DEM cells across; Sharpen doubles them, to d3CellsMax
 const d3Fov = 35;  // the camera's field of view (degrees, top to bottom), but on a flight
 let d3 = null;  // { renderer, scene, camera, controls, top, topMap, topColors, bed, bedMap, bedColors, tex, dist, name, ... }
 
@@ -100,7 +100,7 @@ function d3Apply() {
   d3Exaggerate();
 }
 
-async function d3Show() {
+async function d3Show(keepPath = false, cells = d3Cells) {  // keepPath: a path kept though it leaves the area (Sharpen, a preset, a link)
   const note = t => { $('d3Note').textContent = t; };
   const [dem] = d3Dems[viewCode] || [], bm = bmItems[viewCode];
   if (!dem || !selected) return;
@@ -108,7 +108,7 @@ async function d3Show() {
   try {
     await loadScript(threeUrl); await loadScript(orbitUrl);
     const size = map.getSize(), e = map.getView().calculateExtent(size), w = e[2] - e[0], h = e[3] - e[1];
-    const res = Math.max(w, h) / d3Cells, W = Math.max(2, Math.round(w / res)), H = Math.max(2, Math.round(h / res));
+    const res = Math.max(w, h) / cells, W = Math.max(2, Math.round(w / res)), H = Math.max(2, Math.round(h / res));
     // BedMachine's bed and thickness too (heights above the geoid): its bed is moved to the DEM's ellipsoid heights
     // by the median of DEM - (bed + thickness), BedMachine's surface, over the area
     const [z, bed, thk] = await Promise.all([readFrame(dem, 'dem', e, res, W, H).then(r => r.values),
@@ -129,29 +129,23 @@ async function d3Show() {
       for (let i = 0; i < z.length; i++) bedZ[i] = Number.isFinite(bed[i]) ? bed[i] + shift : Number.isFinite(z[i]) ? z[i] : lo;
       for (let i = 0; i < z.length; i++) if (!Number.isFinite(z[i]) && Number.isFinite(bed[i]) && Number.isFinite(thk[i])) zFill[i] = Math.max(lo, bed[i] + thk[i] + shift);
     }
-    // the map as drawn now: its imagery (layers below zIndex 3) as on screen, and its lines (outlines, coastlines,
-    // contours, arrows) over it drawn d3TexScale times larger at d3TexScale times finer a resolution (as figure.js
-    // does), so lines a few pixels wide are that much thinner on the surface, without reading that much more imagery;
-    // at most 4096 pixels across, the screen's pixel ratio giving way first (a phone's 3 would leave no room for k)
+    // the map as drawn now (imagery, outlines, coastlines, contours, arrows), drawn d3TexScale times larger at d3TexScale
+    // times finer a resolution (as figure.js does): the imagery that much sharper on the surface (its finer overviews
+    // read) and lines a few pixels wide that much thinner; at most 4096 pixels across, the screen's pixel ratio giving
+    // way first (a phone's 3 would leave no room for k)
     const view = map.getView(), was = { center: view.getCenter(), res: view.getResolution(), ratio: map.getPixelRatio() }, big = Math.max(...size);
-    const k = Math.max(1, Math.min(d3TexScale, 4096 / big)), ratio = Math.min(was.ratio, 4096 / (big * k)), px = k * ratio, r1 = Math.min(was.ratio, 4096 / big);
-    const shown = map.getLayers().getArray().filter(l => l.getVisible()), lines = shown.filter(l => l.getZIndex() >= 3), images = shown.filter(l => !lines.includes(l));
+    const k = Math.max(1, Math.min(d3TexScale, 4096 / big)), ratio = Math.min(was.ratio, 4096 / (big * k)), px = k * ratio;
     const cover = document.createElement('div');
     cover.className = 'figCover'; cover.textContent = 'Making the 3D view...';
     $('mapwrap').append(cover);
     const tex = document.createElement('canvas'), tg = tex.getContext('2d');
     tex.width = Math.round(size[0] * px); tex.height = Math.round(size[1] * px);
     try {
-      lines.forEach(l => l.setVisible(false));
-      await waitRender(120000);
-      tg.drawImage(compositeMap(Math.round(size[0] * r1), Math.round(size[1] * r1), r1, '#000000'), 0, 0, tex.width, tex.height);
-      lines.forEach(l => l.setVisible(true)); images.forEach(l => l.setVisible(false));
       map.setSize([Math.round(size[0] * k), Math.round(size[1] * k)]); map.setPixelRatio(ratio);
       view.setCenter(was.center); view.setResolution(was.res / k);
       await waitRender(120000);
-      tg.drawImage(compositeMap(tex.width, tex.height, ratio, 'rgba(0, 0, 0, 0)'), 0, 0);
+      tg.drawImage(compositeMap(tex.width, tex.height, ratio, '#000000'), 0, 0);
     } finally {
-      shown.forEach(l => l.setVisible(true));
       map.setPixelRatio(was.ratio); map.updateSize(); view.setCenter(was.center); view.setResolution(was.res);
       cover.remove();
     }
@@ -188,7 +182,7 @@ async function d3Show() {
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.maxPolarAngle = 89 * Math.PI / 180;
     controls.addEventListener('change', () => { d3FromCamera(); d3Draw(); });
-    d3 = { renderer, scene, camera, controls, top, topMap, topColors, bed: bedMesh, bedMap, bedColors, tex: t, dist: 1, zoom: 1, wk: w / 1000, hk: h / 1000,
+    d3 = { renderer, scene, camera, controls, top, topMap, topColors, bed: bedMesh, bedMap, bedColors, tex: t, dist: 1, zoom: 1, wk: w / 1000, hk: h / 1000, cells,
       e, res, W, H, lo, ranges: { surface: [sLo, sHi], all: [cLo, cHi] }, zTop: Float32Array.from(z, (v, i) => Number.isFinite(v) ? v : zFill[i]), zBed: bedZ, it: selected, flow: null, dots: null, raf: 0,
       name: `${selected.id}_${$('asset').value}_3d` };
     $('d3DotsRow').hidden = !hasFlow(selected);
@@ -197,6 +191,7 @@ async function d3Show() {
     if (d3StartZoom) { d3.zoom = d3StartZoom; d3StartZoom = null; }
     d3PathOptions();
     if (d3StartPath) d3StartFlight();
+    if (!keepPath && d3PathMap.some(([x, y]) => x < e[0] || x > e[2] || y < e[1] || y > e[3])) d3PathReset();  // Show elsewhere: a fresh start
     if (d3PathMap.length) for (const u of linesUrls) await loadScript(u);  // a path kept from before, drawn
     d3Exaggerate(); d3Apply(); d3Size(); d3Place(); d3Dots(); d3PathUi(); d3FlyTime();
     note(`${W} x ${H} DEM cells of ${Math.round(res)} m; heights ${Math.round(lo)} to ${Math.round(hi)} m. `
@@ -399,6 +394,7 @@ const d3PathPresets = {
   },
 };
 let d3PathMap = [];  // [[x, y], ...] in the map's units
+let d3PathHidden = false;  // Hide path: not drawn in the view (nor its videos)
 const d3ToScene = ([x, y]) => [(x - (d3.e[0] + d3.e[2]) / 2) / 1000, (y - (d3.e[1] + d3.e[3]) / 2) / 1000];
 function d3SurfaceZ(x, y) {  // the scene height of the surface shown (or the bed) at scene x, y (km)
   const W = d3.W, H = d3.H, z = d3OnBed($('d3Mode').value) && d3.zBed ? d3.zBed : d3.zTop, ex = Math.max(0.1, +$('d3Ex').value || 1);
@@ -433,12 +429,15 @@ function d3PathDraw() {  // the path draped on the surface shown, sampled every 
     new THREE.PointsMaterial({ color: 0xffd400, size: 9, sizeAttenuation: false }));
   line.visible = seg.length > 0;
   d3.pathLine = new THREE.Group(); d3.pathLine.add(line, dots); d3.pathLine.renderOrder = 3;
+  d3.pathLine.visible = !d3PathHidden;
   d3.scene.add(d3.pathLine);
 }
 function d3PathUi() {
   const n = d3PathMap.length, drawing = !!d3?.drawing;
   $('d3PathBtn').textContent = drawing ? 'Done' : n ? 'Clear path' : 'Draw path';
-  $('d3Fly').hidden = $('d3FlyRow').hidden = drawing || n < 2;
+  $('d3Fly').hidden = $('d3FlyRow').hidden = $('d3PathHide').hidden = drawing || n < 2;
+  $('d3PathHide').textContent = d3PathHidden ? 'Show path' : 'Hide path';
+  document.querySelector('.d3Ctl').classList.toggle('hasFly', !$('d3Fly').hidden);  // Fly (and Stop) shown with the controls folded too
 }
 function d3PathClick(ev) {  // a click (not a drag) while drawing: the point on the surface under it added
   const r = $('d3Canvas').getBoundingClientRect(), ray = new THREE.Raycaster();
@@ -471,25 +470,40 @@ function d3PathSettle() {  // a new path's seconds and height
 function d3PathOptions() {  // the pull-down's presets for this hemisphere; a path from the other one dropped
   const sel = $('d3PathPick'), names = Object.keys(d3PathPresets[viewCode] || {});
   if (sel.dataset.code === viewCode) return;
-  if (sel.dataset.code) d3PathMap = [];
+  if (sel.dataset.code) d3PathReset();
   sel.dataset.code = viewCode;
   sel.replaceChildren(new Option('Custom path', ''), ...names.map(n => new Option(n, n)));
   sel.hidden = !names.length;
 }
 // a preset chosen: the 2D map fitted to it (with a margin) and the 3D view made again there, as Sharpen does; Custom
-// path drops it, for Draw path
+// path (or Clear path) drops it and goes back to the area before the first preset, for Draw path. The margin,
+// d3PresetMargin of the path's larger side all round, keeps the ground ahead in the area at its ends
+const d3PresetMargin = 0.25;
+let d3PresetFrom = null;  // the 2D map's center and resolution, and the DEM cells, before a preset moved it
+function d3PathReset() { d3PathMap = []; $('d3PathPick').value = ''; d3PresetFrom = null; }
+async function d3Remake(cells) {  // the 3D view made again where the 2D map now is, the pull-down off meanwhile
+  $('d3PathPick').disabled = true;
+  try { await d3Show(true, cells); } finally { $('d3PathPick').disabled = false; }
+}
 async function d3PathPreset() {
   if (!d3) return;
   if (d3.rec) d3.rec.stop();
   if (d3.flying) d3.flying();
   d3.drawing = false;
   const p = d3PathPresets[viewCode]?.[$('d3PathPick').value];
-  if (!p) { d3PathMap = []; d3PathDraw(); d3Draw(); d3PathUi(); return; }
+  const view = map.getView(), from = d3PresetFrom;
+  if (!p) {
+    d3PathReset();
+    if (!from) { d3PathDraw(); d3Draw(); d3PathUi(); return; }
+    view.setCenter(from.center); view.setResolution(from.res);
+    return d3Remake(from.cells);
+  }
+  d3PresetFrom = from || { center: view.getCenter(), res: view.getResolution(), cells: d3.cells };
+  d3PathHidden = false;
   d3PathMap = p.map(q => [...q]);
-  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), pad = 0.08 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  map.getView().fit([Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad], { size: map.getSize() });
-  $('d3PathPick').disabled = true;
-  try { await d3Show(); } finally { $('d3PathPick').disabled = false; }
+  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), pad = d3PresetMargin * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  view.fit([Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad], { size: map.getSize() });
+  await d3Remake();
   if (d3) d3PathSettle();
 }
 async function d3PathButton() {
@@ -498,11 +512,14 @@ async function d3PathButton() {
     d3.drawing = false; if (d3PathMap.length < 2) d3PathMap = [];
     d3PathSettle();
     $('d3ShareNote').textContent = '';
-  } else if (d3PathMap.length) { d3PathMap = []; $('d3PathPick').value = ''; }  // Clear path
+  } else if (d3PathMap.length) {  // Clear path: a preset's as Custom path does
+    if ($('d3PathPick').value) { $('d3PathPick').value = ''; return d3PathPreset(); }
+    d3PathReset();
+  }
   else {
     try { for (const u of linesUrls) await loadScript(u); } catch (err) { $('d3ShareNote').textContent = `Could not load the path's lines (${err.message})`; return; }
     if (!d3) return;
-    d3.drawing = true;
+    d3.drawing = true; d3PathHidden = false;
     $('d3ShareNote').textContent = 'Click points on the surface for the path (a drag still turns the view), then Done.';
   }
   d3PathDraw(); d3Draw(); d3PathUi();
@@ -571,8 +588,10 @@ function d3Zoom(f) {
   d3.controls.update(); d3FromCamera(); d3Draw();
 }
 // Sharpen: the 3D view made again for the part of the area in sight (where rays through a grid of points on the screen
-// meet the surface's median height), at the detail the DEM and the map have there; the 2D map moves to that part, and
-// the angles, vertical exaggeration, Show and flow traces are kept
+// meet the surface's median height), grown to hold a flight path whole (with a preset's margin), at the detail the DEM
+// and the map have there; the 2D map moves to that part. With most of the area in sight (or the path filling it), the
+// same area made again on twice the DEM cells, to d3CellsMax. The angles, vertical exaggeration, Show, flow traces,
+// path and DEM cells are kept
 async function d3Sharpen() {
   if (!d3) return;
   const note = t => { $('d3ShareNote').textContent = t; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); }, ex = Math.max(0.1, +$('d3Ex').value || 1), e = d3.e, z = [];
@@ -585,12 +604,20 @@ async function d3Sharpen() {
     if (!ray.ray.intersectPlane(plane, hit)) continue;
     b[0] = Math.min(b[0], hit.x); b[1] = Math.min(b[1], hit.y); b[2] = Math.max(b[2], hit.x); b[3] = Math.max(b[3], hit.y);
   }
-  const box = [Math.max(e[0], cx + b[0] * 1000), Math.max(e[1], cy + b[1] * 1000), Math.min(e[2], cx + b[2] * 1000), Math.min(e[3], cy + b[3] * 1000)];
+  const box = [cx + b[0] * 1000, cy + b[1] * 1000, cx + b[2] * 1000, cy + b[3] * 1000];
+  if (d3PathMap.length > 1) {
+    const xs = d3PathMap.map(q => q[0]), ys = d3PathMap.map(q => q[1]), pad = d3PresetMargin * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    box[0] = Math.min(box[0], Math.min(...xs) - pad); box[1] = Math.min(box[1], Math.min(...ys) - pad); box[2] = Math.max(box[2], Math.max(...xs) + pad); box[3] = Math.max(box[3], Math.max(...ys) + pad);
+  }
+  box[0] = Math.max(e[0], box[0]); box[1] = Math.max(e[1], box[1]); box[2] = Math.min(e[2], box[2]); box[3] = Math.min(e[3], box[3]);
   if (!(box[2] > box[0] && box[3] > box[1])) return note('None of the area is in sight.');
-  if ((box[2] - box[0]) * (box[3] - box[1]) > 0.85 * (e[2] - e[0]) * (e[3] - e[1])) return note('Zoom in first (+, scroll or pinch): most of the area is in sight.');
   $('d3Ex').dataset.typed = 1;
+  if ((box[2] - box[0]) * (box[3] - box[1]) > 0.85 * (e[2] - e[0]) * (e[3] - e[1])) {
+    if (d3.cells >= d3CellsMax) return note(`At the most DEM cells already: zoom in first (+, scroll or pinch)${d3PathMap.length > 1 ? ', or Clear path' : ''}.`);
+    return d3Show(true, Math.min(d3CellsMax, 2 * d3.cells));
+  }
   map.getView().fit(box, { size: map.getSize() });
-  await d3Show();
+  await d3Show(true, d3.cells);
 }
 // Share: a link that reopens the map and, once it has drawn, this 3D view: azimuth, tilt, exaggeration, Show,
 // opacity, raise, flow traces and zoom, and a flight path, its height, lens and speed (the d3 parameter); the path
@@ -618,13 +645,13 @@ function d3Start(param) {
   $('d3DotsOn').checked = dots === '1';
   d3StartZoom = +zoom > 0 ? +zoom : null;
   $('d3Sec').open = true;
-  map.once('rendercomplete', () => d3Show());
+  map.once('rendercomplete', () => d3Show(true));
 }
 $('d3Share').onclick = async () => { await shareView(false, 'd3ShareNote'); setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); };
 $('d3ZoomIn').onclick = () => d3Zoom(0.8);
 $('d3ZoomOut').onclick = () => d3Zoom(1.25);
 $('d3Sharpen').onclick = d3Sharpen;
-$('d3Show').onclick = d3Show;
+$('d3Show').onclick = () => d3Show();
 $('d3Close').onclick = d3Close;
 $('d3Az').oninput = $('d3Tilt').oninput = d3Place;
 $('d3Ex').oninput = () => { $('d3Ex').dataset.typed = 1; d3Exaggerate(); };
@@ -637,4 +664,5 @@ $('d3PathBtn').onclick = d3PathButton;
 $('d3PathPick').onchange = d3PathPreset;
 $('d3FlySpeed').onchange = d3FlyTime;
 $('d3Fly').onclick = d3Fly;
+$('d3PathHide').onclick = () => { d3PathHidden = !d3PathHidden; if (d3?.pathLine) d3.pathLine.visible = !d3PathHidden; d3Draw(); d3PathUi(); };
 window.addEventListener('resize', d3Size);
