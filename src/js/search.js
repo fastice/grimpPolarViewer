@@ -26,7 +26,25 @@ map.addLayer(new ol.layer.Vector({ source: searchSource, zIndex: 8, style: f => 
 }) }));
 let searchHits = [], searchSel = -1, searchToken = 0;
 
+// Coordinates typed in the box: "lat, lon" in degrees (a minus, or S and W, for south and west), or the map's "x, y"
+// in km (in m when either is over 10000). Read as lat, lon when marked N/S/E/W, or when they fit and the latitude is
+// in the view's hemisphere; else as x, y
+function searchCoords(q) {
+  const m = q.trim().match(/^(-?\d+(?:\.\d*)?)\s*°?\s*([NSns])?\s*[,;\s]\s*(-?\d+(?:\.\d*)?)\s*°?\s*([EWew])?$/);
+  if (!m) return null;
+  let a = +m[1], b = +m[3];
+  if (/s/i.test(m[2] || '')) a = -Math.abs(a);
+  if (/w/i.test(m[4] || '')) b = -Math.abs(b);
+  if (Math.abs(a) <= 90 && Math.abs(b) <= 180 && (m[2] || m[4] || (hemi === 'N') === (a > 0))) {
+    return { label: `${Math.abs(a)}°${a < 0 ? 'S' : 'N'}, ${Math.abs(b)}°${b < 0 ? 'W' : 'E'}`, sub: 'latitude, longitude', lat: a, lon: b };
+  }
+  const f = Math.max(Math.abs(a), Math.abs(b)) > 1e4 ? 1 : 1000, [lon, lat] = ol.proj.toLonLat([a * f, b * f], viewCode);
+  return { label: `x ${a}, y ${b} ${f === 1 ? 'm' : 'km'}`, sub: 'map x, y', lat, lon };
+}
+
 async function searchPlaces(q) {
+  const xy = searchCoords(q);
+  if (xy) return [xy];
   const set = searchSets[viewCode];
   if (!set) return null;
   if (!searchCache.has(viewCode)) searchCache.set(viewCode, set().then(list => list.map(p => ({ ...p, folded: p.names.map(searchFold) })),
@@ -74,7 +92,7 @@ async function runSearch() {
 function setSearchOpen(open) {
   $('search').classList.toggle('collapsed', !open);
   $('searchOpen').setAttribute('aria-expanded', String(open));
-  $('searchOpen').title = open ? 'Close the search box' : 'Search places';
+  $('searchOpen').title = open ? 'Close the search box' : 'Search places, or go to coordinates (lat, lon or x, y km)';
   if (open) $('searchBox').focus();
 }
 $('searchOpen').onclick = () => setSearchOpen($('search').classList.contains('collapsed'));

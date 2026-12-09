@@ -129,10 +129,13 @@ async function d3Show(keepPath = false, cells = d3Cells) {  // keepPath: a path 
       for (let i = 0; i < z.length; i++) bedZ[i] = Number.isFinite(bed[i]) ? bed[i] + shift : Number.isFinite(z[i]) ? z[i] : lo;
       for (let i = 0; i < z.length; i++) if (!Number.isFinite(z[i]) && Number.isFinite(bed[i]) && Number.isFinite(thk[i])) zFill[i] = Math.max(lo, bed[i] + thk[i] + shift);
     }
-    // the map as drawn now (imagery, outlines, coastlines, contours, arrows), drawn d3TexScale times larger at d3TexScale
-    // times finer a resolution (as figure.js does): the imagery that much sharper on the surface (its finer overviews
-    // read) and lines a few pixels wide that much thinner; at most 4096 pixels across, the screen's pixel ratio giving
-    // way first (a phone's 3 would leave no room for k)
+    // the map as drawn now, in two passes: the imagery d3TexScale times larger at d3TexScale times finer a resolution
+    // (as figure.js does), so that much sharper on the surface (its finer overviews read); then the lines and labels
+    // (outlines, basins, contours, arrows: the vector layers) at the screen's size with the pixel ratio raised instead,
+    // so as wide against the ground as in 2D (drawn the first way they would be d3TexScale times thinner, near
+    // invisible). At most 4096 pixels across, the screen's pixel ratio giving way first (a phone's 3 would leave no
+    // room for k); a vector layer is left out of the first pass by its opacity (contours set their own visibility as
+    // the view moves), the others out of the second by their visibility (not drawn at all, as they would be at opacity 0)
     const view = map.getView(), was = { center: view.getCenter(), res: view.getResolution(), ratio: map.getPixelRatio() }, big = Math.max(...size);
     const k = Math.max(1, Math.min(d3TexScale, 4096 / big)), ratio = Math.min(was.ratio, 4096 / (big * k)), px = k * ratio;
     const cover = document.createElement('div');
@@ -140,12 +143,20 @@ async function d3Show(keepPath = false, cells = d3Cells) {  // keepPath: a path 
     $('mapwrap').append(cover);
     const tex = document.createElement('canvas'), tg = tex.getContext('2d');
     tex.width = Math.round(size[0] * px); tex.height = Math.round(size[1] * px);
+    const ops = new Map(map.getAllLayers().map(l => [l, [l.getOpacity(), l.getVisible()]])), isLine = l => l instanceof ol.layer.Vector;
     try {
+      for (const l of ops.keys()) if (isLine(l)) l.setOpacity(0);
       map.setSize([Math.round(size[0] * k), Math.round(size[1] * k)]); map.setPixelRatio(ratio);
       view.setCenter(was.center); view.setResolution(was.res / k);
       await waitRender(120000);
-      tg.drawImage(compositeMap(tex.width, tex.height, ratio, '#000000'), 0, 0);
+      d3DrawFree(tg, compositeMap(tex.width, tex.height, ratio, '#000000'));
+      for (const [l, [o, v]] of ops) if (isLine(l)) l.setOpacity(o); else l.setVisible(false);
+      map.setSize(size); map.setPixelRatio(px);
+      view.setCenter(was.center); view.setResolution(was.res);
+      await waitRender(120000);
+      d3DrawFree(tg, compositeMap(tex.width, tex.height, px, 'rgba(0, 0, 0, 0)'));
     } finally {
+      for (const [l, [o, v]] of ops) { l.setOpacity(o); l.setVisible(v); }
       map.setPixelRatio(was.ratio); map.updateSize(); view.setCenter(was.center); view.setResolution(was.res);
       cover.remove();
     }
@@ -305,6 +316,12 @@ function d3Exaggerate() {
   d3PathDraw();
   d3Draw();
 }
+// a phone's Safari frees a canvas's memory only when it is sized to nothing, and past its limit refuses new canvases
+// (the 2D map's too): the texture's canvases emptied once used, and Close gives back the WebGL context, the next view
+// drawing on a fresh canvas
+const d3Free = c => { c.width = c.height = 0; };
+const d3DrawFree = (g, c) => { g.drawImage(c, 0, 0); d3Free(c); };
+function d3FreshCanvas() { const old = $('d3Canvas'), c = old.cloneNode(false); old.replaceWith(c); d3Free(old); }
 function d3Close(keepRenderer = false) {
   $('d3View').hidden = true;
   if (!d3) return;
@@ -312,13 +329,13 @@ function d3Close(keepRenderer = false) {
   if (d3.flying) d3.flying();
   cancelAnimationFrame(d3.raf);
   if (d3.dots) { d3.dots.geometry.dispose(); d3.dots.material.dispose(); }
-  d3.controls.dispose(); d3.top.geometry.dispose(); d3.topMap.dispose(); d3.topColors.dispose(); d3.tex.dispose();
+  d3.controls.dispose(); d3.top.geometry.dispose(); d3.topMap.dispose(); d3.topColors.dispose(); d3.tex.dispose(); d3Free(d3.tex.image);
   if (d3.bed) { d3.bed.geometry.dispose(); d3.bedMap.dispose(); d3.bedColors.dispose(); }
-  d3PathClear(); if (!keepRenderer) d3.renderer.dispose();
+  d3PathClear(); if (!keepRenderer) { d3.renderer.dispose(); d3.renderer.forceContextLoss(); d3FreshCanvas(); }
   d3 = null; d3PathUi();
 }
 
-// Video: records the view as it moves (the flow traces, ticked on if offered, and any turning or zooming meanwhile) for
+// Video: records the view as it moves (the flow traces if ticked, and any turning or zooming meanwhile) for
 // d3RecSecs seconds (at most d3RecMax), turning the camera about the center by d3RecTurn degrees (clockwise from above)
 // evenly over that time, as MP4 where the browser makes it (Safari, newer Chrome) or else WebM; a second click or Close
 // stops it sooner
@@ -330,11 +347,6 @@ async function d3Record() {
   const c = $('d3Canvas'), btn = $('d3Rec');
   if (!window.MediaRecorder || !c.captureStream) {
     $('d3ShareNote').textContent = 'This browser cannot record video.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); return;
-  }
-  if (!$('d3DotsRow').hidden && !$('d3DotsOn').checked) {  // the traces made before the clock starts
-    $('d3DotsOn').checked = true; btn.disabled = true;
-    try { await d3Dots(); } finally { btn.disabled = false; }
-    if (!d3) return;
   }
   const secs = d3Secs(), turn = (+$('d3RecTurn').value || 0) * Math.PI / 180, plan = d3PathMap.length > 1 && !d3.drawing ? d3FlyPlan() : null;
   const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
@@ -452,9 +464,9 @@ function d3PathClick(ev) {  // a click (not a drag) while drawing: the point on 
   $('d3ShareNote').textContent = `${d3PathMap.length} point${d3PathMap.length > 1 ? 's' : ''}: click more, then Done.`;
 }
 let d3Down = null;
-$('d3Canvas').addEventListener('pointerdown', ev => { d3Down = [ev.clientX, ev.clientY, performance.now()]; });
-$('d3Canvas').addEventListener('pointerup', ev => {
-  if (d3?.drawing && d3Down && Math.hypot(ev.clientX - d3Down[0], ev.clientY - d3Down[1]) < 6 && performance.now() - d3Down[2] < 600) d3PathClick(ev);
+$('d3View').addEventListener('pointerdown', ev => { if (ev.target.id === 'd3Canvas') d3Down = [ev.clientX, ev.clientY, performance.now()]; });  // on the view: Close replaces the canvas
+$('d3View').addEventListener('pointerup', ev => {
+  if (ev.target.id === 'd3Canvas' && d3?.drawing && d3Down && Math.hypot(ev.clientX - d3Down[0], ev.clientY - d3Down[1]) < 6 && performance.now() - d3Down[2] < 600) d3PathClick(ev);
   d3Down = null;
 });
 const d3PathLen = p => p.slice(1).reduce((a, q, k) => a + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0);  // scene km

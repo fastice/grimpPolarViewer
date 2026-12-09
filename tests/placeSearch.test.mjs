@@ -1,5 +1,6 @@
 // Place search (Greenland): old and foreign names find the official one, accents are ignored, arrow keys and
-// Enter pick a result, the map zooms to it with a marker; Antarctica searches the SCAR gazetteer selection.
+// Enter pick a result, the map zooms to it with a marker; coordinates (lat, lon or x, y) go there too; Antarctica
+// searches the SCAR gazetteer selection.
 import { openViewer, catalogs, check, toMap, text, hidden, shot, sleep, finish } from './lib.mjs';
 
 let { browser, page: p } = await openViewer(catalogs.glAnnual);
@@ -39,6 +40,20 @@ await p.click('#searchOpen'); await sleep(200);
 check('reopening shows the picked name', (await p.$eval('#searchBox', e => e.value)) === 'Petermann Gletsjer');
 await p.click('#searchClear'); await sleep(200);
 check('the clear button removes the marker', await p.evaluate(() => window.grimpViewer.map.getLayers().getArray().find(l => l.getZIndex() === 8).getSource().getFeatures().length === 0));
+// coordinates: lat, lon (signed or with N/S/E/W) or the map's x, y in km or m, zoomed to with a marker
+const at = async () => p.evaluate(() => { const m = window.grimpViewer.map; return { c: m.getView().getCenter().map(Math.round), marker: m.getLayers().getArray().find(l => l.getZIndex() === 8).getSource().getFeatures().map(f => f.get('label')) }; });
+r = await type('69.17, -49.8');
+await p.keyboard.press('Enter'); await sleep(1200);
+let c = await at(); const J = (await toMap(p, -49.8, 69.17)).map(Math.round);
+check('"69.17, -49.8" is read as lat, lon and zoomed to with a marker', /^69\.17°N, 49\.8°W/.test(r[0] || '') && Math.hypot(c.c[0] - J[0], c.c[1] - J[1]) < 500 && c.marker[0] === '69.17°N, 49.8°W', { r, c, J });
+r = await type('69.17N 49.8W');
+check('"69.17N 49.8W" reads the same', /^69\.17°N, 49\.8°W/.test(r[0] || ''), r);
+r = await type('-180, -2280');
+await p.keyboard.press('Enter'); await sleep(1200);
+c = await at();
+check('"-180, -2280" is read as x, y in km', /^x -180, y -2280 km/.test(r[0] || '') && Math.hypot(c.c[0] + 180000, c.c[1] + 2280000) < 500, { r, c });
+r = await type('-180000 -2280000');
+check('and "-180000 -2280000" as x, y in m', /^x -180000, y -2280000 m/.test(r[0] || ''), r);
 r = await type('zzzz');
 check('no match says so', r.join() === 'No match', r);
 await browser.close();
