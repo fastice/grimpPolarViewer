@@ -79,6 +79,29 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
   const s1 = await pixels(p); await sleep(700); const s2 = await pixels(p);
   check(`${tag}unticked, they stop`, diff(s1, s2) === 0, diff(s1, s2));
   if (!phone) {
+    // Video: with a turn set, turns the view by that much over the seconds set, stops by itself and saves the video
+    // (caught as it is saved). Software WebGL draws the traces too slowly to record them here: their row hidden first.
+    await p.evaluate(() => { const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+      URL.createObjectURL = b => { window.blob = b; return make(b); };
+      HTMLAnchorElement.prototype.click = function () { if (window.blob && /\.(mp4|webm)$/.test(this.download)) { window.saved = { size: window.blob.size, type: window.blob.type, name: this.download }; return; } click.call(this); }; });
+    const az1 = await p.$eval('#d3Az', e => +e.value);
+    await p.$eval('#d3DotsRow', e => { e.hidden = true; });
+    await p.$eval('#d3RecSecs', e => { e.value = 2; }); await p.$eval('#d3RecTurn', e => { e.value = 90; });
+    await p.click('#d3Rec');
+    let vid; for (let i = 0; i < 60 && !vid; i++) { await sleep(500); vid = await p.evaluate(() => window.saved); }
+    const az2 = await p.$eval('#d3Az', e => +e.value);
+    check('Video: a 90 degree turn over 2 s turns the view by 90 degrees and saves the video', vid?.size > 10000 && /\.(mp4|webm)$/.test(vid.name) && Math.abs((az2 - az1 + 360) % 360 - 90) <= 2 && await text(p, 'd3Rec') === 'Video', { az1, az2, vid });
+    // and with flow traces offered, ticks them on and counts the seconds until a second click stops it
+    await p.$eval('#d3DotsRow', e => { e.hidden = false; });
+    await p.$eval('#d3RecSecs', e => { e.value = 60; }); await p.$eval('#d3RecTurn', e => { e.value = 0; });
+    await p.click('#d3Rec');
+    await p.waitForFunction(() => /^Stop/.test(document.getElementById('d3Rec').textContent), { timeout: 120000, polling: 500 }).catch(() => {});
+    const during = { label: await text(p, 'd3Rec'), dots: await p.$eval('#d3DotsOn', e => e.checked) };
+    await p.click('#d3Rec');
+    const stopped = await until(p, () => document.getElementById('d3Rec').textContent === 'Video', 60);
+    check('Video ticks the flow traces on, counts the seconds, and a second click stops it', during.dots && /^Stop \d+ s$/.test(during.label) && stopped, during);
+    await p.$eval('#d3Az', (e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }, az1);
+    await p.click('#d3DotsOn'); await sleep(300);
     await shot(p, 'drape3dTurned');
     const r = await p.$eval('#d3Canvas', e => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; });
     await p.mouse.move(r[0], r[1]); await p.mouse.down(); await p.mouse.move(r[0] + 150, r[1] + 40, { steps: 10 }); await p.mouse.up(); await sleep(300);

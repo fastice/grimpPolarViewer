@@ -305,6 +305,7 @@ function d3Exaggerate() {
 function d3Close() {
   $('d3View').hidden = true;
   if (!d3) return;
+  if (d3.rec) d3.rec.stop();
   cancelAnimationFrame(d3.raf);
   if (d3.dots) { d3.dots.geometry.dispose(); d3.dots.material.dispose(); }
   d3.controls.dispose(); d3.top.geometry.dispose(); d3.topMap.dispose(); d3.topColors.dispose(); d3.tex.dispose();
@@ -313,6 +314,50 @@ function d3Close() {
   d3 = null;
 }
 
+// Video: records the view as it moves (the flow traces, ticked on if offered, and any turning or zooming meanwhile) for
+// d3RecSecs seconds (at most d3RecMax), turning the camera about the center by d3RecTurn degrees (clockwise from above)
+// evenly over that time, as MP4 where the browser makes it (Safari, newer Chrome) or else WebM; a second click or Close
+// stops it sooner
+const d3RecMax = 60;
+async function d3Record() {
+  if (!d3) return;
+  if (d3.rec) { d3.rec.stop(); return; }
+  const c = $('d3Canvas'), btn = $('d3Rec');
+  if (!window.MediaRecorder || !c.captureStream) {
+    $('d3ShareNote').textContent = 'This browser cannot record video.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); return;
+  }
+  if (!$('d3DotsRow').hidden && !$('d3DotsOn').checked) {  // the traces made before the clock starts
+    $('d3DotsOn').checked = true; btn.disabled = true;
+    try { await d3Dots(); } finally { btn.disabled = false; }
+    if (!d3) return;
+  }
+  const secs = Math.min(d3RecMax, Math.max(1, +$('d3RecSecs').value || 10)), turn = (+$('d3RecTurn').value || 0) * Math.PI / 180;
+  const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 }), chunks = [], name = d3.name, t0 = performance.now();
+  let turned = 0, raf = 0;
+  const step = () => {  // the camera turned about the target to where it should be by now; a drag meanwhile adds to it
+    if (!d3 || rec.state !== 'recording') return;
+    const t = Math.min(secs, (performance.now() - t0) / 1000);
+    btn.textContent = `Stop ${Math.floor(t)} s`;
+    if (turn) {
+      const a = turn * t / secs - turned, d = d3.camera.position.clone().sub(d3.controls.target), cs = Math.cos(a), sn = Math.sin(a);
+      d3.camera.position.set(d3.controls.target.x + d.x * cs + d.y * sn, d3.controls.target.y - d.x * sn + d.y * cs, d3.camera.position.z);
+      turned += a; d3.controls.update(); d3FromCamera(); d3Draw();
+    }
+    if (t >= secs) setTimeout(() => rec.state === 'recording' && rec.stop(), 100);  // the last frame, the whole turn made, in the video too
+    else raf = requestAnimationFrame(step);
+  };
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    cancelAnimationFrame(raf); rec.stream.getTracks().forEach(t => t.stop());
+    if (d3?.rec === rec) d3.rec = null;
+    btn.textContent = 'Video';
+    const b = new Blob(chunks, { type: rec.mimeType });
+    if (b.size) saveBlob(b, `${name}.${/mp4/.test(rec.mimeType) ? 'mp4' : 'webm'}`);
+    else { $('d3ShareNote').textContent = 'Nothing was recorded.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); }
+  };
+  d3.rec = rec; rec.start(1000); btn.textContent = 'Stop 0 s'; raf = requestAnimationFrame(step);
+}
 // Controls: fold the settings away (they start folded on a phone) to see more of the view
 function d3Fold(min) {
   document.querySelector('.d3Ctl').classList.toggle('min', min);
@@ -378,4 +423,5 @@ $('d3Mode').onchange = $('d3Op').oninput = $('d3Raise').oninput = $('d3LegendOn'
 draggable($('d3Legend'));
 $('d3DotsOn').onchange = d3Dots;
 $('d3Save').onclick = () => { if (d3) { d3Draw(); $('d3Canvas').toBlob(b => saveBlob(b, `${d3.name}.png`)); } };
+$('d3Rec').onclick = d3Record;
 window.addEventListener('resize', d3Size);
