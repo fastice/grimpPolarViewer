@@ -469,7 +469,9 @@
       <label id="d3RaiseRow" hidden>Raise surface <input id="d3Raise" type="number" min="0" step="100" value="0"> m</label>
       <label id="d3LegendRow" hidden><input id="d3LegendOn" type="checkbox" checked> Color bar</label>
       <label id="d3DotsRow" hidden><input id="d3DotsOn" type="checkbox"> Flow traces</label>
-      <label title="Video records for this long, turning the view by this much (0: no turn); click Stop to end it sooner">Video <input id="d3RecSecs" type="number" min="1" max="60" step="1" value="10"> s, turning <input id="d3RecTurn" type="number" step="15" value="0">&deg;</label>
+      <span class="d3Path"><button id="d3PathBtn" type="button" title="Click points on the surface for a flight path">Draw path</button><button id="d3Fly" type="button" hidden title="Fly along the path, in the Video box's seconds">Fly</button></span>
+      <label id="d3FlyRow" hidden>Fly <input id="d3FlyHigh" type="number" min="0" step="100" value="1000"> m above the ice</label>
+      <label title="Video records for this long, turning the view by this much (0: no turn), or with a flight path drawn, flying along it; click Stop to end it sooner">Video <input id="d3RecSecs" type="number" min="1" max="60" step="1" value="10"> s, turning <input id="d3RecTurn" type="number" step="15" value="0">&deg;</label>
       <button id="d3Share" type="button">Share</button><button id="d3Save" type="button"><span class="d3Wide">Save </span>PNG</button><button id="d3Rec" type="button" title="Record the view as it moves, the flow traces with it, for the seconds set (and turning it as set); click again to stop">Video</button><span id="d3ShareNote" class="d3ShareNote" role="status"></span><button id="d3Close" type="button">Close</button></div>
     <div id="d3Legend" hidden><div id="d3LegendBar"></div><div id="d3LegendTicks"></div><div class="d3LegendUnit">height above sea level (m)</div></div></div>
   <div id="mapBar" hidden><div id="mapBarRamp"></div><div id="mapBarTicks" hidden></div><div class="ends"><span id="mapBarMin"></span><span id="mapBarUnit"></span><span id="mapBarMax"></span></div></div>

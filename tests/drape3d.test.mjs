@@ -1,7 +1,7 @@
 // 3D view (Greenland annual, Jakobshavn): "Show this map in 3D" drapes the map over the GrIMP DEM; the view is drawn,
 // typed azimuth, tilt and vertical exaggeration change it, BedMachine's bed shows under a see-through surface or takes
 // the map, the surface or bed can be colored by height, opt-in flow traces move over it, a drag of the view updates the azimuth and tilt boxes, and Close removes
-// it. Also on a phone.
+// it; a flight path drawn on the surface is flown and recorded. Also on a phone.
 import { openViewer, catalogs, check, toMap, zoomTo, hidden, text, sleep, shot, finish } from './lib.mjs';
 
 const until = async (p, fn, secs = 120) => { for (let i = 0; i < secs; i++) { if (await p.evaluate(fn).catch(() => false)) return true; await sleep(1000); } return false; };
@@ -127,6 +127,30 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
   const z1 = await pixels(p);
   check(`${tag}+ zooms in (the view changes)`, diff(z0, z1) > k * 3, diff(z0, z1));
   await p.click('#d3ZoomOut'); await p.click('#d3ZoomOut'); await sleep(300);
+  if (!phone) {
+    // Flight path: Draw path, three clicks on the surface and Done make a path; Fly flies it (the view changes, looking
+    // down at the tilt set) and comes back to Fly; Video records the flight; Clear path removes it
+    const cv = await p.$eval('#d3Canvas', e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
+    await p.click('#d3PathBtn');
+    for (const [fx, fy] of [[0.3, 0.7], [0.5, 0.55], [0.7, 0.65]]) { await p.mouse.click(cv[0] + cv[2] * fx, cv[1] + cv[3] * fy); await sleep(300); }
+    const drawn = await text(p, 'd3ShareNote');
+    await p.click('#d3PathBtn'); await sleep(300);
+    check('Draw path: three clicks on the surface and Done make a path, Fly offered', /^3 points/.test(drawn) && await text(p, 'd3PathBtn') === 'Clear path' && !(await hidden(p, 'd3Fly')), drawn);
+    await shot(p, 'drape3dPath');
+    const f0 = await pixels(p), tilt0 = await p.$eval('#d3Tilt', e => +e.value);
+    await p.$eval('#d3RecSecs', e => { e.value = 2; }); await p.$eval('#d3DotsRow', e => { e.hidden = true; });  // no traces: see the Video checks
+    await p.click('#d3Fly');
+    const flew = await until(p, () => document.getElementById('d3Fly').textContent === 'Fly', 60), f1 = await pixels(p), tilt1 = await p.$eval('#d3Tilt', e => +e.value);
+    check('Fly flies the path: the view changes, looking down at the tilt set', flew && diff(f0, f1) > 3 && Math.abs(tilt1 - tilt0) <= 1, { d: diff(f0, f1), tilt0, tilt1 });
+    await shot(p, 'drape3dFlown');
+    await p.evaluate(() => { window.saved = null; });
+    await p.click('#d3Rec');
+    let fv; for (let i = 0; i < 60 && !fv; i++) { await sleep(500); fv = await p.evaluate(() => window.saved); }
+    check('with a path, Video records the flight', fv?.size > 10000 && await text(p, 'd3Rec') === 'Video', fv);
+    await p.$eval('#d3DotsRow', e => { e.hidden = false; });
+    await p.click('#d3PathBtn'); await sleep(300);
+    check('Clear path removes it', await text(p, 'd3PathBtn') === 'Draw path' && await hidden(p, 'd3Fly'));
+  }
   if (phone) { await p.click('#d3Toggle'); await sleep(200);
     check('phone: + and - stay shown with the settings folded', await p.$eval('#d3ZoomIn', e => e.offsetParent !== null) && !(await p.$eval('#d3Az', e => e.offsetParent !== null))); }
   await p.click('#d3Close'); await sleep(300);

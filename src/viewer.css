@@ -78,7 +78,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .d3Ctl input { width: 4.5em; }
 .d3Ctl input[type=range] { width: 7em; }
 .d3Ctl input[type=checkbox] { width: auto; }
-.d3Ctl.min label { display: none; }
+.d3Ctl.min label, .d3Ctl.min .d3Path { display: none; }
 .d3ShareNote { flex-basis: 100%; text-align: center; font-size: 12px; }
 .d3ShareNote:empty { display: none; }
 .d3Ctl .d3Zoom { width: 2.2em; font-size: 16px; font-weight: 700; padding: 0; }  /* folded: only Controls, Save PNG and Close */

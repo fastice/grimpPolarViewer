@@ -48,6 +48,7 @@ function d3Size() {
   const c = $('d3View'), w = c.clientWidth, h = c.clientHeight;
   d3.renderer.setSize(w, h, false); d3.camera.aspect = w / h; d3.camera.updateProjectionMatrix();
   if (d3.dots) d3.renderer.getDrawingBufferSize(d3.dots.material.resolution);
+  if (d3.pathLine) d3.renderer.getDrawingBufferSize(d3.pathLine.children[0].material.resolution);
   d3Draw();
 }
 
@@ -193,7 +194,8 @@ async function d3Show() {
     if (!$('d3Ex').dataset.typed) $('d3Ex').value = Math.min(50, Math.max(1, Math.round(Math.max(w, h) / 10 / Math.max(hi - lo, 1))));
     for (const o of $('d3Mode').options) o.disabled = !bedMesh && (o.value === 'both' || d3OnBed(o.value));
     if (d3StartZoom) { d3.zoom = d3StartZoom; d3StartZoom = null; }
-    d3Exaggerate(); d3Apply(); d3Size(); d3Place(); d3Dots();
+    if (d3PathMap.length) for (const u of linesUrls) await loadScript(u);  // a path kept from before, drawn
+    d3Exaggerate(); d3Apply(); d3Size(); d3Place(); d3Dots(); d3PathUi();
     note(`${W} x ${H} DEM cells of ${Math.round(res)} m; heights ${Math.round(lo)} to ${Math.round(hi)} m. `
       + (bedMesh ? `Bed: ${bm.name}, raised ${Math.round(shift)} m from the geoid to the DEM's ellipsoid heights. ` : bm ? 'The bed could not be read. ' : '')
       + 'Drag to turn, right-drag to move, scroll to zoom.');
@@ -300,18 +302,20 @@ function d3Exaggerate() {
   const x = Math.max(0.1, +$('d3Ex').value || 1);
   d3.top.scale.z = x; if (d3.bed) d3.bed.scale.z = x;
   d3.top.position.z = d3Raised() / 1000 * x;
+  d3PathDraw();
   d3Draw();
 }
 function d3Close() {
   $('d3View').hidden = true;
   if (!d3) return;
   if (d3.rec) d3.rec.stop();
+  if (d3.flying) d3.flying();
   cancelAnimationFrame(d3.raf);
   if (d3.dots) { d3.dots.geometry.dispose(); d3.dots.material.dispose(); }
   d3.controls.dispose(); d3.top.geometry.dispose(); d3.topMap.dispose(); d3.topColors.dispose(); d3.tex.dispose();
   if (d3.bed) { d3.bed.geometry.dispose(); d3.bedMap.dispose(); d3.bedColors.dispose(); }
-  d3.renderer.dispose();
-  d3 = null;
+  d3PathClear(); d3.renderer.dispose();
+  d3 = null; d3PathUi();
 }
 
 // Video: records the view as it moves (the flow traces, ticked on if offered, and any turning or zooming meanwhile) for
@@ -322,6 +326,7 @@ const d3RecMax = 60;
 async function d3Record() {
   if (!d3) return;
   if (d3.rec) { d3.rec.stop(); return; }
+  if (d3.flying) d3.flying();
   const c = $('d3Canvas'), btn = $('d3Rec');
   if (!window.MediaRecorder || !c.captureStream) {
     $('d3ShareNote').textContent = 'This browser cannot record video.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); return;
@@ -331,15 +336,16 @@ async function d3Record() {
     try { await d3Dots(); } finally { btn.disabled = false; }
     if (!d3) return;
   }
-  const secs = Math.min(d3RecMax, Math.max(1, +$('d3RecSecs').value || 10)), turn = (+$('d3RecTurn').value || 0) * Math.PI / 180;
+  const secs = d3Secs(), turn = (+$('d3RecTurn').value || 0) * Math.PI / 180, plan = d3PathMap.length > 1 && !d3.drawing ? d3FlyPlan() : null;
   const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
   const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 }), chunks = [], name = d3.name, t0 = performance.now();
   let turned = 0, raf = 0;
-  const step = () => {  // the camera turned about the target to where it should be by now; a drag meanwhile adds to it
+  const step = () => {  // the camera on the flight, or turned about the target to where it should be by now (a drag meanwhile adds to it)
     if (!d3 || rec.state !== 'recording') return;
     const t = Math.min(secs, (performance.now() - t0) / 1000);
     btn.textContent = `Stop ${Math.floor(t)} s`;
-    if (turn) {
+    if (plan) d3FlyAt(plan, t / secs);
+    else if (turn) {
       const a = turn * t / secs - turned, d = d3.camera.position.clone().sub(d3.controls.target), cs = Math.cos(a), sn = Math.sin(a);
       d3.camera.position.set(d3.controls.target.x + d.x * cs + d.y * sn, d3.controls.target.y - d.x * sn + d.y * cs, d3.camera.position.z);
       turned += a; d3.controls.update(); d3FromCamera(); d3Draw();
@@ -350,13 +356,126 @@ async function d3Record() {
   rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     cancelAnimationFrame(raf); rec.stream.getTracks().forEach(t => t.stop());
-    if (d3?.rec === rec) d3.rec = null;
+    if (d3?.rec === rec) { d3.rec = null; d3.controls.enabled = true; }
     btn.textContent = 'Video';
     const b = new Blob(chunks, { type: rec.mimeType });
     if (b.size) saveBlob(b, `${name}.${/mp4/.test(rec.mimeType) ? 'mp4' : 'webm'}`);
     else { $('d3ShareNote').textContent = 'Nothing was recorded.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); }
   };
-  d3.rec = rec; rec.start(1000); btn.textContent = 'Stop 0 s'; raf = requestAnimationFrame(step);
+  d3.rec = rec; if (plan) d3.controls.enabled = false;
+  rec.start(1000); btn.textContent = 'Stop 0 s'; raf = requestAnimationFrame(step);
+}
+const d3Secs = () => Math.min(d3RecMax, Math.max(1, +$('d3RecSecs').value || 10));
+
+// Flight path: points clicked on the surface (Draw path, then Done; a drag still turns the view) make a path, kept in
+// map coordinates so it stays through Sharpen and Show again. Fly moves the camera along it, smoothed (centripetal
+// Catmull-Rom), at an even speed over the Video box's seconds, d3FlyHigh m above the ice (exaggerated with it, and
+// rising ahead of high ground), looking along it at the tilt set; with a path, Video records the flight.
+let d3PathMap = [];  // [[x, y], ...] in the map's units
+const d3ToScene = ([x, y]) => [(x - (d3.e[0] + d3.e[2]) / 2) / 1000, (y - (d3.e[1] + d3.e[3]) / 2) / 1000];
+function d3SurfaceZ(x, y) {  // the scene height of the surface shown (or the bed) at scene x, y (km)
+  const W = d3.W, H = d3.H, z = d3OnBed($('d3Mode').value) && d3.zBed ? d3.zBed : d3.zTop, ex = Math.max(0.1, +$('d3Ex').value || 1);
+  const gx = Math.min(W - 1, Math.max(0, (x / d3.wk + 0.5) * (W - 1))), gy = Math.min(H - 1, Math.max(0, (0.5 - y / d3.hk) * (H - 1)));
+  const i = Math.min(W - 2, Math.floor(gx)), j = Math.min(H - 2, Math.floor(gy)), fx = gx - i, fy = gy - j, o = j * W + i;
+  const zb = (z[o] * (1 - fx) + z[o + 1] * fx) * (1 - fy) + (z[o + W] * (1 - fx) + z[o + W + 1] * fx) * fy;
+  return (zb - d3.lo + d3Raised()) / 1000 * ex;
+}
+function d3PathClear() {
+  if (!d3?.pathLine) return;
+  d3.scene.remove(d3.pathLine);
+  d3.pathLine.children.forEach(o => { o.geometry.dispose(); o.material.dispose(); });
+  d3.pathLine = null;
+}
+function d3PathDraw() {  // the path draped on the surface shown, sampled every DEM cell, 30 m (exaggerated) above it, and its points
+  if (!d3) return;
+  d3PathClear();
+  if (!d3PathMap.length || !THREE.LineSegments2) return;
+  const ex = Math.max(0.1, +$('d3Ex').value || 1), lift = 30 / 1000 * ex, cell = d3.res / 1000, p = d3PathMap.map(d3ToScene), seg = [];
+  for (let k = 1; k < p.length; k++) {
+    const n = Math.min(500, Math.max(1, Math.ceil(Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]) / cell)));
+    for (let m = 0; m < n; m++) for (const f of [m / n, (m + 1) / n]) {
+      const x = p[k - 1][0] + (p[k][0] - p[k - 1][0]) * f, y = p[k - 1][1] + (p[k][1] - p[k - 1][1]) * f;
+      seg.push(x, y, d3SurfaceZ(x, y) + lift);
+    }
+  }
+  const g = new THREE.LineSegmentsGeometry();
+  g.setPositions(seg.length ? seg : [0, 0, 0, 0, 0, 0]);
+  const m = new THREE.LineMaterial({ color: 0xffd400, linewidth: 3 * (window.devicePixelRatio || 1) });
+  d3.renderer.getDrawingBufferSize(m.resolution);
+  const line = new THREE.LineSegments2(g, m), dots = new THREE.Points(new THREE.BufferGeometry().setFromPoints(p.map(([x, y]) => new THREE.Vector3(x, y, d3SurfaceZ(x, y) + lift))),
+    new THREE.PointsMaterial({ color: 0xffd400, size: 9, sizeAttenuation: false }));
+  line.visible = seg.length > 0;
+  d3.pathLine = new THREE.Group(); d3.pathLine.add(line, dots); d3.pathLine.renderOrder = 3;
+  d3.scene.add(d3.pathLine);
+}
+function d3PathUi() {
+  const n = d3PathMap.length, drawing = !!d3?.drawing;
+  $('d3PathBtn').textContent = drawing ? 'Done' : n ? 'Clear path' : 'Draw path';
+  $('d3Fly').hidden = $('d3FlyRow').hidden = drawing || n < 2;
+}
+function d3PathClick(ev) {  // a click (not a drag) while drawing: the point on the surface under it added
+  const r = $('d3Canvas').getBoundingClientRect(), ray = new THREE.Raycaster();
+  ray.setFromCamera({ x: (ev.clientX - r.left) / r.width * 2 - 1, y: 1 - (ev.clientY - r.top) / r.height * 2 }, d3.camera);
+  const hit = ray.intersectObjects([d3.top, d3.bed].filter(o => o?.visible))[0];
+  if (!hit) return;
+  d3PathMap.push([(d3.e[0] + d3.e[2]) / 2 + hit.point.x * 1000, (d3.e[1] + d3.e[3]) / 2 + hit.point.y * 1000]);
+  d3PathDraw(); d3Draw();
+  $('d3ShareNote').textContent = `${d3PathMap.length} point${d3PathMap.length > 1 ? 's' : ''}: click more, then Done.`;
+}
+let d3Down = null;
+$('d3Canvas').addEventListener('pointerdown', ev => { d3Down = [ev.clientX, ev.clientY, performance.now()]; });
+$('d3Canvas').addEventListener('pointerup', ev => {
+  if (d3?.drawing && d3Down && Math.hypot(ev.clientX - d3Down[0], ev.clientY - d3Down[1]) < 6 && performance.now() - d3Down[2] < 600) d3PathClick(ev);
+  d3Down = null;
+});
+async function d3PathButton() {
+  if (!d3) return;
+  if (d3.drawing) {  // Done
+    d3.drawing = false; if (d3PathMap.length < 2) d3PathMap = [];
+    $('d3ShareNote').textContent = '';
+  } else if (d3PathMap.length) d3PathMap = [];  // Clear path
+  else {
+    try { for (const u of linesUrls) await loadScript(u); } catch (err) { $('d3ShareNote').textContent = `Could not load the path's lines (${err.message})`; return; }
+    if (!d3) return;
+    d3.drawing = true;
+    $('d3ShareNote').textContent = 'Click points on the surface for the path (a drag still turns the view), then Done.';
+  }
+  d3PathDraw(); d3Draw(); d3PathUi();
+}
+function d3FlyPlan() {  // the smoothed path at M even steps, the ground under it, and the camera's height (scene km)
+  const M = 512, ex = Math.max(0.1, +$('d3Ex').value || 1), k = Math.max(1, Math.round(M / 25));
+  const curve = new THREE.CatmullRomCurve3(d3PathMap.map(q => new THREE.Vector3(...d3ToScene(q), 0)), false, 'centripetal');
+  const xy = curve.getSpacedPoints(M - 1), ground = xy.map(q => d3SurfaceZ(q.x, q.y));
+  let alt = ground.map((_, i) => Math.max(...ground.slice(i, i + k)));  // the highest just ahead, so it climbs before a rise
+  for (let pass = 0; pass < 3; pass++) alt = alt.map((_, i) => { let a = 0, n = 0; for (let m = Math.max(0, i - k); m <= Math.min(M - 1, i + k); m++, n++) a += alt[m]; return a / n; });
+  const high = Math.max(0, +$('d3FlyHigh').value || 0) / 1000 * ex;
+  return { M, xy, ground, alt: alt.map((a, i) => Math.max(a, ground[i]) + high), tilt: Math.min(89, Math.max(0, +$('d3Tilt').value || 0)) * Math.PI / 180 };
+}
+function d3FlyAt(plan, u) {  // the camera at fraction u of the flight, looking along the path (over 6% of it, so turns are smooth)
+  const at = (a, f) => { f = Math.min(plan.M - 1, Math.max(0, f)); const i = Math.min(plan.M - 2, Math.floor(f)), t = f - i; return a[i] * (1 - t) + a[i + 1] * t; };
+  const xs = plan.xy.map(q => q.x), ys = plan.xy.map(q => q.y), f = u * (plan.M - 1), d = 0.03 * (plan.M - 1);
+  const x = at(xs, f), y = at(ys, f), z = at(plan.alt, f);
+  let hx = at(xs, f + d) - at(xs, f - d), hy = at(ys, f + d) - at(ys, f - d);
+  const hl = Math.hypot(hx, hy) || 1, st = Math.sin(plan.tilt), ct = Math.cos(plan.tilt), l = Math.max(0.05, (z - at(plan.ground, f)) / Math.max(ct, 0.2));
+  hx /= hl; hy /= hl;
+  d3.camera.position.set(x, y, z);
+  d3.controls.target.set(x + hx * st * l, y + hy * st * l, z - ct * l);
+  d3.controls.update(); d3Draw();
+}
+function d3Fly() {  // Fly, or Stop while flying
+  if (!d3 || d3PathMap.length < 2) return;
+  if (d3.flying) { d3.flying(); return; }
+  const btn = $('d3Fly'), plan = d3FlyPlan(), secs = d3Secs(), t0 = performance.now();
+  let raf = 0;
+  const end = () => { cancelAnimationFrame(raf); if (d3) { d3.flying = null; d3.controls.enabled = true; } btn.textContent = 'Fly'; };
+  const step = () => {
+    if (!d3 || d3.flying !== end) return;
+    const t = Math.min(1, (performance.now() - t0) / 1000 / secs);
+    d3FlyAt(plan, t);
+    if (t >= 1) end(); else raf = requestAnimationFrame(step);
+  };
+  d3.flying = end; d3.controls.enabled = false; btn.textContent = 'Stop';
+  step();
 }
 // Controls: fold the settings away (they start folded on a phone) to see more of the view
 function d3Fold(min) {
@@ -424,4 +543,6 @@ draggable($('d3Legend'));
 $('d3DotsOn').onchange = d3Dots;
 $('d3Save').onclick = () => { if (d3) { d3Draw(); $('d3Canvas').toBlob(b => saveBlob(b, `${d3.name}.png`)); } };
 $('d3Rec').onclick = d3Record;
+$('d3PathBtn').onclick = d3PathButton;
+$('d3Fly').onclick = d3Fly;
 window.addEventListener('resize', d3Size);
