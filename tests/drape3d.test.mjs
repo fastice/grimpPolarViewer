@@ -1,7 +1,7 @@
 // 3D view (Greenland annual, Jakobshavn): "Show this map in 3D" drapes the map over the GrIMP DEM; the view is drawn,
 // typed azimuth, tilt and vertical exaggeration change it, BedMachine's bed shows under a see-through surface or takes
 // the map, the surface or bed can be colored by height, opt-in flow traces move over it, a drag of the view updates the azimuth and tilt boxes, and Close removes
-// it; a flight path drawn on the surface is flown and recorded. Also on a phone.
+// it; a flight path drawn on the surface is flown and recorded, and a preset one remakes the view around it. Also on a phone.
 import { openViewer, catalogs, check, toMap, zoomTo, hidden, text, sleep, shot, finish } from './lib.mjs';
 
 const until = async (p, fn, secs = 120) => { for (let i = 0; i < secs; i++) { if (await p.evaluate(fn).catch(() => false)) return true; await sleep(1000); } return false; };
@@ -140,7 +140,11 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     const secs = await p.$eval('#d3RecSecs', e => +e.value), f0 = await pixels(p);
     await p.$eval('#d3RecSecs', e => { e.value = 2; }); await p.$eval('#d3DotsRow', e => { e.hidden = true; });  // no traces: see the Video checks
     await p.click('#d3Fly');
+    const seen = () => p.evaluate(() => ['d3Az', 'd3Fly', 'd3Rec', 'd3Close'].map(id => document.getElementById(id).offsetParent !== null));
+    const midFly = await seen();
     const flew = await until(p, () => document.getElementById('d3Fly').textContent === 'Fly', 60), f1 = await pixels(p), tilt = await p.$eval('#d3Tilt', e => +e.value);
+    const afterFly = await seen();
+    check('while flying only Stop shows; the controls come back when it ends', JSON.stringify(midFly) === '[false,true,false,false]' && JSON.stringify(afterFly) === '[true,true,true,true]', { midFly, afterFly });
     check('Done sets the seconds from the path\'s length; Fly flies it: the view changes, looking forward and down', secs >= 10 && secs <= 120 && flew && diff(f0, f1) > 3 && tilt > 20 && tilt < 85, { secs, d: diff(f0, f1), tilt });
     await shot(p, 'drape3dFlown');
     await p.evaluate(() => { window.saved = null; });
@@ -150,6 +154,17 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     await p.$eval('#d3DotsRow', e => { e.hidden = false; });
     await p.click('#d3PathBtn'); await sleep(300);
     check('Clear path removes it', await text(p, 'd3PathBtn') === 'Draw path' && await hidden(p, 'd3Fly'));
+    // a preset from the pull-down: the 3D view made again around it, Fly offered and the seconds set; Custom path drops it
+    const opts = await p.$$eval('#d3PathPick option', o => o.map(e => e.textContent));
+    await p.$eval('#d3RecSecs', e => { e.value = 1; });
+    await p.select('#d3PathPick', 'NEGIS, interior to coast');
+    await p.waitForFunction(() => !document.getElementById('d3PathPick').disabled, { timeout: 300000, polling: 500 }).catch(() => {});
+    const preset = { opts, note: await text(p, 'd3Note'), secs: await p.$eval('#d3RecSecs', e => +e.value), high: await p.$eval('#d3FlyHigh', e => +e.value) };
+    check('the pull-down lists Greenland\'s presets; NEGIS makes the view around it, Fly offered', opts.length === 5 && /DEM cells/.test(preset.note) && preset.secs >= 10
+      && await text(p, 'd3PathBtn') === 'Clear path' && !(await hidden(p, 'd3Fly')), preset);
+    await shot(p, 'drape3dPreset');
+    await p.select('#d3PathPick', ''); await sleep(300);
+    check('Custom path drops the preset', await text(p, 'd3PathBtn') === 'Draw path' && await hidden(p, 'd3Fly'));
   }
   if (phone) { await p.click('#d3Toggle'); await sleep(200);
     check('phone: + and - stay shown with the settings folded', await p.$eval('#d3ZoomIn', e => e.offsetParent !== null) && !(await p.$eval('#d3Az', e => e.offsetParent !== null))); }

@@ -195,8 +195,10 @@ async function d3Show() {
     if (!$('d3Ex').dataset.typed) $('d3Ex').value = Math.min(50, Math.max(1, Math.round(Math.max(w, h) / 10 / Math.max(hi - lo, 1))));
     for (const o of $('d3Mode').options) o.disabled = !bedMesh && (o.value === 'both' || d3OnBed(o.value));
     if (d3StartZoom) { d3.zoom = d3StartZoom; d3StartZoom = null; }
+    d3PathOptions();
+    if (d3StartPath) d3StartFlight();
     if (d3PathMap.length) for (const u of linesUrls) await loadScript(u);  // a path kept from before, drawn
-    d3Exaggerate(); d3Apply(); d3Size(); d3Place(); d3Dots(); d3PathUi();
+    d3Exaggerate(); d3Apply(); d3Size(); d3Place(); d3Dots(); d3PathUi(); d3FlyTime();
     note(`${W} x ${H} DEM cells of ${Math.round(res)} m; heights ${Math.round(lo)} to ${Math.round(hi)} m. `
       + (bedMesh ? `Bed: ${bm.name}, raised ${Math.round(shift)} m from the geoid to the DEM's ellipsoid heights. ` : bm ? 'The bed could not be read. ' : '')
       + 'Drag to turn, right-drag to move, scroll to zoom.');
@@ -323,7 +325,7 @@ function d3Close() {
 // d3RecSecs seconds (at most d3RecMax), turning the camera about the center by d3RecTurn degrees (clockwise from above)
 // evenly over that time, as MP4 where the browser makes it (Safari, newer Chrome) or else WebM; a second click or Close
 // stops it sooner
-const d3RecMax = 120;
+const d3RecMax = 300;
 async function d3Record() {
   if (!d3) return;
   if (d3.rec) { d3.rec.stop(); return; }
@@ -358,12 +360,13 @@ async function d3Record() {
   rec.onstop = () => {
     cancelAnimationFrame(raf); rec.stream.getTracks().forEach(t => t.stop());
     if (d3?.rec === rec) { d3.rec = null; d3.controls.enabled = true; if (plan) d3FlyLens(false); }
+    d3FlyCtl('');
     btn.textContent = 'Video';
     const b = new Blob(chunks, { type: rec.mimeType });
     if (b.size) saveBlob(b, `${name}.${/mp4/.test(rec.mimeType) ? 'mp4' : 'webm'}`);
     else { $('d3ShareNote').textContent = 'Nothing was recorded.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); }
   };
-  d3.rec = rec; if (plan) { d3.controls.enabled = false; d3FlyLens(true); }
+  d3.rec = rec; if (plan) { d3.controls.enabled = false; d3FlyLens(true); d3FlyCtl('recFlying'); }
   rec.start(1000); btn.textContent = 'Stop 0 s'; raf = requestAnimationFrame(step);
 }
 const d3Secs = () => Math.min(d3RecMax, Math.max(1, +$('d3RecSecs').value || 10));
@@ -377,6 +380,24 @@ const d3Secs = () => Math.min(d3RecMax, Math.max(1, +$('d3RecSecs').value || 10)
 // ground on the path d3FlyAhead times its height ahead, but at most d3FlyAheadMax of the path, so it turns before a
 // corner and, flown higher, looks more steeply down at the path; with a path, Video records the flight.
 const d3FlySecsAcross = 30, d3FlyHighOfPath = 0.12, d3FlyAhead = 1.6, d3FlyAheadMax = 0.25;
+// Preset flight paths (map units, EPSG:3413 and 3031): the NEGIS, Lambert, Pine Island, Institute and Siple Coast legs
+// traced along the flow of the GrIMP annual (2025) and NISAR Antarctic velocity at 2 and 4 km, the coasts and shelves
+// through places on the SCAR gazetteer and in GGN, and the loop's fjords and coast along the shortest way through
+// BedMachine's ocean within 10 km of the coast; simplified to within 2 to 5 km
+const d3PathPresets = {
+  'EPSG:3413': {
+    'West coast, south to north': [[-197400,-2822900],[-225200,-2627400],[-212200,-2424900],[-175000,-2273900],[-184900,-2113000],[-200900,-1977500],[-274100,-1834300],[-360900,-1503100]],
+    'NEGIS, interior to coast': [[186800,-1589900],[236500,-1529900],[289300,-1428900],[344400,-1340900],[396000,-1230700],[419900,-1191500],[434500,-1137800],[468700,-1104300],[495600,-1097000]],
+    'East coast, south to north': [[90000,-3033900],[187500,-2823500],[288900,-2575700],[404900,-2445900],[463400,-2298200],[566300,-2113400],[574600,-1879600]],
+    'Jakobshavn, Kangerlussuaq, Helheim loop': [[-243800,-2261800],[-235800,-2269200],[-194800,-2269800],[-189600,-2274800],[-188800,-2275300],[-185000,-2275300],[-181900,-2277800],[-181200,-2278500],[-179800,-2280000],[-179200,-2280700],[-178400,-2281400],[-177500,-2281900],[-175600,-2282200],[-168600,-2282100],[-165600,-2282600],[-162000,-2284200],[-155300,-2288600],[-149800,-2291000],[-144100,-2292600],[-134200,-2294600],[-132300,-2295000],[-113100,-2300300],[-88200,-2303200],[-4300,-2305100],[19700,-2305200],[30600,-2304200],[396900,-2298600],[444700,-2279200],[460600,-2277400],[478800,-2284700],[492000,-2295200],[506800,-2296800],[541200,-2331200],[541200,-2374200],[524200,-2391800],[524200,-2398200],[510200,-2415800],[510200,-2472800],[506800,-2476200],[506800,-2485800],[500800,-2491800],[500800,-2504200],[492200,-2515800],[488800,-2529200],[409800,-2614200],[395800,-2618200],[387800,-2612800],[359800,-2640800],[339200,-2625800],[332200,-2630800],[332800,-2586200],[328800,-2582200],[285500,-2575000],[203000,-2539900],[30600,-2304200],[-88200,-2303200],[-109100,-2301000],[-112100,-2300500],[-113100,-2300300],[-114000,-2300100],[-120900,-2298600],[-132300,-2295000],[-149800,-2291000],[-152600,-2289900],[-155300,-2288600],[-165600,-2282600],[-166600,-2282400],[-168600,-2282100],[-177500,-2281900],[-178400,-2281400],[-179200,-2280700],[-181200,-2278500],[-181900,-2277800],[-184200,-2275900],[-185000,-2275300],[-186900,-2274700],[-188800,-2275300],[-189600,-2274800],[-190400,-2274100]],
+  },
+  'EPSG:3031': {
+    'Amundsen Sea to Siple Coast': [[-1603000,-282700],[-1587900,-206800],[-1601300,-140300],[-1623000,-95300],[-1063000,-431400],[-768700,-408700],[-673400,-487100],[-624400,-559000],[-564400,-593700],[-564600,-605100],[-576400,-611900],[-582400,-658500],[-633000,-674600],[-536900,-839400],[-416800,-888300],[-268300,-927500],[-239000,-948000],[-210000,-983600],[-183300,-1043700],[-175000,-1109000],[-184700,-1184200],[-213100,-1263100]],
+    'Lambert Glacier and the Amery': [[1348000,375900],[1396500,417200],[1441100,495200],[1471700,532100],[1522000,577800],[1595300,618200],[1630000,671200],[1675300,710200],[1714900,709000],[1768200,724800],[1828000,722300],[1909800,704400],[2052700,717200],[2126200,686700],[2219100,622100]],
+    'East Antarctic ice shelves': [[2129700,692000],[2333100,495900],[2555900,223600],[2574500,-112400],[2604700,-459300],[2432200,-885200],[2269700,-1121700],[2170100,-1304000]],
+    'Ronne to Ross': [[-1224900,857700],[-893700,239500],[-858600,216400],[-847600,199900],[-834600,135300],[-816700,102000],[-814900,72200],[-832700,-3600],[-859500,-52700],[-768700,-408700],[-673400,-487100],[-624400,-559000],[-564400,-593700],[-564600,-605100],[-576400,-611900],[-582400,-658500],[-633000,-674600],[-536900,-839400],[-416800,-888300],[-268300,-927500],[-239000,-948000],[-210000,-983600],[-183300,-1043700],[-175000,-1109000],[-184700,-1184200],[-213100,-1263100]],
+  },
+};
 let d3PathMap = [];  // [[x, y], ...] in the map's units
 const d3ToScene = ([x, y]) => [(x - (d3.e[0] + d3.e[2]) / 2) / 1000, (y - (d3.e[1] + d3.e[3]) / 2) / 1000];
 function d3SurfaceZ(x, y) {  // the scene height of the surface shown (or the bed) at scene x, y (km)
@@ -434,19 +455,50 @@ $('d3Canvas').addEventListener('pointerup', ev => {
   if (d3?.drawing && d3Down && Math.hypot(ev.clientX - d3Down[0], ev.clientY - d3Down[1]) < 6 && performance.now() - d3Down[2] < 600) d3PathClick(ev);
   d3Down = null;
 });
+const d3PathLen = p => p.slice(1).reduce((a, q, k) => a + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0);  // scene km
+function d3FlyTime() {  // the Video box's seconds from the path's length and the speed (1x: d3FlySecsAcross to cross the area)
+  const len = d3 ? d3PathLen(d3PathMap.map(d3ToScene)) : 0;
+  if (len) $('d3RecSecs').value = Math.round(Math.min(d3RecMax, Math.max(3, d3FlySecsAcross * len / Math.max(d3.wk, d3.hk) / (+$('d3FlySpeed').value || 1))));
+}
+function d3PathSettle() {  // a new path's seconds and height
+  const p = d3PathMap.map(d3ToScene), len = d3PathLen(p);
+  if (!len) return;
+  d3FlyTime();
+  const ex = Math.max(0.1, +$('d3Ex').value || 1), g = [];  // the heights along it (scene km), for the relief
+  for (let k = 1; k < p.length; k++) for (let m = 0; m <= 50; m++) g.push(d3SurfaceZ(p[k - 1][0] + (p[k][0] - p[k - 1][0]) * m / 50, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * m / 50));
+  $('d3FlyHigh').value = Math.max(100, Math.round(Math.max(d3FlyHighOfPath * len, 0.5 * (Math.max(...g) - Math.min(...g))) * 1000 / ex / 100) * 100);
+}
+function d3PathOptions() {  // the pull-down's presets for this hemisphere; a path from the other one dropped
+  const sel = $('d3PathPick'), names = Object.keys(d3PathPresets[viewCode] || {});
+  if (sel.dataset.code === viewCode) return;
+  if (sel.dataset.code) d3PathMap = [];
+  sel.dataset.code = viewCode;
+  sel.replaceChildren(new Option('Custom path', ''), ...names.map(n => new Option(n, n)));
+  sel.hidden = !names.length;
+}
+// a preset chosen: the 2D map fitted to it (with a margin) and the 3D view made again there, as Sharpen does; Custom
+// path drops it, for Draw path
+async function d3PathPreset() {
+  if (!d3) return;
+  if (d3.rec) d3.rec.stop();
+  if (d3.flying) d3.flying();
+  d3.drawing = false;
+  const p = d3PathPresets[viewCode]?.[$('d3PathPick').value];
+  if (!p) { d3PathMap = []; d3PathDraw(); d3Draw(); d3PathUi(); return; }
+  d3PathMap = p.map(q => [...q]);
+  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), pad = 0.08 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  map.getView().fit([Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad], { size: map.getSize() });
+  $('d3PathPick').disabled = true;
+  try { await d3Show(); } finally { $('d3PathPick').disabled = false; }
+  if (d3) d3PathSettle();
+}
 async function d3PathButton() {
   if (!d3) return;
   if (d3.drawing) {  // Done
     d3.drawing = false; if (d3PathMap.length < 2) d3PathMap = [];
-    const p = d3PathMap.map(d3ToScene), len = p.slice(1).reduce((a, q, k) => a + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0);
-    if (len) {
-      $('d3RecSecs').value = Math.round(Math.min(d3RecMax, Math.max(10, d3FlySecsAcross * len / Math.max(d3.wk, d3.hk))));
-      const ex = Math.max(0.1, +$('d3Ex').value || 1), g = [];  // the heights along it (scene km), for the relief
-      for (let k = 1; k < p.length; k++) for (let m = 0; m <= 50; m++) g.push(d3SurfaceZ(p[k - 1][0] + (p[k][0] - p[k - 1][0]) * m / 50, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * m / 50));
-      $('d3FlyHigh').value = Math.max(100, Math.round(Math.max(d3FlyHighOfPath * len, 0.5 * (Math.max(...g) - Math.min(...g))) * 1000 / ex / 100) * 100);
-    }
+    d3PathSettle();
     $('d3ShareNote').textContent = '';
-  } else if (d3PathMap.length) d3PathMap = [];  // Clear path
+  } else if (d3PathMap.length) { d3PathMap = []; $('d3PathPick').value = ''; }  // Clear path
   else {
     try { for (const u of linesUrls) await loadScript(u); } catch (err) { $('d3ShareNote').textContent = `Could not load the path's lines (${err.message})`; return; }
     if (!d3) return;
@@ -486,19 +538,21 @@ function d3FlyAt(plan, u) {  // the camera at fraction u of the flight's time: h
   d3.controls.target.set(d3Lerp(plan.tx, f), d3Lerp(plan.ty, f), d3Lerp(plan.tz, f));
   d3.controls.update(); d3Draw();
 }
+// while flying (or recording a flight) only its Stop button shows, the rest of the controls back when it ends
+const d3FlyCtl = c => { const e = document.querySelector('.d3Ctl'); e.classList.remove('flying', 'recFlying'); if (c) e.classList.add(c); };
 function d3Fly() {  // Fly, or Stop while flying
   if (!d3 || d3PathMap.length < 2) return;
   if (d3.flying) { d3.flying(); return; }
   const btn = $('d3Fly'), plan = d3FlyPlan(), secs = d3Secs(), t0 = performance.now();
   let raf = 0;
-  const end = () => { cancelAnimationFrame(raf); if (d3) { d3.flying = null; d3.controls.enabled = true; d3FlyLens(false); } btn.textContent = 'Fly'; };
+  const end = () => { cancelAnimationFrame(raf); if (d3) { d3.flying = null; d3.controls.enabled = true; d3FlyLens(false); } btn.textContent = 'Fly'; d3FlyCtl(''); };
   const step = () => {
     if (!d3 || d3.flying !== end) return;
     const t = Math.min(1, (performance.now() - t0) / 1000 / secs);
     d3FlyAt(plan, t);
     if (t >= 1) end(); else raf = requestAnimationFrame(step);
   };
-  d3.flying = end; d3.controls.enabled = false; d3FlyLens(true); btn.textContent = 'Stop';
+  d3.flying = end; d3.controls.enabled = false; d3FlyLens(true); btn.textContent = 'Stop'; d3FlyCtl('flying');
   step();
 }
 // Controls: fold the settings away (they start folded on a phone) to see more of the view
@@ -539,14 +593,26 @@ async function d3Sharpen() {
   await d3Show();
 }
 // Share: a link that reopens the map and, once it has drawn, this 3D view: azimuth, tilt, exaggeration, Show,
-// opacity, raise, flow traces and zoom (the d3 parameter)
+// opacity, raise, flow traces and zoom, and a flight path, its height, lens and speed (the d3 parameter); the path
+// as its preset's number (p0, p1, ...) or its points (x~y in km, joined by _)
+const d3SharePath = () => d3PathMap.length < 2 ? '' : $('d3PathPick').value ? `p${Object.keys(d3PathPresets[viewCode] || {}).indexOf($('d3PathPick').value)}`
+  : d3PathMap.map(([x, y]) => `${+(x / 1000).toFixed(2)}~${+(y / 1000).toFixed(2)}`).join('_');
 const d3ShareParam = () => [$('d3Az').value, $('d3Tilt').value, $('d3Ex').value, $('d3Mode').value, $('d3Op').value, $('d3Raise').value,
-  $('d3DotsOn').checked ? 1 : 0, +d3.zoom.toFixed(3)].join(',');
-let d3StartZoom = null;
+  $('d3DotsOn').checked ? 1 : 0, +d3.zoom.toFixed(3), ...(d3SharePath() ? [$('d3FlyHigh').value, $('d3FlyFov').value, $('d3FlySpeed').value, d3SharePath()] : [])].join(',');
+let d3StartZoom = null, d3StartPath = null;
+function d3StartFlight() {  // a shared path, once the view is made: a preset chosen, or the points
+  const s = d3StartPath; d3StartPath = null;
+  const names = Object.keys(d3PathPresets[viewCode] || {}), name = /^p\d+$/.test(s) ? names[+s.slice(1)] : null;
+  if (name) { $('d3PathPick').value = name; d3PathMap = d3PathPresets[viewCode][name].map(q => [...q]); }
+  else d3PathMap = s.split('_').map(q => q.split('~').map(v => v * 1000)).filter(q => q.length === 2 && q.every(Number.isFinite));
+  if (d3PathMap.length < 2) d3PathMap = [];
+}
 function d3Start(param) {
-  const [az, tilt, ex, mode, op, raise, dots, zoom] = param.split(',');
+  const [az, tilt, ex, mode, op, raise, dots, zoom, high, fov, speed, path] = param.split(',');
   const set = (id, v) => { if (v !== undefined && v !== '' && Number.isFinite(+v)) $(id).value = v; };
-  set('d3Az', az); set('d3Tilt', tilt); set('d3Ex', ex); set('d3Op', op); set('d3Raise', raise);
+  set('d3Az', az); set('d3Tilt', tilt); set('d3Ex', ex); set('d3Op', op); set('d3Raise', raise); set('d3FlyHigh', high); set('d3FlyFov', fov);
+  if ([...$('d3FlySpeed').options].some(o => o.value === speed)) $('d3FlySpeed').value = speed;
+  d3StartPath = path || null;
   if (ex) $('d3Ex').dataset.typed = 1;
   if ([...$('d3Mode').options].some(o => o.value === mode)) $('d3Mode').value = mode;
   $('d3DotsOn').checked = dots === '1';
@@ -568,5 +634,7 @@ $('d3DotsOn').onchange = d3Dots;
 $('d3Save').onclick = () => { if (d3) { d3Draw(); $('d3Canvas').toBlob(b => saveBlob(b, `${d3.name}.png`)); } };
 $('d3Rec').onclick = d3Record;
 $('d3PathBtn').onclick = d3PathButton;
+$('d3PathPick').onchange = d3PathPreset;
+$('d3FlySpeed').onchange = d3FlyTime;
 $('d3Fly').onclick = d3Fly;
 window.addEventListener('resize', d3Size);
