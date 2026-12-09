@@ -129,7 +129,7 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
   await p.click('#d3ZoomOut'); await p.click('#d3ZoomOut'); await sleep(300);
   if (!phone) {
     // Flight path: Draw path, three clicks on the surface and Done make a path; Fly flies it (the view changes, looking
-    // down at the tilt set) and comes back to Fly; Video records the flight; Clear path removes it
+    // forward and down at the ground ahead) and comes back to Fly; Video records the flight; Clear path removes it
     const cv = await p.$eval('#d3Canvas', e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
     await p.click('#d3PathBtn');
     for (const [fx, fy] of [[0.3, 0.7], [0.5, 0.55], [0.7, 0.65]]) { await p.mouse.click(cv[0] + cv[2] * fx, cv[1] + cv[3] * fy); await sleep(300); }
@@ -137,11 +137,11 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     await p.click('#d3PathBtn'); await sleep(300);
     check('Draw path: three clicks on the surface and Done make a path, Fly offered', /^3 points/.test(drawn) && await text(p, 'd3PathBtn') === 'Clear path' && !(await hidden(p, 'd3Fly')), drawn);
     await shot(p, 'drape3dPath');
-    const f0 = await pixels(p), tilt0 = await p.$eval('#d3Tilt', e => +e.value);
+    const secs = await p.$eval('#d3RecSecs', e => +e.value), f0 = await pixels(p);
     await p.$eval('#d3RecSecs', e => { e.value = 2; }); await p.$eval('#d3DotsRow', e => { e.hidden = true; });  // no traces: see the Video checks
     await p.click('#d3Fly');
-    const flew = await until(p, () => document.getElementById('d3Fly').textContent === 'Fly', 60), f1 = await pixels(p), tilt1 = await p.$eval('#d3Tilt', e => +e.value);
-    check('Fly flies the path: the view changes, looking down at the tilt set', flew && diff(f0, f1) > 3 && Math.abs(tilt1 - tilt0) <= 1, { d: diff(f0, f1), tilt0, tilt1 });
+    const flew = await until(p, () => document.getElementById('d3Fly').textContent === 'Fly', 60), f1 = await pixels(p), tilt = await p.$eval('#d3Tilt', e => +e.value);
+    check('Done sets the seconds from the path\'s length; Fly flies it: the view changes, looking forward and down', secs >= 10 && secs <= 120 && flew && diff(f0, f1) > 3 && tilt > 20 && tilt < 85, { secs, d: diff(f0, f1), tilt });
     await shot(p, 'drape3dFlown');
     await p.evaluate(() => { window.saved = null; });
     await p.click('#d3Rec');

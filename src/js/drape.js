@@ -15,6 +15,7 @@ const remaItem = { id: 'rema-dem', assets: { dem: { href: 'https://s3.kopah.uw.e
 const d3Dems = { 'EPSG:3413': [demItem, 'the GrIMP DEM (30 m)'], 'EPSG:3031': [remaItem, 'REMA v2.0 (32 m)'] };
 const d3TexScale = 3;  // how much finer than on screen the map texture is drawn
 const d3Cells = matchMedia('(pointer: coarse)').matches ? 256 : 512;
+const d3Fov = 35;  // the camera's field of view (degrees, top to bottom), but on a flight
 let d3 = null;  // { renderer, scene, camera, controls, top, topMap, topColors, bed, bedMap, bedColors, tex, dist, name, ... }
 
 function d3Refresh() {
@@ -183,7 +184,7 @@ async function d3Show() {
       bedMesh = new THREE.Mesh(g, bedColors); scene.add(bedMesh);
     }
     const sun = new THREE.DirectionalLight(0xffffff, 0.5); sun.position.set(-1, 1, 1.2); scene.add(sun);  // from the upper left, as in a hillshade
-    const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 1e5); camera.up.set(0, 0, 1);
+    const camera = new THREE.PerspectiveCamera(d3Fov, 1, 0.01, 1e5); camera.up.set(0, 0, 1);
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.maxPolarAngle = 89 * Math.PI / 180;
     controls.addEventListener('change', () => { d3FromCamera(); d3Draw(); });
@@ -322,7 +323,7 @@ function d3Close() {
 // d3RecSecs seconds (at most d3RecMax), turning the camera about the center by d3RecTurn degrees (clockwise from above)
 // evenly over that time, as MP4 where the browser makes it (Safari, newer Chrome) or else WebM; a second click or Close
 // stops it sooner
-const d3RecMax = 60;
+const d3RecMax = 120;
 async function d3Record() {
   if (!d3) return;
   if (d3.rec) { d3.rec.stop(); return; }
@@ -356,21 +357,26 @@ async function d3Record() {
   rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     cancelAnimationFrame(raf); rec.stream.getTracks().forEach(t => t.stop());
-    if (d3?.rec === rec) { d3.rec = null; d3.controls.enabled = true; }
+    if (d3?.rec === rec) { d3.rec = null; d3.controls.enabled = true; if (plan) d3FlyLens(false); }
     btn.textContent = 'Video';
     const b = new Blob(chunks, { type: rec.mimeType });
     if (b.size) saveBlob(b, `${name}.${/mp4/.test(rec.mimeType) ? 'mp4' : 'webm'}`);
     else { $('d3ShareNote').textContent = 'Nothing was recorded.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); }
   };
-  d3.rec = rec; if (plan) d3.controls.enabled = false;
+  d3.rec = rec; if (plan) { d3.controls.enabled = false; d3FlyLens(true); }
   rec.start(1000); btn.textContent = 'Stop 0 s'; raf = requestAnimationFrame(step);
 }
 const d3Secs = () => Math.min(d3RecMax, Math.max(1, +$('d3RecSecs').value || 10));
 
 // Flight path: points clicked on the surface (Draw path, then Done; a drag still turns the view) make a path, kept in
-// map coordinates so it stays through Sharpen and Show again. Fly moves the camera along it, smoothed (centripetal
-// Catmull-Rom), at an even speed over the Video box's seconds, d3FlyHigh m above the ice (exaggerated with it, and
-// rising ahead of high ground), looking along it at the tilt set; with a path, Video records the flight.
+// map coordinates so it stays through Sharpen and Show again; Done sets the Video box's seconds from its length
+// (d3FlySecsAcross to cross the whole area) and the height to d3FlyHighOfPath of it (in the scene, so less for a
+// larger vertical exaggeration) or half the relief along it, if more, so peaks beside it hide less. Fly moves the camera along it (centripetal Catmull-Rom, its corners rounded) over
+// those seconds, easing in and out, d3FlyHigh m above the ice (exaggerated with it, and rising ahead of high ground),
+// through a wider lens (d3FlyFov degrees across: a 35 degree view from low down is a telephoto's), looking at the
+// ground on the path d3FlyAhead times its height ahead, but at most d3FlyAheadMax of the path, so it turns before a
+// corner and, flown higher, looks more steeply down at the path; with a path, Video records the flight.
+const d3FlySecsAcross = 30, d3FlyHighOfPath = 0.12, d3FlyAhead = 1.6, d3FlyAheadMax = 0.25;
 let d3PathMap = [];  // [[x, y], ...] in the map's units
 const d3ToScene = ([x, y]) => [(x - (d3.e[0] + d3.e[2]) / 2) / 1000, (y - (d3.e[1] + d3.e[3]) / 2) / 1000];
 function d3SurfaceZ(x, y) {  // the scene height of the surface shown (or the bed) at scene x, y (km)
@@ -432,6 +438,13 @@ async function d3PathButton() {
   if (!d3) return;
   if (d3.drawing) {  // Done
     d3.drawing = false; if (d3PathMap.length < 2) d3PathMap = [];
+    const p = d3PathMap.map(d3ToScene), len = p.slice(1).reduce((a, q, k) => a + Math.hypot(q[0] - p[k][0], q[1] - p[k][1]), 0);
+    if (len) {
+      $('d3RecSecs').value = Math.round(Math.min(d3RecMax, Math.max(10, d3FlySecsAcross * len / Math.max(d3.wk, d3.hk))));
+      const ex = Math.max(0.1, +$('d3Ex').value || 1), g = [];  // the heights along it (scene km), for the relief
+      for (let k = 1; k < p.length; k++) for (let m = 0; m <= 50; m++) g.push(d3SurfaceZ(p[k - 1][0] + (p[k][0] - p[k - 1][0]) * m / 50, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * m / 50));
+      $('d3FlyHigh').value = Math.max(100, Math.round(Math.max(d3FlyHighOfPath * len, 0.5 * (Math.max(...g) - Math.min(...g))) * 1000 / ex / 100) * 100);
+    }
     $('d3ShareNote').textContent = '';
   } else if (d3PathMap.length) d3PathMap = [];  // Clear path
   else {
@@ -442,24 +455,35 @@ async function d3PathButton() {
   }
   d3PathDraw(); d3Draw(); d3PathUi();
 }
-function d3FlyPlan() {  // the smoothed path at M even steps, the ground under it, and the camera's height (scene km)
+const d3Lerp = (a, f) => { f = Math.min(a.length - 1, Math.max(0, f)); const i = Math.min(a.length - 2, Math.floor(f)), t = f - i; return a[i] * (1 - t) + a[i + 1] * t; };
+const d3Blur = (a, k) => {  // three passes of a 2k + 1 box: near a Gaussian
+  for (let pass = 0; pass < 3; pass++) a = a.map((_, i) => { let s = 0, n = 0; for (let m = Math.max(0, i - k); m <= Math.min(a.length - 1, i + k); m++, n++) s += a[m]; return s / n; });
+  return a;
+};
+function d3FlyPlan() {  // at M even steps along the path: the camera (scene km) and the point it looks at
   const M = 512, ex = Math.max(0.1, +$('d3Ex').value || 1), k = Math.max(1, Math.round(M / 25));
   const curve = new THREE.CatmullRomCurve3(d3PathMap.map(q => new THREE.Vector3(...d3ToScene(q), 0)), false, 'centripetal');
-  const xy = curve.getSpacedPoints(M - 1), ground = xy.map(q => d3SurfaceZ(q.x, q.y));
-  let alt = ground.map((_, i) => Math.max(...ground.slice(i, i + k)));  // the highest just ahead, so it climbs before a rise
-  for (let pass = 0; pass < 3; pass++) alt = alt.map((_, i) => { let a = 0, n = 0; for (let m = Math.max(0, i - k); m <= Math.min(M - 1, i + k); m++, n++) a += alt[m]; return a / n; });
+  const xy = curve.getSpacedPoints(M - 1), ds = curve.getLength() / (M - 1);
+  const cx = d3Blur(xy.map(q => q.x), k), cy = d3Blur(xy.map(q => q.y), k), ground = cx.map((x, i) => d3SurfaceZ(x, cy[i]));
   const high = Math.max(0, +$('d3FlyHigh').value || 0) / 1000 * ex;
-  return { M, xy, ground, alt: alt.map((a, i) => Math.max(a, ground[i]) + high), tilt: Math.min(89, Math.max(0, +$('d3Tilt').value || 0)) * Math.PI / 180 };
+  const alt = d3Blur(ground.map((_, i) => Math.max(...ground.slice(i, i + k))), k).map((a, i) => Math.max(a, ground[i]) + high);  // climbing before a rise
+  const ux = cx[M - 1] - cx[M - 2], uy = cy[M - 1] - cy[M - 2], ul = Math.hypot(ux, uy) || 1, tx = [], ty = [];
+  for (let i = 0; i < M; i++) {  // past the end of the path: straight on
+    const f = i + Math.min(d3FlyAheadMax * (M - 1), Math.max(0.05 * (M - 1), d3FlyAhead * (alt[i] - ground[i]) / ds)), r = (f - (M - 1)) * ds;
+    tx.push(r > 0 ? cx[M - 1] + ux / ul * r : d3Lerp(cx, f)); ty.push(r > 0 ? cy[M - 1] + uy / ul * r : d3Lerp(cy, f));
+  }
+  const sx = d3Blur(tx, k), sy = d3Blur(ty, k);
+  return { cx, cy, alt, tx: sx, ty: sy, tz: d3Blur(sx.map((x, i) => d3SurfaceZ(x, sy[i])), k) };
 }
-function d3FlyAt(plan, u) {  // the camera at fraction u of the flight, looking along the path (over 6% of it, so turns are smooth)
-  const at = (a, f) => { f = Math.min(plan.M - 1, Math.max(0, f)); const i = Math.min(plan.M - 2, Math.floor(f)), t = f - i; return a[i] * (1 - t) + a[i + 1] * t; };
-  const xs = plan.xy.map(q => q.x), ys = plan.xy.map(q => q.y), f = u * (plan.M - 1), d = 0.03 * (plan.M - 1);
-  const x = at(xs, f), y = at(ys, f), z = at(plan.alt, f);
-  let hx = at(xs, f + d) - at(xs, f - d), hy = at(ys, f + d) - at(ys, f - d);
-  const hl = Math.hypot(hx, hy) || 1, st = Math.sin(plan.tilt), ct = Math.cos(plan.tilt), l = Math.max(0.05, (z - at(plan.ground, f)) / Math.max(ct, 0.2));
-  hx /= hl; hy /= hl;
-  d3.camera.position.set(x, y, z);
-  d3.controls.target.set(x + hx * st * l, y + hy * st * l, z - ct * l);
+function d3FlyLens(on) {  // the flight's wider lens; off again, the camera backed off so the same ground stays in view
+  const c = d3.camera, fov = on ? 2 * Math.atan(Math.tan(Math.min(120, Math.max(20, +$('d3FlyFov').value || 65)) * Math.PI / 360) / c.aspect) * 180 / Math.PI : d3Fov;
+  if (!on && c.fov !== d3Fov) { const t = d3.controls.target; c.position.sub(t).multiplyScalar(Math.tan(c.fov * Math.PI / 360) / Math.tan(d3Fov * Math.PI / 360)).add(t); }
+  c.fov = fov; c.updateProjectionMatrix(); d3.controls.update(); d3Draw();
+}
+function d3FlyAt(plan, u) {  // the camera at fraction u of the flight's time: half even speed, half a cosine ease
+  const f = (0.5 * u + 0.25 * (1 - Math.cos(Math.PI * u))) * (plan.cx.length - 1);
+  d3.camera.position.set(d3Lerp(plan.cx, f), d3Lerp(plan.cy, f), d3Lerp(plan.alt, f));
+  d3.controls.target.set(d3Lerp(plan.tx, f), d3Lerp(plan.ty, f), d3Lerp(plan.tz, f));
   d3.controls.update(); d3Draw();
 }
 function d3Fly() {  // Fly, or Stop while flying
@@ -467,14 +491,14 @@ function d3Fly() {  // Fly, or Stop while flying
   if (d3.flying) { d3.flying(); return; }
   const btn = $('d3Fly'), plan = d3FlyPlan(), secs = d3Secs(), t0 = performance.now();
   let raf = 0;
-  const end = () => { cancelAnimationFrame(raf); if (d3) { d3.flying = null; d3.controls.enabled = true; } btn.textContent = 'Fly'; };
+  const end = () => { cancelAnimationFrame(raf); if (d3) { d3.flying = null; d3.controls.enabled = true; d3FlyLens(false); } btn.textContent = 'Fly'; };
   const step = () => {
     if (!d3 || d3.flying !== end) return;
     const t = Math.min(1, (performance.now() - t0) / 1000 / secs);
     d3FlyAt(plan, t);
     if (t >= 1) end(); else raf = requestAnimationFrame(step);
   };
-  d3.flying = end; d3.controls.enabled = false; btn.textContent = 'Stop';
+  d3.flying = end; d3.controls.enabled = false; d3FlyLens(true); btn.textContent = 'Stop';
   step();
 }
 // Controls: fold the settings away (they start folded on a phone) to see more of the view
