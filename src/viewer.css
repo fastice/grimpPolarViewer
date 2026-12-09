@@ -79,8 +79,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .d3Ctl input[type=range] { width: 7em; }
 .d3Ctl input[type=checkbox] { width: auto; }
 .d3Ctl.min label, .d3Ctl.min .d3Path { display: none; }
-.d3Ctl.flying > :not(.d3Path), .d3Ctl.flying .d3Path > :not(#d3Fly):not(#d3PathHide), .d3Ctl.recFlying > :not(#d3Rec):not(.d3Path), .d3Ctl.recFlying .d3Path > :not(#d3PathHide) { display: none; }  /* flying: only Stop and Hide path */
-.d3Ctl.min.hasFly .d3Path, .d3Ctl.flying .d3Path, .d3Ctl.recFlying .d3Path { display: inline-flex; } .d3Ctl.min .d3Path > :not(#d3Fly):not(#d3PathHide) { display: none; }  /* Fly, Stop and Hide path: always shown */
+.d3Ctl.flying > :not(.d3Path):not(#d3Fly), .d3Ctl.flying .d3Path > :not(#d3PathHide), .d3Ctl.recFlying > :not(#d3Rec):not(.d3Path), .d3Ctl.recFlying .d3Path > :not(#d3PathHide) { display: none; }  /* flying: only Stop and Hide path */
+.d3Ctl.min.hasFly .d3Path, .d3Ctl.flying .d3Path, .d3Ctl.recFlying .d3Path { display: inline-flex; } .d3Ctl.min .d3Path > :not(#d3PathHide) { display: none; }  /* Fly, Stop and Hide path: always shown */
+#d3Fly { background: var(--sel); border-color: var(--sel); color: #18222c; font-weight: 700; font-size: 15px; padding-left: 14px; padding-right: 14px; }  /* the path's color, so a shared link's flight is plain to see */
 .d3ShareNote { flex-basis: 100%; text-align: center; font-size: 12px; }
 .d3ShareNote:empty { display: none; }
 .d3Ctl .d3Zoom { width: 2.2em; font-size: 16px; font-weight: 700; padding: 0; }  /* folded: only Controls, Save PNG and Close */
