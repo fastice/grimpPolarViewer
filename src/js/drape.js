@@ -475,11 +475,23 @@ function d3PathOptions() {  // the pull-down's presets for this hemisphere; a pa
   sel.replaceChildren(new Option('Custom path', ''), ...names.map(n => new Option(n, n)));
   sel.hidden = !names.length;
 }
-// a preset chosen: the 2D map fitted to it (with a margin) and the 3D view made again there, as Sharpen does; Custom
-// path (or Clear path) drops it and goes back to the area before the first preset, for Draw path. The margin,
-// d3PresetMargin of the path's larger side all round, keeps the ground ahead in the area at its ends
+// a preset chosen, or a drawn path Done: the 2D map fitted to it (with a margin) and the 3D view made again there,
+// as Sharpen does; Custom path (or Clear path) drops it and goes back to the area before the first path moved it.
+// The margin, d3PresetMargin of the path's larger side all round (at least 2 km), keeps the ground ahead in the
+// area at its ends
 const d3PresetMargin = 0.25;
-let d3PresetFrom = null;  // the 2D map's center and resolution, and the DEM cells, before a preset moved it
+let d3PresetFrom = null;  // the 2D map's center and resolution, and the DEM cells, before a path moved it
+function d3PathBox(p) {  // the path's bounds with the margin (map m)
+  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), pad = Math.max(2000, d3PresetMargin * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)));
+  return [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+}
+async function d3PathFit(cells) {  // the 2D map fitted to the path and the 3D view made again there
+  const view = map.getView();
+  d3PresetFrom = d3PresetFrom || { center: view.getCenter(), res: view.getResolution(), cells: d3.cells };
+  view.fit(d3PathBox(d3PathMap), { size: map.getSize() });
+  await d3Remake(cells);
+  if (d3) d3PathSettle();
+}
 function d3PathReset() { d3PathMap = []; $('d3PathPick').value = ''; d3PresetFrom = null; }
 async function d3Remake(cells) {  // the 3D view made again where the 2D map now is, the pull-down off meanwhile
   $('d3PathPick').disabled = true;
@@ -498,23 +510,19 @@ async function d3PathPreset() {
     view.setCenter(from.center); view.setResolution(from.res);
     return d3Remake(from.cells);
   }
-  d3PresetFrom = from || { center: view.getCenter(), res: view.getResolution(), cells: d3.cells };
   d3PathHidden = false;
   d3PathMap = p.map(q => [...q]);
-  const xs = p.map(q => q[0]), ys = p.map(q => q[1]), pad = d3PresetMargin * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  view.fit([Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad], { size: map.getSize() });
-  await d3Remake();
-  if (d3) d3PathSettle();
+  return d3PathFit();
 }
 async function d3PathButton() {
   if (!d3) return;
   if (d3.drawing) {  // Done
-    d3.drawing = false; if (d3PathMap.length < 2) d3PathMap = [];
-    d3PathSettle();
+    d3.drawing = false;
     $('d3ShareNote').textContent = '';
-  } else if (d3PathMap.length) {  // Clear path: a preset's as Custom path does
-    if ($('d3PathPick').value) { $('d3PathPick').value = ''; return d3PathPreset(); }
-    d3PathReset();
+    if (d3PathMap.length > 1) return d3PathFit(d3.cells);
+    d3PathMap = [];
+  } else if (d3PathMap.length) {  // Clear path: back to the area before the path, as Custom path does
+    $('d3PathPick').value = ''; return d3PathPreset();
   }
   else {
     try { for (const u of linesUrls) await loadScript(u); } catch (err) { $('d3ShareNote').textContent = `Could not load the path's lines (${err.message})`; return; }
@@ -606,8 +614,8 @@ async function d3Sharpen() {
   }
   const box = [cx + b[0] * 1000, cy + b[1] * 1000, cx + b[2] * 1000, cy + b[3] * 1000];
   if (d3PathMap.length > 1) {
-    const xs = d3PathMap.map(q => q[0]), ys = d3PathMap.map(q => q[1]), pad = d3PresetMargin * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    box[0] = Math.min(box[0], Math.min(...xs) - pad); box[1] = Math.min(box[1], Math.min(...ys) - pad); box[2] = Math.max(box[2], Math.max(...xs) + pad); box[3] = Math.max(box[3], Math.max(...ys) + pad);
+    const p = d3PathBox(d3PathMap);
+    box[0] = Math.min(box[0], p[0]); box[1] = Math.min(box[1], p[1]); box[2] = Math.max(box[2], p[2]); box[3] = Math.max(box[3], p[3]);
   }
   box[0] = Math.max(e[0], box[0]); box[1] = Math.max(e[1], box[1]); box[2] = Math.min(e[2], box[2]); box[3] = Math.min(e[3], box[3]);
   if (!(box[2] > box[0] && box[3] > box[1])) return note('None of the area is in sight.');

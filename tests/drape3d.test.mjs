@@ -134,13 +134,18 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
   await p.click('#d3ZoomOut'); await p.click('#d3ZoomOut'); await sleep(300);
   if (!phone) {
     // Flight path: Draw path, three clicks on the surface and Done make a path; Fly flies it (the view changes, looking
-    // forward and down at the ground ahead) and comes back to Fly; Video records the flight; Clear path removes it
+    // forward and down at the ground ahead) and comes back to Fly; Video records the flight; Clear path removes it.
+    // Done makes the 3D view again around the path, and Clear path goes back to the area before it
     const cv = await p.$eval('#d3Canvas', e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
+    const remade = () => p.waitForFunction(() => !document.getElementById('d3PathPick').disabled, { timeout: 300000, polling: 500 }).catch(() => {});
+    const area = () => p.evaluate(() => window.grimpViewer.map.getView().calculateExtent().map(Math.round).join()), area0 = await area();
     await p.click('#d3PathBtn');
     for (const [fx, fy] of [[0.3, 0.7], [0.5, 0.55], [0.7, 0.65]]) { await p.mouse.click(cv[0] + cv[2] * fx, cv[1] + cv[3] * fy); await sleep(300); }
     const drawn = await text(p, 'd3ShareNote');
-    await p.click('#d3PathBtn'); await sleep(300);
-    check('Draw path: three clicks on the surface and Done make a path, Fly offered', /^3 points/.test(drawn) && await text(p, 'd3PathBtn') === 'Clear path' && !(await hidden(p, 'd3Fly')), drawn);
+    await p.click('#d3PathBtn'); await sleep(300); await remade();
+    const area1 = await area();
+    check('Draw path: three clicks on the surface and Done make a path and the view around it, Fly offered', /^3 points/.test(drawn) && area1 !== area0
+      && /DEM cells/.test(await text(p, 'd3Note')) && await text(p, 'd3PathBtn') === 'Clear path' && !(await hidden(p, 'd3Fly')), { drawn, area0, area1 });
     await shot(p, 'drape3dPath');
     const h0 = await pixels(p); await p.click('#d3PathHide'); await sleep(300); const h1 = await pixels(p), hid = await text(p, 'd3PathHide');
     await p.click('#d3PathHide'); await sleep(300);
@@ -163,11 +168,11 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     let fv; for (let i = 0; i < 60 && !fv; i++) { await sleep(500); fv = await p.evaluate(() => window.saved); }
     check('with a path, Video records the flight', fv?.size > 10000 && await text(p, 'd3Rec') === 'Video', fv);
     await p.$eval('#d3DotsRow', e => { e.hidden = false; });
-    await p.click('#d3PathBtn'); await sleep(300);
-    check('Clear path removes it', await text(p, 'd3PathBtn') === 'Draw path' && await hidden(p, 'd3Fly'));
+    await p.click('#d3PathBtn'); await sleep(300); await remade();
+    const area2 = await area();
+    check('Clear path removes it and goes back to the area before it', await text(p, 'd3PathBtn') === 'Draw path' && await hidden(p, 'd3Fly') && area2 === area0, { area0, area2 });
     // a preset from the pull-down: the 3D view made again around it, Fly offered and the seconds set; Custom path drops it
     const opts = await p.$$eval('#d3PathPick option', o => o.map(e => e.textContent)), cells = async () => (await text(p, 'd3Note')).replace(/\. .*/, ''), before = await cells();
-    const remade = () => p.waitForFunction(() => !document.getElementById('d3PathPick').disabled, { timeout: 300000, polling: 500 }).catch(() => {});
     await p.$eval('#d3RecSecs', e => { e.value = 1; });
     await p.select('#d3PathPick', 'NEGIS, interior to coast');
     await p.waitForFunction(() => !document.getElementById('d3PathPick').disabled, { timeout: 300000, polling: 500 }).catch(() => {});

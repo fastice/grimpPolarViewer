@@ -15,7 +15,8 @@ const cv = await p.$eval('#d3Canvas', e => { const b = e.getBoundingClientRect()
 await p.click('#d3PathBtn');
 await until(p, () => document.getElementById('d3PathBtn').textContent === 'Done', 60);  // its lines loaded
 for (const [fx, fy] of [[0.35, 0.6], [0.65, 0.6]]) { await p.mouse.click(cv[0] + cv[2] * fx, cv[1] + cv[3] * fy); await sleep(300); }
-await p.click('#d3PathBtn'); await sleep(300);
+await p.click('#d3PathBtn'); await sleep(300);  // Done: the view made again around the path
+await p.waitForFunction(() => !document.getElementById('d3PathPick').disabled, { timeout: 300000, polling: 500 });
 const secs1 = await p.$eval('#d3RecSecs', e => +e.value);
 await p.select('#d3FlySpeed', '0.5'); await set('d3FlyHigh', 2000);
 const secs2 = await p.$eval('#d3RecSecs', e => +e.value);
