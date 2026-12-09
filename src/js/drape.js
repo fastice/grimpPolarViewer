@@ -149,9 +149,11 @@ async function d3Show(keepPath = false, cells = d3Cells) {  // keepPath: a path 
       map.setPixelRatio(was.ratio); map.updateSize(); view.setCenter(was.center); view.setResolution(was.res);
       cover.remove();
     }
-    d3Close();
+    // the renderer (its WebGL context) kept from the view before: a phone may refuse a new context
+    const kept = d3?.renderer;
+    d3Close(!!kept);
     $('d3View').hidden = false;
-    const renderer = new THREE.WebGLRenderer({ canvas: $('d3Canvas'), antialias: true, preserveDrawingBuffer: true });
+    const renderer = kept || new THREE.WebGLRenderer({ canvas: $('d3Canvas'), antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(window.devicePixelRatio || 1);
     const scene = new THREE.Scene(); scene.background = new THREE.Color(getComputedStyle(document.body).backgroundColor);
     const t = new THREE.CanvasTexture(tex); t.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -303,7 +305,7 @@ function d3Exaggerate() {
   d3PathDraw();
   d3Draw();
 }
-function d3Close() {
+function d3Close(keepRenderer = false) {
   $('d3View').hidden = true;
   if (!d3) return;
   if (d3.rec) d3.rec.stop();
@@ -312,7 +314,7 @@ function d3Close() {
   if (d3.dots) { d3.dots.geometry.dispose(); d3.dots.material.dispose(); }
   d3.controls.dispose(); d3.top.geometry.dispose(); d3.topMap.dispose(); d3.topColors.dispose(); d3.tex.dispose();
   if (d3.bed) { d3.bed.geometry.dispose(); d3.bedMap.dispose(); d3.bedColors.dispose(); }
-  d3PathClear(); d3.renderer.dispose();
+  d3PathClear(); if (!keepRenderer) d3.renderer.dispose();
   d3 = null; d3PathUi();
 }
 
@@ -369,8 +371,9 @@ const d3Secs = () => Math.min(d3RecMax, Math.max(1, +$('d3RecSecs').value || 10)
 // Flight path: points clicked on the surface (Draw path, then Done; a drag still turns the view) make a path, kept in
 // map coordinates so it stays through Sharpen and Show again; Done sets the Video box's seconds from its length
 // (d3FlySecsAcross to cross the whole area) and the height to d3FlyHighOfPath of it (in the scene, so less for a
-// larger vertical exaggeration) or half the relief along it, if more, so peaks beside it hide less. Fly moves the camera along it (centripetal Catmull-Rom, its corners rounded) over
-// those seconds, easing in and out, d3FlyHigh m above the ice (exaggerated with it, and rising ahead of high ground),
+// larger vertical exaggeration). Fly moves the camera along it (centripetal Catmull-Rom, its corners rounded) over
+// those seconds, easing in and out, level (a constant altitude, as an aircraft flies) d3FlyHigh m above the highest
+// ice along it (exaggerated with it),
 // through a wider lens (d3FlyFov degrees across: a 35 degree view from low down is a telephoto's), looking at the
 // ground on the path d3FlyAhead times its height ahead, but at most d3FlyAheadMax of the path, so it turns before a
 // corner and, flown higher, looks more steeply down at the path; with a path, Video records the flight.
@@ -463,9 +466,8 @@ function d3PathSettle() {  // a new path's seconds and height
   const p = d3PathMap.map(d3ToScene), len = d3PathLen(p);
   if (!len) return;
   d3FlyTime();
-  const ex = Math.max(0.1, +$('d3Ex').value || 1), g = [];  // the heights along it (scene km), for the relief
-  for (let k = 1; k < p.length; k++) for (let m = 0; m <= 50; m++) g.push(d3SurfaceZ(p[k - 1][0] + (p[k][0] - p[k - 1][0]) * m / 50, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * m / 50));
-  $('d3FlyHigh').value = Math.max(100, Math.round(Math.max(d3FlyHighOfPath * len, 0.5 * (Math.max(...g) - Math.min(...g))) * 1000 / ex / 100) * 100);
+  const ex = Math.max(0.1, +$('d3Ex').value || 1);
+  $('d3FlyHigh').value = Math.max(100, Math.round(d3FlyHighOfPath * len * 1000 / ex / 100) * 100);
 }
 function d3PathOptions() {  // the pull-down's presets for this hemisphere; a path from the other one dropped
   const sel = $('d3PathPick'), names = Object.keys(d3PathPresets[viewCode] || {});
@@ -493,9 +495,10 @@ async function d3PathFit(cells) {  // the 2D map fitted to the path and the 3D v
   if (d3) d3PathSettle();
 }
 function d3PathReset() { d3PathMap = []; $('d3PathPick').value = ''; d3PresetFrom = null; }
-async function d3Remake(cells) {  // the 3D view made again where the 2D map now is, the pull-down off meanwhile
-  $('d3PathPick').disabled = true;
-  try { await d3Show(true, cells); } finally { $('d3PathPick').disabled = false; }
+async function d3Remake(cells) {  // the 3D view made again where the 2D map now is, the pull-down, path and Fly off meanwhile
+  const busy = ['d3PathPick', 'd3PathBtn', 'd3Fly', 'd3Rec'].map($);
+  for (const e of busy) e.disabled = true;
+  try { await d3Show(true, cells); } finally { for (const e of busy) e.disabled = false; }
 }
 async function d3PathPreset() {
   if (!d3) return;
@@ -543,7 +546,7 @@ function d3FlyPlan() {  // at M even steps along the path: the camera (scene km)
   const xy = curve.getSpacedPoints(M - 1), ds = curve.getLength() / (M - 1);
   const cx = d3Blur(xy.map(q => q.x), k), cy = d3Blur(xy.map(q => q.y), k), ground = cx.map((x, i) => d3SurfaceZ(x, cy[i]));
   const high = Math.max(0, +$('d3FlyHigh').value || 0) / 1000 * ex;
-  const alt = d3Blur(ground.map((_, i) => Math.max(...ground.slice(i, i + k))), k).map((a, i) => Math.max(a, ground[i]) + high);  // climbing before a rise
+  const alt = ground.map(() => Math.max(...ground) + high);  // level
   const ux = cx[M - 1] - cx[M - 2], uy = cy[M - 1] - cy[M - 2], ul = Math.hypot(ux, uy) || 1, tx = [], ty = [];
   for (let i = 0; i < M; i++) {  // past the end of the path: straight on
     const f = i + Math.min(d3FlyAheadMax * (M - 1), Math.max(0.05 * (M - 1), d3FlyAhead * (alt[i] - ground[i]) / ds)), r = (f - (M - 1)) * ds;
@@ -660,7 +663,7 @@ $('d3ZoomIn').onclick = () => d3Zoom(0.8);
 $('d3ZoomOut').onclick = () => d3Zoom(1.25);
 $('d3Sharpen').onclick = d3Sharpen;
 $('d3Show').onclick = () => d3Show();
-$('d3Close').onclick = d3Close;
+$('d3Close').onclick = () => d3Close();
 $('d3Az').oninput = $('d3Tilt').oninput = d3Place;
 $('d3Ex').oninput = () => { $('d3Ex').dataset.typed = 1; d3Exaggerate(); };
 $('d3Mode').onchange = $('d3Op').oninput = $('d3Raise').oninput = $('d3LegendOn').onchange = d3Apply;
