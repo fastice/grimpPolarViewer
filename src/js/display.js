@@ -161,11 +161,19 @@ function setStretch(dlo, dhi) {
 }
 
 // The color bar on the map (bottom right): a copy of the panel's, kept in step with it by watching the panel's;
-// "Color bar on the map" hides it, and it goes with the panel's for RGB images and class maps.
+// "Color bar on the map" hides it, and it goes with the panel's for RGB images and class maps. Over a strain map it
+// is the strain map's color bar instead.
 function syncMapBar() {
-  const on = $('mapBarOn').checked && !$('legend').hidden && !$('stretchCtl').hidden;
+  const sr = srShown && srLayer.getVisible();
+  const on = $('mapBarOn').checked && (sr || !$('legend').hidden && !$('stretchCtl').hidden);
   $('mapBar').hidden = !on;
   if (!on) return;
+  if (sr) {
+    $('mapBarRamp').style.background = $('srBar').style.background; $('mapBarTicks').hidden = true;
+    $('mapBarMin').textContent = $('srMin').textContent; $('mapBarMax').textContent = $('srMaxL').textContent;
+    $('mapBarUnit').textContent = $('srMid').textContent;
+    return;
+  }
   $('mapBarRamp').style.background = $('bar').style.background;
   $('mapBarTicks').hidden = $('barTicks').hidden;
   $('mapBarTicks').replaceChildren(...[...$('barTicks').children].map(s => s.cloneNode(true)));

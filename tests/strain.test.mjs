@@ -33,7 +33,25 @@ await p.$$eval('#items li', lis => lis.find(li => /2020/.test(li.textContent)).c
 await p.waitForFunction(() => /strainTest_2020/.test(document.getElementById('srNote').textContent), { timeout: 60000 });
 r = { div: await at('div'), eff: await at('eff'), lon: await at('lon'), shear: await at('shear') };
 check('stretching: effective, along-flow and divergence 0.01, shear 0', near(r.eff, 0.01, 3e-4) && near(r.lon, 0.01, 3e-4) && near(r.div, 0.01, 3e-4) && near(r.shear, 0, 1e-6), { item: await item(), r });
+// the strain map follows the map: zoomed in, then panned 25 km, it is computed again for each new view, with a value
+// beyond where the zoomed view ended; a move back to the same view is not computed again
+await p.evaluate(() => { window.__srReads = 0; new MutationObserver(() => { if (/^Reading/.test(document.getElementById('srNote').textContent)) window.__srReads++; }).observe(document.getElementById('srNote'), { childList: true, characterData: true, subtree: true }); });
+const moved = async (c, n) => { await zoomTo(p, c, 10e3); await p.waitForFunction(n => window.__srReads >= n && /differences across/.test(document.getElementById('srNote').textContent), { timeout: 60000 }, n); };
+const C2 = [C[0] + 25e3, C[1]];
+await moved(C, 1); await moved(C2, 2);
+{ const q = await toPixel(p, [C[0] + 28e3, C[1]]); await p.mouse.move(q[0] + 1, q[1]); await p.mouse.move(q[0], q[1]); await sleep(900); }
+const far = /strain rate<\/b> (\S+) \/yr/.exec(await p.$eval('#roText', e => e.innerHTML));
+check('zoomed and panned, the strain map is computed again, with a value (shear, 0) beyond the zoomed view', far && near(+far[1], 0, 1e-6), far?.[1]);
+const reads = await p.evaluate(() => window.__srReads);
+await zoomTo(p, C2, 10e3);
+check('the same view again is not computed again', await p.evaluate(() => window.__srReads) === reads, reads);
+const mapBar = () => p.evaluate(() => !document.getElementById('mapBar').hidden && [document.getElementById('mapBarMin').textContent, document.getElementById('mapBarUnit').textContent, document.getElementById('mapBarMax').textContent].join(' '));
+const srBarText = await p.evaluate(() => ['srMin', 'srMid', 'srMaxL'].map(id => document.getElementById(id).textContent).join(' '));
+check('the color bar on the map is the strain map\'s', await mapBar() === srBarText, [await mapBar(), srBarText]);
 await p.click('#srClear');
-{ const q = await toPixel(p, C); await p.mouse.move(q[0] + 2, q[1]); await sleep(900); }
+await sleep(300);
+const lgText = await p.evaluate(() => ['lmin', 'lunit', 'lmax'].map(id => document.getElementById(id).textContent).join(' ').replace(' (log scale)', ', log'));
+check('after Clear it is the product\'s again', await mapBar() === lgText, [await mapBar(), lgText]);
+{ const q = await toPixel(p, C2); await p.mouse.move(q[0] + 2, q[1]); await sleep(900); }
 check('Clear removes the map and its readout line', await p.$eval('#srLegend', e => e.hidden) && !/strain rate/.test(await p.$eval('#roText', e => e.innerHTML)));
 await finish(browser);

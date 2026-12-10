@@ -432,7 +432,7 @@ across (500 m to 10 km: longer is less noisy but blurs narrow shear margins), th
 this view**. The strain rate, in 1/yr, is computed in your browser for the area on screen, at the map's
 pixel size but no finer than the data, and drawn over the map (the speed layer is hidden under it),
 with its value under the pointer in the readout. It follows the date as you step through the time
-series; compute again after moving the map. **Color range** fixes the top of the color bar
+series and is computed again for the new view each time you pan or zoom. **Color range** fixes the top of the color bar
 (automatic: 98% of the values in view).
 
 ### Surface mass balance and basin totals

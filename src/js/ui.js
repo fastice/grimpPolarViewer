@@ -33,7 +33,7 @@ const tips = {
   srKind: 'Effective: the overall rate of deformation; along flow: stretching (+) or compression (-) in the flow direction; shear: across the flow; divergence: thinning (+) or thickening (-) by flow',
   srLen: 'Velocity differences are taken across this length (centered), so it also smooths: longer is less noisy but blurs narrow shear margins',
   srMax: 'Top of the color range in 1/yr (signed rates use the same value below 0); blank for automatic (98% of the values in view)',
-  srCompute: 'Compute the strain rate from vx and vy for the map view (at the map\'s pixel size, no finer than the data); compute again after moving',
+  srCompute: 'Compute the strain rate from vx and vy for the map view (at the map\'s pixel size, no finer than the data); it is computed again as you move the map',
   figDraw: 'Draw the box to save as a figure: click one corner, then the opposite corner',
   figSize: 'Pixels of the figure: a multiple of the box\'s size on screen, one per pixel of the data (its finest level), or a width in inches at the dpi below. Everything shown is drawn again at that size, with sharp lines and labels',
   figDpi: 'Dots per inch stored in the image, so it comes in at its print size in Word, PowerPoint or LaTeX (it does not change the pixels unless the size is a width in inches)',

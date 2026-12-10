@@ -6,7 +6,7 @@
 //   along flow  the stretching (+) or compression (-) along the flow direction
 //   shear       the shear across the flow direction
 //   divergence  exx + eyy (thinning (+) or thickening (-) by flow, for incompressible ice)
-// in 1/yr (speeds in m/yr, distances in m). Recomputed when the date changes; Compute again after moving.
+// in 1/yr (speeds in m/yr, distances in m). Recomputed when the date changes and for the new view after a pan or zoom.
 const srLayer = new ol.layer.Image({ zIndex: 2.5, visible: false });
 map.addLayer(srLayer);
 const srMaxPx = 1000;
@@ -54,7 +54,7 @@ async function computeStrain() {
     const signed = kind !== 'eff', lo = signed ? -top : 0;
     srShown = { kind, grid: { ext, W, H, res }, values, lo, hi: top, it, L: 2 * kk * res };
     srDraw();
-    $('srNote').textContent = `${srKinds[kind]} of ${it.id}, differences across ${msKm(2 * kk * res)}, on ${Math.round(res)} m cells. Compute again after moving the map.`;
+    $('srNote').textContent = `${srKinds[kind]} of ${it.id}, differences across ${msKm(2 * kk * res)}, on ${Math.round(res)} m cells; computed again when the map moves.`;
   } catch (e) {
     if (token === srToken) $('srNote').textContent = `Could not compute: ${e.message}`;
   }
@@ -67,11 +67,11 @@ function srDraw() {
   $('srBar').style.background = `linear-gradient(90deg, ${stops.join(', ')})`;
   const r = v => String(+v.toPrecision(3));
   $('srMin').textContent = r(s.lo); $('srMid').textContent = s.kind === 'eff' ? '1/yr' : '0  (1/yr)'; $('srMaxL').textContent = r(s.hi);
-  $('srLegend').hidden = false; $('srClear').hidden = false;
+  $('srLegend').hidden = false; $('srClear').hidden = false; syncMapBar();
 }
 function srClear() {
   ++srToken; srShown = null; srLayer.setVisible(false); srLayer.setSource(null); applyLayers();
-  $('srLegend').hidden = true; $('srClear').hidden = true; $('srNote').textContent = '';
+  $('srLegend').hidden = true; $('srClear').hidden = true; $('srNote').textContent = ''; syncMapBar();
 }
 // readout line: the strain rate under the pointer ('' when none is shown or no value there)
 function strainNote(coord) {
@@ -88,6 +88,13 @@ function refreshStrain() {
   if (srShown && srShown.it !== selected) computeStrain();
 }
 $('srCompute').onclick = computeStrain;
+// a strain map shown is computed again for the new view after each pan or zoom, but not while a figure or the
+// 3D view draws the map at another size (under its cover), nor when the map comes back to the view computed
+map.on('moveend', () => {
+  if (!srShown || !srLayer.getVisible() || document.querySelector('#mapwrap .figCover')) return;
+  const ext = map.getView().calculateExtent(map.getSize()), g = srShown.grid;
+  if (!ext.every((v, i) => Math.abs(v - g.ext[i]) < g.res / 2)) computeStrain();
+});
 $('srClear').onclick = srClear;
 for (const id of ['srKind', 'srLen']) $(id).onchange = () => { if (srShown) computeStrain(); };
 $('srMax').onchange = () => { if (srShown) computeStrain(); };
