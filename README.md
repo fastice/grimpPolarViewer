@@ -352,7 +352,7 @@ way you want (it is traced again as you drag), then click **Use this line** to p
 point exactly, type it in the **Point** box instead and press Enter or **Trace**: lat, lon (*69.17, -49.5*
 or *69.17N 49.5W*) or x, y in km (*-180, -2273 km*). **Adjust
 point** lets you move it again later. The two handles on the slider set how far the line runs
-upstream (left) and downstream (right) of the point, up to 150 km each way, and the plot gives
+upstream (left) and downstream (right) of the point, up to 1000 km each way, and the plot gives
 distance downstream of the point (negative upstream). The flow comes from the newest annual
 velocity mosaic (Greenland, or the Amundsen Sea in Antarctica), whatever product is shown, or, where
 there is none, from the loaded catalog's velocity product with the longest averaging period.

@@ -642,7 +642,7 @@ function mbTable() {
   const fill = (td, ss, f) => {
     if (ss[0].pre) { td.style.fontStyle = 'italic'; td.title = 'Precomputed: the default gates on the NSIDC-0725 annual mosaics'; }
     if (!both) { td.textContent = ss[0] ? fmt(f(ss[0])) : ''; return; }
-    td.replaceChildren(...ss.flatMap((s, i) => { const x = document.createElement('span'); x.textContent = fmt(f(s)); x.style.color = colorOf(s.m); return i ? [' / ', x] : [x]; }));
+    td.replaceChildren(...ss.flatMap((s, i) => { const x = document.createElement('span'); x.textContent = fmt(f(s)); x.style.color = colorOf(s.m); return i ? ['\u00a0/ ', x] : [x]; }));
   };
   $('mbAreas').replaceChildren(...areas.map(a => {
     const tr = document.createElement('tr');
@@ -658,7 +658,6 @@ function mbTable() {
     if (ss.length) {
       fill(tr.cells[2], ss, s => mean(s.pts.filter(p => Math.floor(p[0]) === y).map(p => p[1])));
       fill(tr.cells[3], ss, s => mean(s.pts.filter(p => p[0] >= x0 && p[0] <= x1).map(p => p[1])));
-      if (both) for (const c of [tr.cells[2], tr.cells[3]]) c.style.whiteSpace = 'nowrap';
     }
     if (a.key[0] === 'b') tr.cells[4].append(link('×', 'Remove this basin', () => { mbPicked.splice(mbPicked.indexOf(a.k), 1); mbOn.delete(a.key); mbDropDefault(a.k); mbRefresh(); }));
     if (a.kind === 'gate') tr.cells[4].append(link('+part', 'Draw another part of this gate (e.g. across another outlet of the basin)', () => mbStartDraw(a.g)),

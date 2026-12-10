@@ -176,7 +176,7 @@ function newProfile(line) {
 // flow at the point, the loaded catalog's velocity product with the longest averaging period is used.
 const pfFlowCatalogs = { 'EPSG:3413': 'https://s3.kopah.uw.edu/ianj-grimp/public/nsidc-0725/v06/nsidc-0725.parquet',
                          'EPSG:3031': 'https://s3.kopah.uw.edu/ianj-grimp/public/pig/annual/ase-annual.parquet' };
-const pfFlowMax = 150e3, pfFlowStart = 25e3;  // m traced each way from the point; m shown each way at first
+const pfFlowMax = 1000e3, pfFlowStart = 25e3;  // m traced each way from the point; m shown each way at first
 const pfFlowItems = new Map();  // catalog href -> promise of its newest item with vx and vy
 function flowItem(href) {
   if (!pfFlowItems.has(href)) pfFlowItems.set(href, (async () => {

@@ -296,6 +296,9 @@ body.embed #panelToggle { display: none; }
   /* the color bar narrower, at the top right under Search; the pixel size may wrap beside the scale bar */
   #mapBar { right: 8px; top: 60px; bottom: auto; width: 150px; padding: 4px 6px 3px; font-size: 10px; }
   #pixRes { white-space: normal; }
+  /* MAR / RACMO in the Mass budget table may wrap after the slash: on an iPhone Safari gave the two number columns
+     less than their width and the values ran into each other */
+  #mbTable td.num { white-space: normal; }
   body { flex-direction: column; }
   #mapwrap { flex: 1; min-height: 0; order: -1; }
   #panel { width: 100%; flex: none; max-height: 45vh; border-right: 0; border-top: 1px solid var(--line); }
