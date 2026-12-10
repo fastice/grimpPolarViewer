@@ -168,6 +168,34 @@
   "Swipe works on radar images too: a winter image on the left against late summer on the right shows how far the front moves in a few months."
  ],
  [
+  "d3",
+  "Show this map in 3D, in the 3D view section, drapes the map as shown over the surface elevation for the area on screen, in Greenland or Antarctica."
+ ],
+ [
+  "d3",
+  "Drag to turn it, right-drag to move it, and scroll to zoom, or type an azimuth, tilt and vertical exaggeration. Sharpen makes the view again at full detail for the part in sight."
+ ],
+ [
+  "d3",
+  "Show can also put a see-through surface over the BedMachine bed, and the deep trough under Jakobshavn appears beneath the ice."
+ ],
+ [
+  "d3",
+  "Tick Flow traces to set streaks drifting over the surface with the ice."
+ ],
+ [
+  "d3",
+  "For a fly-through, pick a preset path from the list, or click Draw path, click points on the surface, and click Done. The view is made again around the path."
+ ],
+ [
+  "d3",
+  "Fly then follows it, at a set height above the highest ice on the path."
+ ],
+ [
+  "d3",
+  "Video records the view as it turns or flies, Save P N G keeps a picture, and Share copies a link that opens this 3D view, path and all."
+ ],
+ [
   "share",
   "Share this view copies a link that reopens exactly what you see, and the Q R code is handy for a poster or slide."
  ],

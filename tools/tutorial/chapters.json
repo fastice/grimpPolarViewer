@@ -11,6 +11,7 @@
  {"scene": "figure", "id": "figure", "title": "Save map as figure"},
  {"scene": "anim", "id": "animate", "title": "Animations"},
  {"scene": "bks", "id": "backscatter", "title": "Radar backscatter"},
+ {"scene": "d3", "id": "3d", "title": "The 3D view and fly-throughs"},
  {"scene": "share", "id": "share", "title": "Share, QR code and embed"},
  {"scene": "search", "id": "search", "title": "Finding a place"},
  {"scene": "measure", "id": "measure", "title": "Measure"},

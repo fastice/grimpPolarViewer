@@ -28,11 +28,11 @@ These links only choose where to start. Once the viewer is open, switch to any o
 the **Collections** menu at the top of the panel, and between Greenland and Antarctica with the
 **Northern** / **Southern** buttons above it.
 
-**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (13 minutes, narrated, with captions and
+**▶ [Watch the video tutorial](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html)** (15 minutes, narrated, with captions and
 chapters): collections, colors, the time bar, time-series and profile plots with trends and change, flow lines,
 Plot style, saving plot settings and Python, map layers, strain rates, figures, animation, swipe, sharing and
 embedding, place search, Measure and Digitize, download, Save for QGIS, surface mass balance, ICESat-2, the Mass budget
-and flux gates, in Greenland and Antarctica.
+and flux gates, the 3D view and fly-throughs, in Greenland and Antarctica.
 The table below links to each chapter.
 
 ## How do I...
@@ -58,6 +58,7 @@ Each row links to that part of the guide below, and to that part of the video tu
 | Map strain rates | [read](#strain-rates) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#strain) |
 | Save the map as a figure | [read](#save-a-figure) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#figure) |
 | Make an animation or movie | [read](#7-make-an-animation) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#animate) |
+| See the map in 3D over the surface or the bed, or fly along a glacier | [read](#3d-view-and-fly-throughs) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#3d) |
 | Share a view, QR code or embed it in a web page | [read](#share) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#share) |
 | Measure distances and areas | [read](#measure) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#measure) |
 | Digitize outlines and save a GeoPackage | [read](#digitize) | [watch](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/tutorial/index.html#digitize) |
@@ -617,6 +618,33 @@ saved plot**, and for the profile the **Legend dates**: as on the time bar (2026
 or the mid-date. An empty label field shows the automatic text in gray; click into it to start from that text.
 The PNG stores its dpi, so it comes in at its print size. The settings last for the page: a reload starts from
 the defaults (a plot's settings link carries its own), and **Reset** brings them back.
+
+### 3D view and fly-throughs
+
+**Show this map in 3D**, in the **3D view** section, drapes the map as shown (the data, overlays, lines and
+points) over the surface elevation for the area on screen: the GrIMP DEM (30 m) in Greenland, or REMA v2.0
+(32 m) in Antarctica, with its gaps filled from BedMachine's surface. It is a snapshot: after changing the
+map, close it and show it again. Drag to turn it, right-drag to move it and scroll (or **+** and **−**) to
+zoom, or type the **Azimuth** (the map direction it looks toward, 0 up the map), the **Tilt** (from straight
+down) and the **Vertical ×** exaggeration. The view is made on a grid of 512 cells across (256 on a phone or
+tablet); **Sharpen** makes it again at twice that detail for the part in sight.
+
+**Show** picks what is drawn: the map on the surface, the surface colored by height, a see-through surface
+over the BedMachine bed (set its **Surface opacity**, or **Raise surface** to lift it off the bed), the map on
+the bed, or the bed colored by height. Tick **Flow traces** for white streaks that drift over the surface with
+the ice of a velocity product.
+
+<img src="Documents/images/3d-view.jpg" width="600" alt="Jakobshavn Isbræ's annual speed draped over the GrIMP DEM in the 3D view, ten times exaggerated">
+
+For a fly-through, pick a preset path from the list (the west and east coasts, the NEGIS and a Jakobshavn,
+Kangerlussuaq and Helheim loop in Greenland; Amundsen Sea to Siple Coast, Lambert Glacier and the Amery, the
+East Antarctic ice shelves and Ronne to Ross in Antarctica), or click **Draw path**, click points on the
+surface and click **Done**. The view is made again around the path. **Fly** then follows it at a set height
+above the highest ice on the path, with a wider view, at ¼× to 4× speed; **Hide path** hides the line.
+**Video** records the view for the seconds set, turning it by the angle set or flying along the path, as an
+MP4 (WebM where the browser can't make MP4); click it again to stop early. **PNG** saves a picture, and
+**Share** copies a link that opens this 3D view, path and all. The 3D view is drawn with WebGL on the
+computer's graphics card, so it is slow on one without.
 
 ### 7. Make an animation
 
