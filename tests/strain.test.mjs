@@ -8,6 +8,10 @@ const dir = new URL('./out/strainCatalog/', import.meta.url).pathname;
 execFileSync('python3', [new URL('./makeStrainCatalog.py', import.meta.url).pathname, dir]);
 const { browser, page: p } = await openViewer(catalogs.glAnnual);
 check('strain section shown for velocity mosaics', !(await p.$eval('#srSec', e => e.hidden)));
+for (const [k, w] of [['eff', 'Glen'], ['lon', 'stretching'], ['shear', 'to the left'], ['div', 'thins']]) {
+  await p.select('#srKind', k);
+  check(`the ${k} note says what it is`, (await text(p, 'srKindNote')).includes(w), await text(p, 'srKindNote'));
+}
 await (await p.$('#diskFiles')).uploadFile(dir.replace(/\/$/, ''));
 await p.waitForFunction(() => /strainTest_2021/.test(document.getElementById('lname').textContent || '') || /strainTest/.test(document.getElementById('title').textContent), { timeout: 60000 });
 const C = [-200000, -2280000];

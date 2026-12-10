@@ -11,6 +11,22 @@ const srLayer = new ol.layer.Image({ zIndex: 2.5, visible: false });
 map.addLayer(srLayer);
 const srMaxPx = 1000;
 const srKinds = { eff: 'effective strain rate', lon: 'along-flow strain rate', shear: 'shear strain rate', div: 'divergence' };
+// what each kind means, under the menu (u, v: the speeds along x and y)
+const srKindNotes = {
+  eff: 'The overall rate of deformation, whatever its direction: √(exx² + eyy² + exx·eyy + exy²), where exx = ∂u/∂x, '
+    + 'eyy = ∂v/∂y and exy = ½(∂u/∂y + ∂v/∂x) from the speeds u and v along x and y. The higher it is, the softer the ice '
+    + '(Glen\'s flow law); it is highest in shear margins and near calving fronts.',
+  lon: 'The rate of stretching (+) or compression (−) in the direction the ice moves: how fast the speed grows '
+    + 'downstream. Positive where the ice speeds up, as towards a calving front; negative where it slows down, as behind '
+    + 'a pinning point.',
+  shear: 'How fast the speed changes across the flow direction: half the change in speed per unit distance across it. '
+    + 'Positive where the ice to the left (looking downstream) moves faster, so the two margins of a fast glacier have '
+    + 'opposite signs; the effective rate shows both alike.',
+  div: 'exx + eyy: how fast the ice spreads out horizontally. Ice can\'t be compressed, so spreading (+) thins it and '
+    + 'converging (−) thickens it, by this fraction of its thickness per year, from flow alone (not counting surface melt '
+    + 'or snowfall).',
+};
+function srKindNote() { $('srKindNote').textContent = `${srKindNotes[$('srKind').value]} In 1/yr: 0.01 /yr is 1% a year.`; }
 let srShown = null, srToken = 0;  // { kind, grid: { ext, W, H, res }, values, lo, hi, it }
 
 function srAvailable() { return !!(selected?.assets.vx && selected?.assets.vy); }
@@ -96,5 +112,6 @@ map.on('moveend', () => {
   if (!ext.every((v, i) => Math.abs(v - g.ext[i]) < g.res / 2)) computeStrain();
 });
 $('srClear').onclick = srClear;
-for (const id of ['srKind', 'srLen']) $(id).onchange = () => { if (srShown) computeStrain(); };
+for (const id of ['srKind', 'srLen']) $(id).onchange = () => { srKindNote(); if (srShown) computeStrain(); };
+srKindNote();
 $('srMax').onchange = () => { if (srShown) computeStrain(); };
