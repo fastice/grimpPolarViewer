@@ -14,8 +14,8 @@ const srKinds = { eff: 'effective strain rate', lon: 'along-flow strain rate', s
 // what each kind means, under the menu (u, v: the speeds along x and y)
 const srKindNotes = {
   eff: 'The overall rate of deformation, whatever its direction: √(exx² + eyy² + exx·eyy + exy²), where exx = ∂u/∂x, '
-    + 'eyy = ∂v/∂y and exy = ½(∂u/∂y + ∂v/∂x) from the speeds u and v along x and y. The higher it is, the softer the ice '
-    + '(Glen\'s flow law); it is highest in shear margins and near calving fronts.',
+    + 'eyy = ∂v/∂y and exy = ½(∂u/∂y + ∂v/∂x) from the speeds u and v along x and y. The higher it is, the lower the ice\'s '
+    + 'effective viscosity (Glen\'s flow law: η ∝ ε̇ₑ^−2/3 for n = 3); it is highest in shear margins and near calving fronts.',
   lon: 'The rate of stretching (+) or compression (−) in the direction the ice moves: how fast the speed grows '
     + 'downstream. Positive where the ice speeds up, as towards a calving front; negative where it slows down, as behind '
     + 'a pinning point.',
