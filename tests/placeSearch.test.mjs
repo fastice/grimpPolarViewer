@@ -22,6 +22,12 @@ r = await type('79n');
 check('"79n" finds Nioghalvfjerdsbræ (79 North Glacier)', /^Nioghalvfjerdsbræ 79 North Glacier/.test(r[0] || ''), r.slice(0, 2));
 r = await type('nioghalv');
 check('"nioghalv" finds it too', /^Nioghalvfjerdsbræ/.test(r[0] || ''), r.slice(0, 2));
+r = await type('summit');
+check('"summit" finds Summit Station', /^Summit Station research station/.test(r[0] || ''), r.slice(0, 2));
+for (const [q, want] of [['egrip', 'EastGRIP ice-core site'], ['gisp', 'GISP2 ice-core site'], ['neem', 'NEEM ice-core site'], ['camp century', 'Camp Century ice-core site'], ['godthab', 'Nuuk town']]) {
+  r = await type(q);
+  check(`"${q}" finds ${want}`, (r[0] || '').startsWith(want), r.slice(0, 2));
+}
 r = await type('sermeq');
 check('"sermeq" lists 8, exact names first, the major one (Upernavik) leading', r.length === 8 && /^Sermeq Upernavik Isstrøm/.test(r[0]), r.slice(0, 3));
 await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await sleep(1200);
@@ -70,4 +76,8 @@ check('Enter zooms to Thwaites with a marker', Math.hypot(t.c[0] - T[0], t.c[1] 
 await shot(p, 'placeSearchThwaites');
 r = await type('mcmurdo');
 check('"mcmurdo" lists the station, ice shelf and sound', ['McMurdo Station', 'McMurdo Ice Shelf', 'McMurdo Sound'].every(n => r.some(x => x.startsWith(n))), r);
+for (const [q, want] of [['wais', 'WAIS Divide ice-core site'], ['jang bogo', 'Jang Bogo Station station'], ['epica', 'EPICA DML'], ['rice', 'Roosevelt Island ice core']]) {
+  r = await type(q);
+  check(`Antarctica: "${q}" finds ${want}`, r.some(x => x.startsWith(want)), r.slice(0, 3));
+}
 await finish(browser);
