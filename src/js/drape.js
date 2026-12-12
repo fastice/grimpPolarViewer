@@ -338,8 +338,9 @@ function d3Close(keepRenderer = false) {
 // Video: records the view as it moves (the flow traces if ticked, and any turning or zooming meanwhile) for
 // d3RecSecs seconds (at most d3RecMax), turning the camera about the center by d3RecTurn degrees (clockwise from above)
 // evenly over that time, as MP4 where the browser makes it (Safari, newer Chrome) or else WebM; a second click or Close
-// stops it sooner
-const d3RecMax = 300;
+// stops it sooner. The view is drawn at most d3RecMaxPx pixels in all while it records: Chrome's MP4 encoder saves
+// nothing from a 4K-sized canvas (a large screen at a pixel ratio of 2)
+const d3RecMax = 300, d3RecMaxPx = 2560 * 1440;
 async function d3Record() {
   if (!d3) return;
   if (d3.rec) { d3.rec.stop(); return; }
@@ -349,6 +350,8 @@ async function d3Record() {
     $('d3ShareNote').textContent = 'This browser cannot record video.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); return;
   }
   const secs = d3Secs(), turn = (+$('d3RecTurn').value || 0) * Math.PI / 180, plan = d3PathMap.length > 1 && !d3.drawing ? d3FlyPlan() : null;
+  const pr = d3.renderer.getPixelRatio(), cap = Math.min(pr, Math.sqrt(d3RecMaxPx / ($('d3View').clientWidth * $('d3View').clientHeight)));
+  if (cap < pr) { d3.renderer.setPixelRatio(cap); d3Size(); d3Draw(); }
   const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
   const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 }), chunks = [], name = d3.name, t0 = performance.now();
   let turned = 0, raf = 0;
@@ -368,7 +371,10 @@ async function d3Record() {
   rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     cancelAnimationFrame(raf); rec.stream.getTracks().forEach(t => t.stop());
-    if (d3?.rec === rec) { d3.rec = null; d3.controls.enabled = true; if (plan) d3FlyLens(false); }
+    if (d3?.rec === rec) {
+      d3.rec = null; d3.controls.enabled = true; if (plan) d3FlyLens(false);
+      if (cap < pr) { d3.renderer.setPixelRatio(pr); d3Size(); d3Draw(); }
+    }
     d3FlyCtl('');
     btn.textContent = 'Video';
     const b = new Blob(chunks, { type: rec.mimeType });
