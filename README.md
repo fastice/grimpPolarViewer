@@ -22,6 +22,7 @@ with Claude (Anthropic's Claude Code).
 | Amundsen Sea (Pine Island, Thwaites) quarterly ice velocity, 2015-2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/pig/quarterly/ase-quarterly.parquet&asset=vv) | |
 | Amundsen Sea (Pine Island, Thwaites) radar backscatter, 2015 to Feb 2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/pig/backscatter/v04/ase-backscatter.parquet) | |
 | Amundsen Sea (Pine Island, Thwaites) annual ice velocity, 2015-2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/pig/annual/ase-annual.parquet&asset=vv) | |
+| BETA: Antarctica NISAR ice velocity, 500 m, Jun 2025-Nov 2026 | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/nisar-ant-vel/beta/nisar-ant-vel-beta.parquet&asset=vv) | |
 | Antarctica, NISAR 25 m radar mosaic | [open](https://s3.kopah.uw.edu/ianj-grimp/public/viewer/index.html?href=https://s3.kopah.uw.edu/ianj-grimp/public/display/nisar-gcov-ant-25m.parquet) | |
 
 These links only choose where to start. Once the viewer is open, switch to any other data set with
@@ -642,7 +643,9 @@ East Antarctic ice shelves and Ronne to Ross in Antarctica), or click **Draw pat
 surface and click **Done**. The view is made again around the path. **Fly** then follows it at a set height
 above the highest ice on the path, with a wider view, at ¼× to 4× speed; **Hide path** hides the line.
 **Video** records the view for the seconds set, turning it by the angle set or flying along the path, as an
-MP4 (WebM where the browser can't make MP4); click it again to stop early. **PNG** saves a picture, and
+MP4 at 30 frames/s, made frame by frame so it runs smoothly even where the computer draws the view slowly
+(recording then takes longer than the video); click it again to stop early. It is at most 2560 × 1440 pixels,
+scaled down from the screen's full resolution. **PNG** saves a picture, and
 **Share** copies a link that opens this 3D view, path and all. The 3D view is drawn with WebGL on the
 computer's graphics card, so it is slow on one without.
 

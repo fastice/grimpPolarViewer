@@ -257,7 +257,7 @@ async function d3Dots() {
     d3MoveDots();
     if (!$('d3DotsOn').checked) { d3.dots.visible = false; return; }
   }
-  const frame = () => { d3MoveDots(); d3Draw(); d3.raf = requestAnimationFrame(frame); };
+  const frame = () => { if (!d3.rec) { d3MoveDots(); d3Draw(); } d3.raf = requestAnimationFrame(frame); };  // a video moves them itself
   d3.raf = requestAnimationFrame(frame);
 }
 function d3Spawn(q) {
@@ -337,52 +337,66 @@ function d3Close(keepRenderer = false) {
 
 // Video: records the view as it moves (the flow traces if ticked, and any turning or zooming meanwhile) for
 // d3RecSecs seconds (at most d3RecMax), turning the camera about the center by d3RecTurn degrees (clockwise from above)
-// evenly over that time, as MP4 where the browser makes it (Safari, newer Chrome) or else WebM; a second click or Close
-// stops it sooner. The view is drawn at most d3RecMaxPx pixels in all while it records: Chrome's MP4 encoder saves
-// nothing from a 4K-sized canvas (a large screen at a pixel ratio of 2)
-const d3RecMax = 300, d3RecMaxPx = 2560 * 1440;
+// evenly over that time; a second click or Close stops it sooner. Made frame by frame as an MP4 (WebCodecs, as Save
+// movie is): frame i is the view at i / d3RecFps s, drawn no sooner than then but as late as the computer needs, so the
+// video runs smoothly however slowly it draws (the traces move d3RecDots steps a frame, as at 60 frames/s on screen).
+// The frames are drawn at the screen's full resolution and scaled down to at most d3RecMaxPx pixels in all, which
+// smooths the lines (and stays inside the H.264 encoders' sizes: Chrome's saved nothing from a 4K-sized canvas)
+const d3RecMax = 300, d3RecMaxPx = 2560 * 1440, d3RecFps = 30, d3RecDots = 2;
 async function d3Record() {
   if (!d3) return;
   if (d3.rec) { d3.rec.stop(); return; }
   if (d3.flying) d3.flying();
-  const c = $('d3Canvas'), btn = $('d3Rec');
-  if (!window.MediaRecorder || !c.captureStream) {
-    $('d3ShareNote').textContent = 'This browser cannot record video.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); return;
-  }
-  const secs = d3Secs(), turn = (+$('d3RecTurn').value || 0) * Math.PI / 180, plan = d3PathMap.length > 1 && !d3.drawing ? d3FlyPlan() : null;
-  const pr = d3.renderer.getPixelRatio(), cap = Math.min(pr, Math.sqrt(d3RecMaxPx / ($('d3View').clientWidth * $('d3View').clientHeight)));
-  if (cap < pr) { d3.renderer.setPixelRatio(cap); d3Size(); d3Draw(); }
-  const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-  const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 }), chunks = [], name = d3.name, t0 = performance.now();
-  let turned = 0, raf = 0;
-  const step = () => {  // the camera on the flight, or turned about the target to where it should be by now (a drag meanwhile adds to it)
-    if (!d3 || rec.state !== 'recording') return;
-    const t = Math.min(secs, (performance.now() - t0) / 1000);
-    btn.textContent = `Stop ${Math.floor(t)} s`;
-    if (plan) d3FlyAt(plan, t / secs);
-    else if (turn) {
-      const a = turn * t / secs - turned, d = d3.camera.position.clone().sub(d3.controls.target), cs = Math.cos(a), sn = Math.sin(a);
-      d3.camera.position.set(d3.controls.target.x + d.x * cs + d.y * sn, d3.controls.target.y - d.x * sn + d.y * cs, d3.camera.position.z);
-      turned += a; d3.controls.update(); d3FromCamera(); d3Draw();
+  const c = $('d3Canvas'), btn = $('d3Rec'), say = t => { $('d3ShareNote').textContent = t; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 6000); };
+  if (!('VideoEncoder' in window)) return say('This browser cannot record video; use a recent Chrome, Edge, Safari (16.4+) or Firefox (130+).');
+  const s = Math.min(1, Math.sqrt(d3RecMaxPx / (c.width * c.height))), W = 2 * Math.round(c.width * s / 2), H = 2 * Math.round(c.height * s / 2);
+  const fps = d3RecFps, bitrate = Math.round(Math.min(20e6, Math.max(4e6, W * H * fps * 0.2))), codec = await pickH264(W, H, bitrate, fps);
+  if (!codec) return say(`This browser cannot encode H.264 at ${W} x ${H}.`);
+  try { await loadScript(mp4MuxerUrl); } catch (err) { return say(`Could not record: ${err.message}.`); }
+  if (!d3 || d3.rec) return;
+  const secs = d3Secs(), n = Math.max(1, Math.round(secs * fps)), turn = (+$('d3RecTurn').value || 0) * Math.PI / 180;
+  const plan = d3PathMap.length > 1 && !d3.drawing ? d3FlyPlan() : null, name = d3.name, dots = d3.dots?.visible && d3.flow;
+  const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+  let failure = null, stopped = false, turned = 0, i = 0;
+  const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { failure = e; } });
+  enc.configure({ codec, width: W, height: H, bitrate, framerate: fps });
+  const vc = document.createElement('canvas'); vc.width = W; vc.height = H;
+  const vctx = vc.getContext('2d'); vctx.imageSmoothingQuality = 'high';
+  const rec = d3.rec = { stop: () => { stopped = true; } }, t0 = performance.now();
+  if (plan) { d3.controls.enabled = false; d3FlyLens(true); d3FlyCtl('recFlying'); }
+  btn.textContent = 'Stop 0 s';
+  try {
+    while (i < n && !stopped && d3?.rec === rec) {
+      await new Promise(r => requestAnimationFrame(r));
+      if (performance.now() - t0 < i * 1000 / fps || enc.encodeQueueSize > 4) continue;  // not yet its time, or the encoder behind
+      if (failure) throw failure;
+      const t = i / fps;  // the camera on the flight, or turned about the target to where it should be at t (a drag meanwhile adds to it)
+      if (plan) d3FlyAt(plan, n > 1 ? i / (n - 1) : 1);
+      else if (turn) {
+        const a = turn * (n > 1 ? i / (n - 1) : 1) - turned, d = d3.camera.position.clone().sub(d3.controls.target), cs = Math.cos(a), sn = Math.sin(a);
+        d3.camera.position.set(d3.controls.target.x + d.x * cs + d.y * sn, d3.controls.target.y - d.x * sn + d.y * cs, d3.camera.position.z);
+        turned += a; d3.controls.update(); d3FromCamera();
+      }
+      if (dots && d3.dots.visible) { for (let k = 1; k < d3RecDots; k++) d3MoveDots(false); d3MoveDots(); }
+      d3Draw();
+      vctx.drawImage(c, 0, 0, W, H);
+      const vf = new VideoFrame(vc, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(vf, { keyFrame: i % (2 * fps) === 0 }); vf.close();
+      btn.textContent = `Stop ${Math.floor(t)} s`; i++;
     }
-    if (t >= secs) setTimeout(() => rec.state === 'recording' && rec.stop(), 100);  // the last frame, the whole turn made, in the video too
-    else raf = requestAnimationFrame(step);
-  };
-  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  rec.onstop = () => {
-    cancelAnimationFrame(raf); rec.stream.getTracks().forEach(t => t.stop());
-    if (d3?.rec === rec) {
-      d3.rec = null; d3.controls.enabled = true; if (plan) d3FlyLens(false);
-      if (cap < pr) { d3.renderer.setPixelRatio(pr); d3Size(); d3Draw(); }
-    }
+    if (!i) throw new Error('no frames');
+    await enc.flush();
+    if (failure) throw failure;
+    muxer.finalize();
+    saveBlob(new Blob([muxer.target.buffer], { type: 'video/mp4' }), `${name}.mp4`);
+  } catch (err) {
+    say(i ? `Could not record: ${err.message}.` : 'Nothing was recorded.');
+  } finally {
+    if (enc.state !== 'closed') enc.close();
+    if (d3?.rec === rec) { d3.rec = null; d3.controls.enabled = true; if (plan) d3FlyLens(false); d3Draw(); }
     d3FlyCtl('');
     btn.textContent = 'Video';
-    const b = new Blob(chunks, { type: rec.mimeType });
-    if (b.size) saveBlob(b, `${name}.${/mp4/.test(rec.mimeType) ? 'mp4' : 'webm'}`);
-    else { $('d3ShareNote').textContent = 'Nothing was recorded.'; setTimeout(() => { $('d3ShareNote').textContent = ''; }, 4000); }
-  };
-  d3.rec = rec; if (plan) { d3.controls.enabled = false; d3FlyLens(true); d3FlyCtl('recFlying'); }
-  rec.start(1000); btn.textContent = 'Stop 0 s'; raf = requestAnimationFrame(step);
+  }
 }
 const d3Secs = () => Math.min(d3RecMax, Math.max(1, +$('d3RecSecs').value || 10));
 

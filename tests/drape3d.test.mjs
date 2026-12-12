@@ -164,7 +164,7 @@ for (const opts of [{}, { width: 390, height: 844, mobile: true }]) {
     await shot(p, 'drape3dFlown');
     await p.evaluate(() => { window.saved = null; });
     await p.click('#d3Rec');
-    let fv; for (let i = 0; i < 60 && !fv; i++) { await sleep(500); fv = await p.evaluate(() => window.saved); }
+    let fv; for (let i = 0; i < 400 && !fv; i++) { await sleep(500); fv = await p.evaluate(() => window.saved); }  // every frame drawn: slow in software WebGL
     check('with a path, Video records the flight', fv?.size > 10000 && await text(p, 'd3Rec') === 'Video', fv);
     await p.$eval('#d3DotsRow', e => { e.hidden = false; });
     await p.click('#d3PathBtn'); await sleep(300); await remade();
